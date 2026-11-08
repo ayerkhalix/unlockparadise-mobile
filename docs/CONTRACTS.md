@@ -1,0 +1,26 @@
+# Shared backend and feature parity
+
+Source inspected: the existing website's current API handlers, auth/session helpers, repositories, UX contract, RLS documentation, planner schema/helpers, and image delivery source. Historical documentation is evidence; current accepted requirements resolve known supersessions.
+
+| Capability | Shared entry point / rule | Native status |
+| --- | --- | --- |
+| Public map areas/categories | GET /api/v1/maps/; actual public area coordinates/counts | S0 connected; interactive native map is S1 |
+| Taxonomy and places | /api/v1/areas/, categories/, places/; published curated projection | S1 pending |
+| Premium teasers | Generic names/opaque IDs; approved cover preview; only editorial Featured title exception | Boundary preserved; S1 views pending |
+| Account/session | Existing Supabase Auth; bearer verified by /api/v1/me/ and viewer_access | Secure client/lifecycle scaffold; S2 auth UI pending |
+| Bucketlist / Portfolio | /api/v1/bucketlist/ and portfolio/; owner plus active Explorer+ | S5 pending; never duplicate Visited/Areas explored |
+| Traveler identity | /api/v1/traveler/; existing exact interest mapping and consent | S5 pending |
+| Profile/avatar | /api/v1/me/, /api/profile/photo/, /api/avatars/:id/ | S5 pending; public avatar does not mean public bucket |
+| Trip library | /api/v1/itineraries/library/; owner/premium; 12-row pages | S6 pending; no search/area/sort controls |
+| Planner transactions | /api/v1/itineraries/:id/; owner/premium/version locking | S3 kernel, S6 completion pending |
+| Planner catalog | /api/v1/planning-places/; one required area per new trip | S6 pending |
+| Review edit/delete/likes | /api/v1/reviews/:id/, review-likes/; owner/moderation/stale guards | S7 pending; older no-edit doc is superseded |
+| Membership | /api/v1/memberships/; server-derived access, expiry retains data | S2/S7 pending; no native purchase activation |
+| Native digital billing | Storefront rules and verified shared entitlement fulfillment | External/business configuration in S7; existing Xendit remains separate |
+| Images | Existing /api/media/:id/, /api/previews/:id/; prepared width variants | Adapter in S1; no Supabase runtime transforms |
+| Contact/legal/merch | Existing public catalog and support@unlockparadise.ph | Secondary parity in S7 |
+| Welcome / feature tips | Installation-local state; no business writes; public demo content only | State/link scaffold S0; full experience S4/S6 |
+
+No new Supabase project/schema, migrations, privileged grants, payment session, customer account, or private data export is introduced by S0. The configured project is namkxlsdjnopixhzrvyl and the website API origin is configurable. Secret, service-role, SMTP, Google server, Mapbox download, and payment keys must never enter native runtime variables.
+
+Media follow-ups must use actual 256/384/640/1080/1920 stored candidates where supported, density/focal-aware sizing, fitted galleries, no shared private cache, and bounded authorized fallback. Native maps cannot reuse mapbox-gl. Prefer @rnmapbox/maps after the native build/token compatibility checks in S1.

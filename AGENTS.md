@@ -1,5 +1,15 @@
 This is an Expo/React Native mobile application. Prioritize mobile-first patterns, performance, and cross-platform compatibility.
 
+## Unlock Paradise scope and continuity
+
+Read MASTER_PROMPT.md, docs/PROGRESS.md, docs/DECISIONS.md, DESIGN.md, and UX-CONTRACT.md before changing the app. The owner explicitly requested this separate repository on 8 November 2026: interpret the master prompt's `mobile/` paths relative to this repository root. The original website repository is a separate, read-only reference; do not copy its secrets or change its database/production settings as part of mobile development.
+
+This checkpoint implements S0 only. Continue with the next explicitly authorized phase rather than treating future prompt features as already delivered. Keep implementation and device verification statuses separate. Current backend: https://unlockparadise-staging.vercel.app and Supabase project namkxlsdjnopixhzrvyl. Never create another Supabase project or duplicate customer accounts.
+
+Project skills are under .agents/skills. Read expo-overview before relevant Expo skills. Package versions are pinned and package-lock.json is authoritative. Native Mapbox requires a development build and belongs to S1; S0 deliberately runs in Expo Go with a labeled static map preview. The welcome feature is not enabled until S4 and its unseen state must remain intact. Do not expose secret/service-role, database, SMTP, or payment keys in EXPO_PUBLIC_ variables.
+
+Run typecheck, lint, tests, the read-only backend check, and relevant native bundle/device checks for changes. Keep credentials and captures under ignored .env.local/artifacts paths. Never claim iOS verification from an Android emulator or a web export.
+
 ## Expo has changed — do not trust your training data
 
 Expo ships breaking changes every SDK release. APIs you remember are likely renamed, moved, or removed. Before writing any code that touches an Expo, EAS, or React Native API:

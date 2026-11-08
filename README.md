@@ -1,56 +1,44 @@
-# Welcome to your Expo app 👋
+# Unlock Paradise mobile
 
-This is an [Expo](https://expo.dev) project created with [`create-expo-app`](https://www.npmjs.com/package/create-expo-app).
+Native iOS/Android app foundation for Unlock Paradise, built with Expo SDK 58, React Native, TypeScript, Expo Router native tabs, and the existing website/Supabase backend.
 
-## Get started
+## Current checkpoint
 
-1. Install dependencies
+S0 establishes Map, Trips, Saved, and Profile navigation; navy/teal/gold light and dark themes; public region metadata; a bounded API client; secure session-storage and startup/link scaffolds. It is a foundation preview. Interactive mapping, sign-in screens, saved collections, planning, and cinematic onboarding are tracked as later slices in [docs/PROGRESS.md](docs/PROGRESS.md).
 
-   ```bash
-   npm install
-   ```
+Verified in the local Android 16 emulator with Expo Go. Types, lint, nine tests, real read-only backend checks, Expo Doctor, and Android/iOS bundle exports pass. iOS execution remains unverified on this Windows host. The first implementation checkpoint is on `codex/mobile-foundation`; this is a local repository with no remote publication yet.
 
-2. Start the app
+The complete [MASTER_PROMPT.md](MASTER_PROMPT.md) is included. The owner chose a separate repository rather than the prompt's default `mobile/` subfolder. All such paths now refer to this root; the original full prompt is retained verbatim.
 
-   ```bash
-   npx expo start
-   ```
+## Run locally
 
-In the output, you'll find options to open the app in a
+Use Node 24 (the tested local runtime is 24.11.1) and npm 11.
 
-- [development build](https://docs.expo.dev/develop/development-builds/introduction/)
-- [Android emulator](https://docs.expo.dev/workflow/android-studio-emulator/)
-- [iOS simulator](https://docs.expo.dev/workflow/ios-simulator/)
-- [Expo Go](https://expo.dev/go), a limited sandbox for trying out app development with Expo
-
-You can start developing by editing the files inside the **src/app** directory. This project uses [file-based routing](https://docs.expo.dev/router/introduction).
-
-## Get a fresh project
-
-When you're ready, run:
-
-```bash
-npm run reset-project
+```sh
+npm ci
 ```
 
-This command will move the starter code to the **example** directory and create a blank **src/app** directory where you can start developing.
+Copy `.env.example` to `.env.local` and enter only the existing public Supabase URL/publishable key. The local development checkout already has these copied privately from the website. No service-role, database, SMTP, or payment credential belongs here.
 
-### Other setup steps
+```sh
+npm run android
+```
 
-- To set up ESLint for linting, run `npx expo lint`, or follow our guide on ["Using ESLint and Prettier"](https://docs.expo.dev/guides/using-eslint/)
-- If you'd like to set up unit testing, follow our guide on ["Unit Testing with Jest"](https://docs.expo.dev/develop/unit-testing/)
-- Learn more about the TypeScript setup in this template in our guide on ["Using TypeScript"](https://docs.expo.dev/guides/typescript/)
+This launches S0 in Expo Go on an Android device/emulator. Alternatively run `npm start` and open its QR link in a matching Expo Go installation. `npm run ios` needs an available iOS device or a macOS simulator; Windows does not provide a local iOS simulator.
 
-## Learn more
+S1 will add the native Mapbox module and then use an Expo development build; Expo Go is intentionally the lower-cost verification route for S0. The static Palawan artwork currently shown is an approved existing asset, not a functioning map.
 
-To learn more about developing your project with Expo, look at the following resources:
+## Checks
 
-- [Expo documentation](https://docs.expo.dev/): Learn fundamentals, or go into advanced topics with our [guides](https://docs.expo.dev/guides).
-- [Learn Expo tutorial](https://docs.expo.dev/tutorial/introduction/): Follow a step-by-step tutorial where you'll create a project that runs on Android, iOS, and the web.
+```sh
+npm run typecheck
+npm run lint
+npm test
+npm run verify:backend
+npm run check:bundle
+npm run check:release
+```
 
-## Join the community
+The backend verification performs GET requests only. It checks public map metadata and anonymous/invalid-token rejection of the profile endpoint. It creates no accounts, trips, saved places, or payments.
 
-Join our community of developers creating universal apps.
-
-- [Expo on GitHub](https://github.com/expo/expo): View our open source platform and contribute.
-- [Discord community](https://chat.expo.dev): Chat with Expo users and ask questions.
+See [docs/VERIFICATION.md](docs/VERIFICATION.md) for executed checks and platform limits, [docs/CONTRACTS.md](docs/CONTRACTS.md) for API/security parity, and [docs/DECISIONS.md](docs/DECISIONS.md) for SDK and architecture choices. Private captures, logs, and backend evidence stay in ignored `artifacts/`.

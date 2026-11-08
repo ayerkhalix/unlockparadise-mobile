@@ -41,3 +41,9 @@ example
 # generated native folders
 /ios
 /android
+
+# Private configuration, evidence, and remote simulator credentials
+.env*
+!.env.example
+artifacts/
+.eas/

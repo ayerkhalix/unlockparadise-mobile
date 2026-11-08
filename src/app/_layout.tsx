@@ -1,18 +1,53 @@
-import { DarkTheme, DefaultTheme, ThemeProvider } from 'expo-router';
-import * as SplashScreen from 'expo-splash-screen';
-import { useColorScheme } from 'react-native';
+import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from "expo-router";
+import { StatusBar } from "expo-status-bar";
+import { GestureHandlerRootView } from "react-native-gesture-handler";
+import { AppThemeProvider, useAppTheme } from "@/theme";
+import { DataProvider } from "@/lib/query/provider";
+import { StartupGate } from "@/lib/startup/gate";
 
-import { AnimatedSplashOverlay } from '@/components/animated-icon';
-import AppTabs from '@/components/app-tabs';
-
-SplashScreen.preventAutoHideAsync();
-
-export default function TabLayout() {
-  const colorScheme = useColorScheme();
+function Navigation() {
+  const { colors, scheme } = useAppTheme();
+  const base = scheme === "dark" ? DarkTheme : DefaultTheme;
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
-      <AnimatedSplashOverlay />
-      <AppTabs />
+    <ThemeProvider
+      value={{
+        ...base,
+        colors: {
+          ...base.colors,
+          background: colors.background,
+          card: colors.surface,
+          text: colors.text,
+          primary: colors.accent,
+          border: colors.line,
+        },
+      }}
+    >
+      <StatusBar style={scheme === "dark" ? "light" : "dark"} />
+      <Stack
+        screenOptions={{
+          contentStyle: { backgroundColor: colors.background },
+          headerStyle: { backgroundColor: colors.background },
+          headerTintColor: colors.text,
+        }}
+      >
+        <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
+        <Stack.Screen name="link-preview" options={{ title: "App link" }} />
+      </Stack>
     </ThemeProvider>
+  );
+}
+export default function RootLayout() {
+  return (
+    <GestureHandlerRootView style={{ flex: 1 }}>
+      <StartupGate>
+        {(settings) => (
+          <AppThemeProvider initialPreference={settings.appearance}>
+            <DataProvider>
+              <Navigation />
+            </DataProvider>
+          </AppThemeProvider>
+        )}
+      </StartupGate>
+    </GestureHandlerRootView>
   );
 }
