@@ -1,5 +1,6 @@
 import { SymbolView } from "expo-symbols";
 import type { SymbolViewProps } from "expo-symbols";
+import { Platform, useWindowDimensions } from "react-native";
 import { useAppTheme } from "@/theme";
 const names = {
   search: { ios: "magnifyingglass", android: "search" },
@@ -23,10 +24,14 @@ export function Icon({
   size?: number;
 }) {
   const { colors } = useAppTheme();
+  const { fontScale } = useWindowDimensions();
+  // Android SymbolView draws a font glyph inside a fixed-size view.
+  const frame = Platform.OS === "android" ? size * fontScale : size;
   return (
     <SymbolView
       name={names[name]}
       size={size}
+      style={{ width: frame, height: frame }}
       tintColor={color || colors.text}
       accessible={false}
     />

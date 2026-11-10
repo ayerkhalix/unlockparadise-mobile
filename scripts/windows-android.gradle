@@ -1,0 +1,19 @@
+// Optional Gradle init script for local Windows builds with older Ninja versions.
+def nativeCache = new File(System.getProperty('user.home'), '.up-s1-cxx')
+
+gradle.beforeProject { project ->
+    def configureCmake = {
+        def android = project.extensions.getByName('android')
+        android.externalNativeBuild.cmake.buildStagingDirectory = new File(nativeCache, project.name)
+        // App codegen adds a longer target prefix, so leave room for CMake's hashed name.
+        def objectPathLimit = project.name == 'app' ? 245 : 200
+        android.defaultConfig.externalNativeBuild.cmake.arguments(
+            "-DCMAKE_OBJECT_PATH_MAX=${objectPathLimit}".toString(),
+            '-DCMAKE_JOB_POOLS=compile=2;link=1',
+            '-DCMAKE_JOB_POOL_COMPILE=compile',
+            '-DCMAKE_JOB_POOL_LINK=link'
+        )
+    }
+    project.pluginManager.withPlugin('com.android.application') { configureCmake() }
+    project.pluginManager.withPlugin('com.android.library') { configureCmake() }
+}

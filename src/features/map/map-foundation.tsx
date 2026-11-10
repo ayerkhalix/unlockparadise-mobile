@@ -54,7 +54,7 @@ export function MapFoundation() {
   const [locationMessage, setLocationMessage] = useState("");
   const locationRequest = useRef(0);
   const openingPlace = useRef(false);
-  const releaseLocation = useRef<() => void>(() => {});
+  const releaseLocation = useRef<(() => void) | null>(null);
   const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
   const network = Network.useNetworkState();
   const selectedArea = catalog.data?.areas.find((item) => item.slug === area);
@@ -90,16 +90,19 @@ export function MapFoundation() {
       openingPlace.current = false;
       return () => {
         locationRequest.current += 1;
-        releaseLocation.current();
+        releaseLocation.current?.();
+        releaseLocation.current = null;
         setLocating(false);
       };
     }, []),
   );
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
-      if (state === "background") {
+      // Android can report background while its permission dialog is open.
+      if (state === "background" && releaseLocation.current) {
         locationRequest.current += 1;
         releaseLocation.current();
+        releaseLocation.current = null;
         setLocating(false);
       }
     });
@@ -131,6 +134,7 @@ export function MapFoundation() {
     setCategory("");
     setInput("");
     setSearch("");
+    setLocationMessage("");
     Keyboard.dismiss();
   }, []);
   function openPlace(place: PublicPlace) {
@@ -196,7 +200,7 @@ export function MapFoundation() {
       if (timer) clearTimeout(timer);
       subscription?.remove();
       if (request === locationRequest.current) {
-        releaseLocation.current = () => {};
+        releaseLocation.current = null;
         setLocating(false);
       }
     }
@@ -446,7 +450,9 @@ export function MapFoundation() {
               ? `${selectedArea?.name || "Palawan"} · ${results.length} ${results.length === 1 ? "place" : "places"} loaded`
               : selectedArea
                 ? "Find your kind of Palawan."
-                : "Choose an area on the map or from the list above."}
+                : mapVisible && interactiveMap
+                  ? "Choose an area on the map or from the list above."
+                  : "Choose an area to see its categories."}
           </Text>
           {!!mapError && mapVisible && (
             <Text

@@ -149,7 +149,8 @@ export function MapCanvas({
             style={{
               textField: ["get", "name"],
               textSize: 13,
-              textOffset: [0, 1.8],
+              textVariableAnchor: ["left", "right", "top", "bottom"],
+              textRadialOffset: 1.25,
               textColor: palette.dark.text,
               textHaloColor: palette.dark.background,
               textHaloWidth: 2,

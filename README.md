@@ -20,15 +20,6 @@ npm ci
 
 Copy `.env.example` to `.env.local`. Use the existing public Supabase URL/publishable key and a native-compatible public Mapbox `pk.` token. The local checkout has the existing public configuration privately populated. No service-role, Mapbox secret, database, SMTP, or payment credential belongs in `EXPO_PUBLIC_` values.
 
-On Windows, use a short path before the first native build. The Android SDK's bundled Ninja 1.10.2 failed on this checkout's long generated Worklets paths. A temporary drive mapping avoids changing Windows settings or dependency versions; choose an unused drive letter:
-
-```powershell
-subst U: (Split-Path -Parent (Get-Location).Path)
-Set-Location U:\unlock-paradise-mobile
-```
-
-Keep the project in a subfolder of the mapped drive: Expo autolinking does not discover a package directly at a drive root.
-
 ```sh
 npm run android
 ```
@@ -36,6 +27,22 @@ npm run android
 This generates the ignored Android project, builds the development client, and launches on an available Android emulator/device. Local builds need Java 17 and the Android SDK. `npm run ios` requires macOS and Xcode. Do not hand-edit generated `android/` or `ios/`; use app config/plugins.
 
 After installing the development client, run `npx expo start --dev-client`. For a lighter browse-only preview, `npx expo start --go` uses Expo Go with a clearly labeled static Palawan illustration; it cannot verify native Mapbox. Location is requested only after tapping **My location** and is never required to browse.
+
+### Windows emulator build
+
+If Ninja fails with `mkdir … No such file or directory`, use the local Gradle init script. It keeps C++ intermediates under a short user directory and limits native compilation to two jobs per module. On this checkout a drive mapping also shortens the JVM build paths. Choose an unused drive letter and keep the project in a subfolder, which Expo autolinking requires.
+
+```powershell
+subst U: (Split-Path -Parent (Get-Location).Path)
+Set-Location U:\unlock-paradise-mobile
+npx expo prebuild --platform android
+$taskInit = (Resolve-Path 'scripts/windows-android.gradle').Path
+$taskCache = Join-Path (Get-Location).Path 'artifacts/gradle-s1-cache'
+$taskJvm = '-Dorg.gradle.jvmargs=-Xmx2048m -XX:MaxMetaspaceSize=1024m -XX:ActiveProcessorCount=3'
+.\android\gradlew.bat -p android -I $taskInit app:assembleDebug '-PreactNativeArchitectures=x86_64' --max-workers=2 --no-watch-fs --project-cache-dir $taskCache $taskJvm '-Pkotlin.compiler.execution.strategy=in-process'
+adb install -r android/app/build/outputs/apk/debug/app-debug.apk
+npx expo start --dev-client --localhost
+```
 
 `eas.json` includes development, iOS simulator development, preview, and production profiles. Cloud builds require the owner's existing EAS account/project and public environment configuration; none is fabricated or provisioned here. Use `npx eas-cli@latest build --profile development --platform android` after that setup. Apple signing/store registration and production URL association remain external setup steps.
 
