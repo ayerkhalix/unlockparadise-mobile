@@ -5,7 +5,10 @@ export const mapMetadataSchema = z.object({
     z.object({
       name: z.string(),
       slug: z.string(),
-      coords: z.tuple([z.number(), z.number()]),
+      coords: z.tuple([
+        z.number().finite().min(-180).max(180),
+        z.number().finite().min(-90).max(90),
+      ]),
       desc: z.string().nullable().optional(),
     }),
   ),

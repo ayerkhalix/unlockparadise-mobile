@@ -1,4 +1,29 @@
-# S0 verification
+# Verification ledger
+
+## S1 discovery increment — 10 November 2026
+
+Scope: native Mapbox area discovery, real category/search results, public cards and restricted previews, native preview/detail/gallery routes, and shared UI refinement. Guest guides and exact destination coordinates remain behind the current backend account boundary. This does not claim completion of the whole master prompt or S2 identity.
+
+| Check | Observed result |
+| --- | --- |
+| Types / lint / formatting | Passed; gallery uses Reanimated's React Compiler-compatible get/set API |
+| Unit tests | 16 passed, including premium redaction, photo deduplication/focal position, image-origin/width rules, guide text, and safe destination links |
+| `npx expo install --check` | SDK 58 dependencies up to date; direct versions pinned |
+| `npx expo-doctor` | 20/20 passed |
+| `npm run verify:backend` | 4 areas, 8 categories; anonymous and invalid-bearer profile reads return 401; no mutations |
+| `npm run verify:discovery` | Puerto Princesa beaches: 40 cards, 7 public; ordinary and premium guest guide requests return 403; public title search succeeds |
+| Public image delivery | Public cover and opaque preview return WebP at the requested 1080 candidate, 216,190 and 386,284 bytes respectively; no runtime Supabase transform URL |
+| `npm run check:release` | No credential patterns or private evidence in non-ignored files |
+| Design checks | Premium strict audit: zero findings. DESIGN.md lint: zero errors, one warning because the existing native token document uses prose/tables, not YAML. Impeccable's native audit guidance excludes its browser detector; native source/layout review applies. |
+| Native build / device / both-platform bundles | In progress; final execution record follows before checkpoint |
+
+On `Medium_Phone_API_36.0` with Expo Go 58.0.5, the static Palawan fallback opened with real areas. Puerto Princesa City displayed photo categories and Beaches displayed 24 cards on its first page. After scrolling, Android Back from an Explorer+ preview returned to the same visible card bounds in `s1-go-before-back.xml` and `s1-go-after-back.xml`. Searching Canigaran returned one public card. Its native preview opened the destination with the live 10-minute travel time, access modes, sunrise-view amenity, and a sign-in requirement for the guide. Device checks caught an unreliable Expo Go runtime guard and an action clipped by the system navigation area. The dedicated Expo Go detection, shorter preview image, and bottom inset corrected both.
+
+Evidence is private under ignored `artifacts/s1-*`. The public image transfer checks above are individual GET observations. The inspected Canigaran cover/gallery associations reference one public media ID. The app deduplicates those associations. Authenticated guides, private galleries, entitlements, iOS runtime, physical-device budgets, screen-reader sweeps, release soak, and production URL associations remain unverified.
+
+The first unrestricted local native build hit host resource exhaustion and an unusable generated Gradle cache. The constrained retry compiled Mapbox Kotlin/Java, then failed at Worklets C++ with Ninja 1.10.2's Windows long-path limit. A temporary short drive mapping and archival of that generated CMake cache address the host path issue. The build uses a separate local project cache, x86_64 only, two workers, and a bounded JVM. Generated Android sources remain ignored and were not edited by hand. This is development-build evidence, not a production APK or a store submission.
+
+## Historical S0 verification
 
 Scope: the first mobile foundation slice. Executed on the Windows development host with Node 24.11.1/npm 11.6.2. Private logs, screenshots, and backend evidence are in ignored `artifacts/`; they are not credentials or production deployment artifacts. This ledger belongs to the S0 foundation commit that contains it.
 

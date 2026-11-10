@@ -7,10 +7,14 @@ import {
   Switch,
 } from "react-native";
 import { Image } from "expo-image";
+import { useState } from "react";
+import { router } from "expo-router";
+import { Action } from "@/components/action";
 import { useAppTheme, spacing, typography } from "@/theme";
 
 export function ProfileFoundation() {
   const { colors, scheme, preference, setPreference } = useAppTheme();
+  const [emailError, setEmailError] = useState(false);
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
@@ -33,9 +37,10 @@ export function ProfileFoundation() {
         Make it your own.
       </Text>
       <Text style={{ ...typography.body, color: colors.muted }}>
-        Your traveler identity and membership will appear here once account
-        features are connected.
+        Your traveler profile and membership will appear here when sign-in is
+        available. For now, make yourself at home on the map.
       </Text>
+      <Action label="View map" onPress={() => router.navigate("/")} />
       <View
         style={{
           gap: spacing.md,
@@ -58,7 +63,7 @@ export function ProfileFoundation() {
             gap: spacing.md,
           }}
         >
-          <Text style={{ ...typography.body, color: colors.text }}>
+          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
             Dark appearance
           </Text>
           <Switch
@@ -71,8 +76,13 @@ export function ProfileFoundation() {
         </View>
         <Pressable
           accessibilityRole="button"
+          accessibilityState={{ selected: preference === "system" }}
           onPress={() => setPreference("system")}
-          style={{ minHeight: 48, justifyContent: "center" }}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
         >
           <Text style={{ ...typography.label, color: colors.accent }}>
             {preference === "system"
@@ -99,18 +109,31 @@ export function ProfileFoundation() {
           accessibilityRole="link"
           accessibilityLabel="Email support at Unlock Paradise"
           onPress={() => {
-            void Linking.openURL("mailto:support@unlockparadise.ph").catch(
-              () => {},
+            setEmailError(false);
+            void Linking.openURL("mailto:support@unlockparadise.ph").catch(() =>
+              setEmailError(true),
             );
           }}
-          style={{ minHeight: 48, justifyContent: "center" }}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            justifyContent: "center",
+            opacity: pressed ? 0.6 : 1,
+          })}
         >
           <Text selectable style={{ ...typography.body, color: colors.accent }}>
             support@unlockparadise.ph
           </Text>
         </Pressable>
+        {emailError && (
+          <Text
+            accessibilityRole="alert"
+            style={{ ...typography.body, color: colors.danger }}
+          >
+            No email app could open. Copy the address above to contact us.
+          </Text>
+        )}
         <Text style={{ ...typography.caption, color: colors.muted }}>
-          Foundation preview · S0
+          Account preview · Explore and appearance are available now.
         </Text>
       </View>
     </ScrollView>

@@ -60,8 +60,9 @@ export function classifyLink(value: string): LaunchIntent {
       /^\/reset-password\/?$/.test(path)
     )
       return { kind: "auth", route: "/link-preview?kind=auth" };
-    if (/^\/place\/[^/]+\/?$/.test(path))
-      return { kind: "destination", route: "/link-preview?kind=destination" };
+    const destination = /^\/place\/([a-zA-Z0-9-]{1,120})\/?$/.exec(path);
+    if (destination)
+      return { kind: "destination", route: `/place/${destination[1]}` };
     if (/^\/(trips|itineraries)\/?$/.test(path))
       return { kind: "trips", route: "/trips" };
     if (/^\/(saved|bucketlist|portfolio)\/?$/.test(path))

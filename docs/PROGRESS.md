@@ -1,11 +1,11 @@
 # Mobile implementation progress
 
-Active scope: S0, the first phase requested by the owner. This is a standalone repository; MASTER_PROMPT.md remains the full future specification.
+Active scope: S1 and refinement of the existing UI, explicitly authorized by the owner on 10 November 2026. This is a standalone repository; MASTER_PROMPT.md remains the full specification. S2 and later phases are not implemented by this increment.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
 | S0 — Evidence and runnable foundation | Implemented: separate Expo repository, native tabs, light/dark theme, real public metadata, typed transport, secure-storage/auth/link/startup scaffolds, prompt and contract ledger | Verified on Android 16 emulator in Expo Go; 9 tests, types/lint, both platform bundles and backend boundary checks pass. iOS runtime and physical-device checks remain unverified; see VERIFICATION.md. |
-| S1 — Public Map → destination → Back | Pending | Native Mapbox compatibility/build setup; real browse/detail flow |
+| S1 — Public Map → destination → Back | Public discovery increment implemented: native Mapbox adapter, area/category/search browsing, paginated cards, preview sheets, destination summaries, fitted gallery, and list/offline/error states | Public API/media checks and 16 tests pass. Android Expo Go confirmed category/search results, public and restricted sheets, and identical visible card bounds after Back. Development build verification is in progress. Full guides and exact coordinates require S2 identity. |
 | S2 — Identity and entitlement | Pending | Reuse existing accounts; secure callback/exchange/recovery and trusted entitlement |
 | S3 — Planner kernel/calibration | Pending | Requires S1/S2 real authorized flows; calibrate three screens |
 | S4 — Welcome and Map tips | Pending | Use startup scaffold; three slides and mutation-free contextual tips |
@@ -24,4 +24,4 @@ Initial external limits: iOS runtime needs a real device, macOS simulator, or au
 
 The Map screen intentionally labels its illustration as a static preview. Trips/Saved/Profile explain their foundation status; no fake customer data is shown. The shared staging API returned four real areas and eight categories. Android checks found and fixed initial-session cache invalidation stranding a public loading observer; its regression test is included. The native appearance switch and process-restart persistence were exercised. No remote GitHub repository, EAS project, store identifier registration, production deployment, or backend mutation was created.
 
-Next authorized slice is S1: confirm native Mapbox compatibility and configuration, move to a development build, connect public discovery/detail/gallery, and verify exact-position Back plus network/location/locked-place fallbacks. Do not treat the preview as the interactive map or the auth storage scaffold as a completed login flow.
+Current authorized slice is S1. Finish native Mapbox build/runtime verification, exact-position Back and failure-path checks. S2 must connect existing account identity before guides and destination coordinates can be exercised under their real access policy. Welcome remains unseen and disabled until S4.

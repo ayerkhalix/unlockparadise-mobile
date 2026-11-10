@@ -4,9 +4,9 @@ Source inspected: the existing website's current API handlers, auth/session help
 
 | Capability | Shared entry point / rule | Native status |
 | --- | --- | --- |
-| Public map areas/categories | GET /api/v1/maps/; actual public area coordinates/counts | S0 connected; interactive native map is S1 |
-| Taxonomy and places | /api/v1/areas/, categories/, places/; published curated projection | S1 pending |
-| Premium teasers | Generic names/opaque IDs; approved cover preview; only editorial Featured title exception | Boundary preserved; S1 views pending |
+| Public map areas/categories | GET /api/v1/maps/; actual public area coordinates/counts | S1 native Mapbox area selection and list fallback |
+| Taxonomy and places | /api/v1/areas/, categories/, places/; published curated projection | S1 public browse/search/cards; guest guides/coordinates remain restricted pending S2 |
+| Premium teasers | Generic names/opaque IDs; approved cover preview; only editorial Featured title exception | S1 opaque preview sheet; no protected names, details, coordinates or galleries |
 | Account/session | Existing Supabase Auth; bearer verified by /api/v1/me/ and viewer_access | Secure client/lifecycle scaffold; S2 auth UI pending |
 | Bucketlist / Portfolio | /api/v1/bucketlist/ and portfolio/; owner plus active Explorer+ | S5 pending; never duplicate Visited/Areas explored |
 | Traveler identity | /api/v1/traveler/; existing exact interest mapping and consent | S5 pending |
@@ -17,10 +17,10 @@ Source inspected: the existing website's current API handlers, auth/session help
 | Review edit/delete/likes | /api/v1/reviews/:id/, review-likes/; owner/moderation/stale guards | S7 pending; older no-edit doc is superseded |
 | Membership | /api/v1/memberships/; server-derived access, expiry retains data | S2/S7 pending; no native purchase activation |
 | Native digital billing | Storefront rules and verified shared entitlement fulfillment | External/business configuration in S7; existing Xendit remains separate |
-| Images | Existing /api/media/:id/, /api/previews/:id/; prepared width variants | Adapter in S1; no Supabase runtime transforms |
+| Images | Existing /api/media/:id/, /api/previews/:id/; prepared width variants | S1 density/focal-aware public adapter, fitted gallery; no Supabase runtime transforms |
 | Contact/legal/merch | Existing public catalog and support@unlockparadise.ph | Secondary parity in S7 |
 | Welcome / feature tips | Installation-local state; no business writes; public demo content only | State/link scaffold S0; full experience S4/S6 |
 
-No new Supabase project/schema, migrations, privileged grants, payment session, customer account, or private data export is introduced by S0. The configured project is namkxlsdjnopixhzrvyl and the website API origin is configurable. Secret, service-role, SMTP, Google server, Mapbox download, and payment keys must never enter native runtime variables.
+No new Supabase project/schema, migrations, privileged grants, payment session, customer account, or private data export is introduced by S0/S1. The configured project is namkxlsdjnopixhzrvyl and the website API origin is configurable. Secret, service-role, SMTP, Google server, Mapbox download, and payment keys must never enter native runtime variables.
 
-Media follow-ups must use actual 256/384/640/1080/1920 stored candidates where supported, density/focal-aware sizing, fitted galleries, no shared private cache, and bounded authorized fallback. Native maps cannot reuse mapbox-gl. Prefer @rnmapbox/maps after the native build/token compatibility checks in S1.
+Public media uses actual 256/384/640/1080/1920 stored candidates where supported, density/focal-aware sizing, fitted galleries, and a useful failure placeholder. Opaque premium covers use memory-only image caching; the native public reader never requests a protected gallery. Future private media must use account-scoped caches and bounded authorized fallback. Native maps use @rnmapbox/maps; platform execution evidence remains in VERIFICATION.md.

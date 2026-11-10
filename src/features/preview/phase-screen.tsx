@@ -1,20 +1,40 @@
-import { Link } from "expo-router";
-import { ScrollView, Text, View, Pressable } from "react-native";
-import { useAppTheme, spacing, typography } from "@/theme";
+import { router } from "expo-router";
+import { ScrollView, Text, View } from "react-native";
+import { useAppTheme, spacing, typography, radius } from "@/theme";
+import { Icon } from "@/components/icon";
+import { Action } from "@/components/action";
 
 export function PhaseScreen({
   title,
   description,
+  icon = "trips",
 }: {
   title: string;
   description: string;
+  icon?: "trips" | "saved";
 }) {
   const { colors } = useAppTheme();
   return (
     <ScrollView
       contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{ padding: spacing.page, gap: spacing.lg }}
+      contentContainerStyle={{
+        padding: spacing.page,
+        gap: spacing.lg,
+        paddingBottom: spacing.xxl,
+      }}
     >
+      <View
+        style={{
+          width: 64,
+          height: 64,
+          backgroundColor: colors.raised,
+          borderRadius: radius.card,
+          alignItems: "center",
+          justifyContent: "center",
+        }}
+      >
+        <Icon name={icon} color={colors.accent} size={32} />
+      </View>
       <Text
         accessibilityRole="header"
         style={{ ...typography.title, color: colors.text }}
@@ -32,20 +52,10 @@ export function PhaseScreen({
         }}
       >
         <Text style={{ ...typography.caption, color: colors.muted }}>
-          Foundation preview · Account and planning features are in the next
-          phases.
+          Preview · This feature isn’t available yet.
         </Text>
       </View>
-      <Link href="/" asChild>
-        <Pressable
-          accessibilityRole="link"
-          style={{ minHeight: 48, justifyContent: "center" }}
-        >
-          <Text style={{ ...typography.label, color: colors.accent }}>
-            Back to Map
-          </Text>
-        </Pressable>
-      </Link>
+      <Action label="Explore Palawan" onPress={() => router.navigate("/")} />
     </ScrollView>
   );
 }

@@ -2,8 +2,8 @@ import { PhaseScreen } from "@/features/preview/phase-screen";
 export default function Trips() {
   return (
     <PhaseScreen
-      title="Your next journey."
-      description="Organize your Palawan trips here. The itinerary library and day-by-day planner will be connected in the planning phase."
+      title="My itineraries"
+      description="Plan each day around the places you love. Your itinerary library and day-by-day planner are coming soon."
     />
   );
 }

@@ -50,6 +50,8 @@ export const brand = {
   explorerPlus: "#d4a344",
   photoPanel: "#ffffff",
   photoInk: "#183d42",
+  photoMuted: "#52696b",
+  mapWater: "#102732",
 } as const;
 export type Appearance = "system" | "light" | "dark";
 const ThemeContext = createContext<{

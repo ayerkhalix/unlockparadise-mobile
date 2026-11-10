@@ -5,6 +5,8 @@ import { AppThemeProvider, useAppTheme } from "@/theme";
 import { DataProvider } from "@/lib/query/provider";
 import { StartupGate } from "@/lib/startup/gate";
 
+export const unstable_settings = { anchor: "(tabs)" };
+
 function Navigation() {
   const { colors, scheme } = useAppTheme();
   const base = scheme === "dark" ? DarkTheme : DefaultTheme;
@@ -32,6 +34,23 @@ function Navigation() {
       >
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="link-preview" options={{ title: "App link" }} />
+        <Stack.Screen
+          name="place-preview/[id]"
+          options={{
+            title: "Destination preview",
+            presentation: "formSheet",
+            sheetAllowedDetents: [0.6, 1],
+            sheetGrabberVisible: true,
+            headerShown: false,
+            sheetCornerRadius: 16,
+            contentStyle: { backgroundColor: colors.surface },
+          }}
+        />
+        <Stack.Screen name="place/[id]" options={{ title: "Destination" }} />
+        <Stack.Screen
+          name="gallery/[id]"
+          options={{ title: "Photos", presentation: "fullScreenModal" }}
+        />
       </Stack>
     </ThemeProvider>
   );
