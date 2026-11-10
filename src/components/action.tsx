@@ -7,20 +7,24 @@ import {
   type ViewStyle,
 } from "react-native";
 import { useAppTheme, spacing, radius, typography } from "@/theme";
+import { Icon, type IconName } from "./icon";
 export function Action({
   label,
   onPress,
   busy = false,
   variant = "primary",
   style,
+  trailingIcon,
 }: {
   label: string;
   onPress: () => void;
   busy?: boolean;
   variant?: "primary" | "secondary" | "quiet";
   style?: StyleProp<ViewStyle>;
+  trailingIcon?: IconName;
 }) {
   const { colors } = useAppTheme();
+  const ink = variant === "primary" ? colors.onAction : colors.accent;
   return (
     <Pressable
       accessibilityRole="button"
@@ -32,7 +36,7 @@ export function Action({
         {
           backgroundColor:
             variant === "primary"
-              ? colors.accent
+              ? colors.action
               : variant === "secondary"
                 ? colors.raised
                 : "transparent",
@@ -40,7 +44,7 @@ export function Action({
           minHeight: 48,
           paddingVertical: spacing.md,
           paddingHorizontal: spacing.page,
-          borderRadius: radius.control,
+          borderRadius: radius.pill,
           borderCurve: "continuous",
           justifyContent: "center",
           alignItems: "center",
@@ -48,20 +52,30 @@ export function Action({
         style,
       ]}
     >
-      <Text
+      <View
         style={{
-          ...typography.label,
-          color: variant === "primary" ? colors.onAccent : colors.accent,
+          flexDirection: "row",
+          alignItems: "center",
+          justifyContent: "center",
+          gap: spacing.sm,
           opacity: busy ? 0 : 1,
         }}
       >
-        {label}
-      </Text>
+        <Text
+          style={{
+            ...typography.label,
+            color: ink,
+            flexShrink: 1,
+            textAlign: "center",
+          }}
+        >
+          {label}
+        </Text>
+        {trailingIcon && <Icon name={trailingIcon} color={ink} size={18} />}
+      </View>
       {busy && (
         <View style={{ position: "absolute" }}>
-          <ActivityIndicator
-            color={variant === "primary" ? colors.onAccent : colors.accent}
-          />
+          <ActivityIndicator color={ink} />
         </View>
       )}
     </Pressable>

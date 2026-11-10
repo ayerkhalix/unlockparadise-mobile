@@ -3,9 +3,7 @@ import type { MapCanvasProps } from "./map-canvas.types";
 import { useEffect } from "react";
 export function MapCanvas({ onUnavailable }: MapCanvasProps) {
   useEffect(() => {
-    onUnavailable(
-      "Interactive maps are available in the mobile development build. Browse the list below.",
-    );
+    onUnavailable("Map preview · Live map in the mobile development build");
   }, [onUnavailable]);
   return (
     <Image

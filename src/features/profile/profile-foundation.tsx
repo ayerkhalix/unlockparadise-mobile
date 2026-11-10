@@ -7,40 +7,57 @@ import {
   Switch,
 } from "react-native";
 import { Image } from "expo-image";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useState } from "react";
 import { router } from "expo-router";
 import { Action } from "@/components/action";
-import { useAppTheme, spacing, typography } from "@/theme";
+import { EditorialTitle } from "@/components/editorial-title";
+import { useAppTheme, spacing, typography, radius } from "@/theme";
 
 export function ProfileFoundation() {
   const { colors, scheme, preference, setPreference } = useAppTheme();
+  const insets = useSafeAreaInsets();
   const [emailError, setEmailError] = useState(false);
   return (
     <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
+      contentInsetAdjustmentBehavior="never"
       contentContainerStyle={{
         padding: spacing.page,
+        paddingTop: insets.top + spacing.page,
         gap: spacing.lg,
         paddingBottom: spacing.xxl,
       }}
     >
-      <Image
-        source={require("../../../assets/brand/mark.png")}
-        style={{ width: 56, height: 56 }}
-        contentFit="contain"
-        accessibilityLabel="Unlock Paradise"
-      />
-      <Text
-        accessibilityRole="header"
-        style={{ ...typography.title, color: colors.text }}
+      <EditorialTitle accessibilityRole="header" size="display">
+        Profile
+      </EditorialTitle>
+      <View
+        style={{
+          backgroundColor: colors.surface,
+          borderRadius: radius.card,
+          padding: spacing.page,
+          gap: spacing.md,
+        }}
       >
-        Make it your own.
-      </Text>
-      <Text style={{ ...typography.body, color: colors.muted }}>
-        Your traveler profile and membership will appear here when sign-in is
-        available. For now, make yourself at home on the map.
-      </Text>
-      <Action label="View map" onPress={() => router.navigate("/")} />
+        <Image
+          source={require("../../../assets/brand/mark.png")}
+          style={{ width: 48, height: 48, borderRadius: radius.pill }}
+          contentFit="contain"
+          accessibilityLabel="Unlock Paradise"
+        />
+        <EditorialTitle accessibilityRole="header" size="section">
+          Make it your own
+        </EditorialTitle>
+        <Text style={{ ...typography.body, color: colors.muted }}>
+          Your traveler profile and membership will appear here when sign-in is
+          available. For now, make yourself at home on the map.
+        </Text>
+        <Action
+          label="View map"
+          trailingIcon="arrow"
+          onPress={() => router.navigate("/")}
+        />
+      </View>
       <View
         style={{
           gap: spacing.md,
@@ -49,12 +66,9 @@ export function ProfileFoundation() {
           paddingTop: spacing.lg,
         }}
       >
-        <Text
-          accessibilityRole="header"
-          style={{ ...typography.section, color: colors.text }}
-        >
+        <EditorialTitle accessibilityRole="header" size="section">
           Appearance
-        </Text>
+        </EditorialTitle>
         <View
           style={{
             flexDirection: "row",
@@ -99,12 +113,9 @@ export function ProfileFoundation() {
           paddingTop: spacing.lg,
         }}
       >
-        <Text
-          accessibilityRole="header"
-          style={{ ...typography.section, color: colors.text }}
-        >
+        <EditorialTitle accessibilityRole="header" size="section">
           We’re here to help
-        </Text>
+        </EditorialTitle>
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="Email support at Unlock Paradise"

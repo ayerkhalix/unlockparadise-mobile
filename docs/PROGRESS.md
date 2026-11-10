@@ -1,11 +1,12 @@
 # Mobile implementation progress
 
-Active scope: S1 and refinement of the existing UI, explicitly authorized by the owner on 10 November 2026. This is a standalone repository; MASTER_PROMPT.md remains the full specification. S2 and later phases are not implemented by this increment.
+Active scope: S1 public discovery and the owner’s 11 November 2026 reference-led redesign. MASTER_PROMPT.md remains the full specification. The visual references inform the Map, list, destinations, and secondary tabs. S2 and later capabilities remain pending.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
 | S0 — Evidence and runnable foundation | Implemented: separate Expo repository, native tabs, light/dark theme, real public metadata, typed transport, secure-storage/auth/link/startup scaffolds, prompt and contract ledger | Verified on Android 16 emulator in Expo Go; 9 tests, types/lint, both platform bundles and backend boundary checks pass. iOS runtime and physical-device checks remain unverified; see VERIFICATION.md. |
 | S1 — Public Map → destination → Back | Public discovery increment implemented with Mapbox, area/category/search browsing, paginated cards, preview sheets, destination summaries, a fitted gallery, and list/offline/error states. Implementation checkpoint `aa218c8`. | Android development APK and emulator checks passed for live tiles, markers, panning, denied location, search, destination, zoom/Fit, retained camera, offline results, and large text. Expo Go confirmed restricted previews and retained list offset. Both platform bundles, public API/media checks, and 16 tests pass. See VERIFICATION.md for pending coverage. |
+| S1 — Reference-led redesign | Full-bleed Map, floating controls, editorial list, photo shelves, compact destination previews, and coordinated Trips, Saved and Profile surfaces. | See the 11 November verification entry for the redesigned screens and device coverage. |
 | S2 — Identity and entitlement | Pending | Reuse existing accounts; secure callback/exchange/recovery and trusted entitlement |
 | S3 — Planner kernel/calibration | Pending | Requires S1/S2 real authorized flows; calibrate three screens |
 | S4 — Welcome and Map tips | Pending | Use startup scaffold; three slides and mutation-free contextual tips |
@@ -24,4 +25,4 @@ Initial external limits: iOS runtime needs a real device, macOS simulator, or au
 
 The Map screen intentionally labels its illustration as a static preview. Trips/Saved/Profile explain their foundation status; no fake customer data is shown. The shared staging API returned four real areas and eight categories. Android checks found and fixed initial-session cache invalidation stranding a public loading observer; its regression test is included. The native appearance switch and process-restart persistence were exercised. No remote GitHub repository, EAS project, store identifier registration, production deployment, or backend mutation was created.
 
-The S1 public increment is ready for Android development testing. Remaining coverage includes iOS runtime, tile and failed-image requests, multiple-photo swipe, and physical-device budgets. S2 must connect existing account identity before guides and destination coordinates can be exercised under their real access policy. Welcome remains unseen and disabled until S4.
+Remaining S1 coverage includes iOS runtime, tile and failed-image requests, multiple-photo swipe, and physical-device budgets. S2 must connect existing account identity before guides and destination coordinates can be exercised under their real access policy. Welcome remains unseen and disabled until S4.

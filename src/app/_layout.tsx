@@ -4,11 +4,13 @@ import { GestureHandlerRootView } from "react-native-gesture-handler";
 import { AppThemeProvider, useAppTheme } from "@/theme";
 import { DataProvider } from "@/lib/query/provider";
 import { StartupGate } from "@/lib/startup/gate";
+import { useWindowDimensions } from "react-native";
 
 export const unstable_settings = { anchor: "(tabs)" };
 
 function Navigation() {
   const { colors, scheme } = useAppTheme();
+  const { fontScale, height } = useWindowDimensions();
   const base = scheme === "dark" ? DarkTheme : DefaultTheme;
   return (
     <ThemeProvider
@@ -39,10 +41,11 @@ function Navigation() {
           options={{
             title: "Destination preview",
             presentation: "formSheet",
-            sheetAllowedDetents: [0.6, 1],
+            sheetAllowedDetents: [0.54, 1],
+            sheetInitialDetentIndex: fontScale >= 1.5 || height < 670 ? 1 : 0,
             sheetGrabberVisible: true,
             headerShown: false,
-            sheetCornerRadius: 16,
+            sheetCornerRadius: 24,
             contentStyle: { backgroundColor: colors.surface },
           }}
         />

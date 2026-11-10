@@ -26,7 +26,7 @@ export function usePlaces(
 ) {
   return useInfiniteQuery({
     queryKey: ["public", "places", area, category, search],
-    enabled: Boolean(area && (category || search.trim())),
+    enabled: Boolean(category || search.trim()),
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
       api.get(placesPath(area, category, search, pageParam), placesSchema, {

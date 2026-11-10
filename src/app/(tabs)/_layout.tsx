@@ -11,15 +11,19 @@ export default function TabsLayout() {
         selected: { color: colors.accent },
       }}
       labelVisibilityMode="labeled"
-      backgroundColor={colors.background}
+      backgroundColor={colors.surface}
+      disableTransparentOnScrollEdge
       indicatorColor={colors.raised}
     >
       <NativeTabs.Trigger name="(map)">
-        <NativeTabs.Trigger.Icon sf="map" md="map" />
+        <NativeTabs.Trigger.Icon
+          sf={{ default: "safari", selected: "safari.fill" }}
+          md="explore"
+        />
         <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="trips">
-        <NativeTabs.Trigger.Icon sf="calendar" md="calendar_month" />
+        <NativeTabs.Trigger.Icon sf="suitcase" md="luggage" />
         <NativeTabs.Trigger.Label>Trips</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="saved">
@@ -27,7 +31,7 @@ export default function TabsLayout() {
         <NativeTabs.Trigger.Label>Saved</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
       <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon sf="person.crop.circle" md="account_circle" />
+        <NativeTabs.Trigger.Icon sf="person" md="person" />
         <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
       </NativeTabs.Trigger>
     </NativeTabs>

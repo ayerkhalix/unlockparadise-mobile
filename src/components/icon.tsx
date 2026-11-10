@@ -13,13 +13,28 @@ const names = {
   trips: { ios: "calendar", android: "calendar_month" },
   saved: { ios: "bookmark", android: "bookmark" },
   person: { ios: "person.crop.circle", android: "account_circle" },
+  arrow: { ios: "arrow.right", android: "arrow_forward" },
+  back: { ios: "chevron.left", android: "chevron_left" },
+  down: { ios: "chevron.down", android: "expand_more" },
+  compass: { ios: "safari", android: "explore" },
+  pin: { ios: "mappin", android: "location_on" },
+  beach: { ios: "beach.umbrella", android: "beach_access" },
+  islands: { ios: "sailboat", android: "sailing" },
+  waterfall: { ios: "drop", android: "water_drop" },
+  hike: { ios: "mountain.2", android: "landscape" },
+  coffee: { ios: "cup.and.saucer", android: "coffee" },
+  food: { ios: "fork.knife", android: "restaurant" },
+  river: { ios: "water.waves", android: "waves" },
+  photos: { ios: "photo.on.rectangle", android: "photo_library" },
+  clock: { ios: "clock", android: "schedule" },
 } satisfies Record<string, SymbolViewProps["name"]>;
+export type IconName = keyof typeof names;
 export function Icon({
   name,
   color,
   size = 24,
 }: {
-  name: keyof typeof names;
+  name: IconName;
   color?: string;
   size?: number;
 }) {

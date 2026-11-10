@@ -5,4 +5,7 @@ export type MapCanvasProps = {
   onSelectArea: (slug: string) => void;
   onUnavailable: (reason: string) => void;
   location?: [number, number];
+  visible: boolean;
+  overlayTop: number;
+  overlayBottom: number;
 };

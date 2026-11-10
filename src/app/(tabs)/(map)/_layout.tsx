@@ -1,4 +1,4 @@
-import { FeatureStack } from "@/components/feature-stack";
+import { Stack } from "expo-router";
 export default function MapLayout() {
-  return <FeatureStack title="Unlock Paradise" />;
+  return <Stack screenOptions={{ headerShown: false }} />;
 }

@@ -21,6 +21,9 @@ export function MapCanvas({
   onSelectArea,
   onUnavailable,
   location,
+  visible,
+  overlayTop,
+  overlayBottom,
 }: MapCanvasProps) {
   const camera =
     useRef<ComponentRef<typeof import("@rnmapbox/maps").Camera>>(null);
@@ -30,7 +33,11 @@ export function MapCanvas({
   const longitude = selected?.coords[0];
   const latitude = selected?.coords[1];
   useEffect(() => {
-    if (!ready || selectedArea || !areas.length || overviewSet.current) return;
+    if (selectedArea) {
+      overviewSet.current = false;
+      return;
+    }
+    if (!ready || !visible || !areas.length || overviewSet.current) return;
     overviewSet.current = true;
     camera.current?.fitBounds(
       [
@@ -41,16 +48,16 @@ export function MapCanvas({
         Math.min(...areas.map((area) => area.coords[0])),
         Math.min(...areas.map((area) => area.coords[1])),
       ],
-      [64, 40, 40, 40],
+      [overlayTop + 38, 48, Math.min(overlayBottom, 115) + 34, 48],
       0,
     );
-  }, [areas, ready, selectedArea]);
+  }, [areas, overlayBottom, overlayTop, ready, selectedArea, visible]);
   useEffect(() => {
     if (!NativeMap || !token?.startsWith("pk."))
       onUnavailable(
         NativeMap
-          ? "Map is not configured. Browse places below."
-          : "Map preview · Open the development build for the interactive map.",
+          ? "Map is unavailable. Switch to list view to browse."
+          : "Map preview · Live map in the development build",
       );
   }, [onUnavailable]);
   useEffect(() => {
@@ -107,11 +114,15 @@ export function MapCanvas({
       <NativeMap.MapView
         style={{ flex: 1 }}
         styleURL="mapbox://styles/mapbox/satellite-streets-v12"
-        logoPosition={{ bottom: spacing.sm, left: spacing.sm }}
-        attributionPosition={{ bottom: spacing.sm, right: spacing.sm }}
+        logoPosition={{ bottom: overlayBottom + spacing.sm, left: spacing.md }}
+        attributionPosition={{
+          bottom: overlayBottom + spacing.sm,
+          right: spacing.md,
+        }}
         scaleBarEnabled={false}
         compassEnabled
-        compassPosition={{ top: spacing.sm, left: spacing.sm }}
+        compassFadeWhenNorth
+        compassPosition={{ top: overlayTop + spacing.sm, right: spacing.page }}
         onDidFinishLoadingMap={() => {
           setReady(true);
           onUnavailable("");
@@ -138,10 +149,22 @@ export function MapCanvas({
           <NativeMap.CircleLayer
             id="area-points"
             style={{
-              circleRadius: ["case", ["get", "selected"], 10, 7],
-              circleColor: palette.dark.accent,
-              circleStrokeColor: palette.dark.background,
-              circleStrokeWidth: 3,
+              circleRadius: ["case", ["get", "selected"], 12, 8],
+              circleColor: [
+                "case",
+                ["get", "selected"],
+                brand.explorerPlus,
+                brand.mapPin,
+              ],
+              circleStrokeColor: brand.photoPanel,
+              circleStrokeWidth: 2,
+            }}
+          />
+          <NativeMap.CircleLayer
+            id="area-pin-centers"
+            style={{
+              circleRadius: ["case", ["get", "selected"], 5, 3],
+              circleColor: brand.photoPanel,
             }}
           />
           <NativeMap.SymbolLayer
@@ -149,8 +172,8 @@ export function MapCanvas({
             style={{
               textField: ["get", "name"],
               textSize: 13,
-              textVariableAnchor: ["left", "right", "top", "bottom"],
-              textRadialOffset: 1.25,
+              textVariableAnchor: ["top", "bottom", "left", "right"],
+              textRadialOffset: 1.15,
               textColor: palette.dark.text,
               textHaloColor: palette.dark.background,
               textHaloWidth: 2,

@@ -1,5 +1,21 @@
 # Verification ledger
 
+## Reference-led S1 redesign — 11 November 2026
+
+The redesign reuses the installed Android development APK and the staging reader. It changes JavaScript, design tokens, and bundled artwork. It adds no native dependencies and uses the existing four native tabs.
+
+| Check | Observed result |
+| --- | --- |
+| Typecheck, lint, formatting | Passed |
+| Unit tests | 16 passed |
+| Read-only backend and discovery checks | Four areas, eight categories, and 40 Puerto Princesa beach cards. Anonymous profiles returned 401 and guest guides returned 403. Prepared cover and opaque preview responses were WebP. No writes. |
+| Design checks | Premium strict audit had zero findings. DESIGN.md lint had zero errors and the existing prose-only token warning. |
+| Native bundles | `npm run check:bundle -- --max-workers 1` exported both Android and iOS Hermes bundles. |
+
+Android testing used `Medium_Phone_API_36.0` with live satellite tiles and staging photos. Selecting Puerto Princesa City and Beaches displayed the scoped shelf and 24 loaded cards. Palawan-wide search returned the Canigaran Beach photo row above the keyboard. Tapping it opened the native sheet, and View destination opened its full public summary with the guest guide gate. Android Back restored the search and the result. Switching to the editorial list showed the Islands hero and photo categories. The Trips tab showed the planner availability state. Captures are in ignored `artifacts/s1-redesign-*`.
+
+One development-client launch failed while initializing Expo Modules and Worklets. A retry against the warmed Metro bundle opened the app. This redesign pass did not repeat the Expo Go runtime sweep, the full large-text matrix, or physical-device measurements. iOS runtime remains pending.
+
 ## S1 discovery increment — 10 November 2026
 
 Scope: native Mapbox area discovery, real category/search results, public cards and restricted previews, native preview/detail/gallery routes, and shared UI refinement. Guest guides and exact destination coordinates remain behind the current backend account boundary. This does not claim completion of the whole master prompt or S2 identity.

@@ -1,45 +1,36 @@
 # Unlock Paradise native design
 
-## Direction and authority
+The owner’s 11 November 2026 references set the direction for S1. Use Palawan satellite imagery as the main surface, with compact floating controls, crisp white photographic cards, navy editorial type, and lagoon accents. The second reference informs the editorial list and the other tabs. The map remains the default destination.
 
-The map is the main product destination. Use the existing Palawan photography, palm-lock brand mark, and navy/teal/gold identity, with native platform navigation and compact, readable controls. S1 extends the S0 foundation with real public discovery. S3 will calibrate Map Discovery, Destination Details, and Trip Planner together before scaling their patterns.
+## Runtime tokens
 
-## Token ownership
+`src/theme/index.tsx` owns appearance, color, radius, spacing, elevation, and the bundled editorial font. Native body and control text use the system face. `EditorialTitle` uses Adobe Source Serif 4 Semibold for screen titles, shelves, and destination names. The font loads from a bundled asset with a system serif fallback. Its upstream SIL Open Font License is in `assets/brand/SourceSerif4-LICENSE.md`. [Source Serif 4](https://github.com/adobe-fonts/source-serif)
 
-`src/theme/index.tsx` is the single native token owner. It defines semantic light/dark palettes, spacing, radii, and text roles. The generated Expo demo theme/components have been retired. System typography intentionally owns S0 controls and copy; a licensed brand heading face can be calibrated later. Text scales with the operating system.
-
-| Role | Dark | Light |
+| Role | Light | Dark |
 | --- | --- | --- |
-| Background | #081823 | #f7f4ed |
-| Surface | #102732 | #fffdf8 |
-| Raised | #18333e | #e7eee7 |
-| Text | #f4f4eb | #183d42 |
-| Supporting text | #b4c6cb | #52696b |
-| Accent | #83d9c6 | #14665f |
-| Editorial gold | #dfc18a | #71511b |
+| Background | #f6f8f7 | #081a27 |
+| Surface | #ffffff | #102838 |
+| Raised | #e3f3f0 | #183647 |
+| Ink | #10263a | #f7f8f4 |
+| Supporting ink | #495e71 | #bfd1db |
+| Accent ink | #087472 | #84ded6 |
+| Primary action | #80ded4 | #80ded4 |
 
-Explorer is blue (#78b5f5); Explorer+ is gold (#d4a344). Destination card information panels remain white with dark ink in both themes, as the owner's deliberate brand exception. Other surfaces follow the selected theme. Appearance defaults to the device and an explicit selection persists locally.
+Destination information is always white with navy ink. That brand exception also applies to destination previews in dark appearance. Map controls use high-opacity surfaces with a small soft shadow for legibility over satellite detail. Gold identifies the selected map area and Explorer+ access. It carries a text or shape cue wherever it communicates state.
 
-Text roles start at 28/34 bold title, 21/28 semibold section, 16/24 body, 14/20 semibold label, and 13/19 caption. Use 20-point page gutters and a 4-point-based spacing scale; cards use continuous 16-point corners and controls 10-point corners. Native controls retain platform metrics. Targets are at least 44pt iOS/48dp Android, with labels and appropriate semantics. Do not disable font scaling or make state depend on color alone.
+Use 20-point page gutters, 16-point photo cards, 24-point shelves, and pill shapes for compact controls. Icon actions occupy 48-point targets. Text scales with the system. Short and large-text layouts use the editorial list, with a single-column category grid at large text sizes.
+
+## Screen composition
+
+- Map fills the space above the native tab bar. The gold palm-lock, profile entry, search, area picker, and location control float at the top. A dock presents the real category taxonomy. The active category or search opens a horizontal photo shelf. Expand results opens the editorial list with the same filters. While typing, compact photo rows keep matches above the keyboard.
+- The list’s cover comes from the existing public Islands category. It leads to those real results. Category grids, cards, and previews use prepared public media with focal positioning.
+- Native form sheets present destination covers, names, context, and the primary action in a compact stack. The full destination uses the same editorial hierarchy and provides the fitted gallery in a native modal. Locked previews use the approved opaque cover and public projection.
+- Trips, Saved, and Profile share the editorial typography, restrained surfaces, and the existing four-tab bar. Trip, collection, and account previews describe their current capabilities.
 
 ## Native ownership
 
-Expo Router native tabs own Map/Trips/Saved/Profile; nested stacks own headers and Back. React Native's platform Switch owns appearance: the Expo UI labeled Switch was inspected first, but its thumb ignored taps in the tested SDK 58 Expo Go Android runtime while its label worked. The platform Switch preserves a functional, accessible native control. ScrollView owns screen scrolling and native inset adjustment. No website footer, burger drawer, floating bucketlist/cart, or custom imitation tab bar is introduced.
+Expo Router owns tabs, Back, and destination sheet transitions. The map and its results shelf stay mounted while opening a destination. Mapbox owns gestures, cartography, attribution, and the compass. The four area markers come from the public catalog. The images’ destination pins, profile identity, ratings, and itineraries illustrate future states and do not serve as data sources. The static map fallback is labeled.
 
-S0 uses no decorative entrance or ambient animation. Standard OS interaction is sufficient. Future motion and cinematic welcome must follow the master prompt's centralized, finite, interruptible motion system and reduced-motion equivalents.
+React Native’s platform Switch owns appearance and respects the locally stored preference. System transitions own motion. S3 still calibrates Map Discovery, Destination Details, and Trip Planner together.
 
-Tab icons and labels use the semantic muted color when inactive and accent when selected. All four labels remain visible on Android; the system's initial inactive tint was too dark against the branded navy surface in the first native capture.
-
-## Evidence and sources
-
-Existing website DESIGN.md/UX-CONTRACT.md and official Expo SDK 58/native-tabs documentation were inspected. No Mobbin research or owner approval of these unfinished screens is claimed. Brand assets are byte-identical copies of the existing public favicon and Palawan illustration, with no private destination previews or archive masters.
-
-## S1 discovery extension
-
-Use the native stack title once, followed by compact search and horizontally scrollable area choices. The interactive map shows public area points and retains its position. The nonmodal browse panel offers photographic categories, then real photo-over-white destination cards. Category counts are backend facts; never label area points as exact destinations. At large text sizes and short landscape heights, prefer the usable list layout. The Map/List control changes space allocation without recreating browsing state.
-
-Destination preview uses a native form sheet. Full destination information uses a native stack screen; gallery uses a full-screen modal with fitted photography, pinch zoom, bounded pan, previous/next and fit controls. Both themes preserve the white information panel and dedicated dark text. System transitions own motion; frequent selections introduce no entrance animations.
-
-Token mapping remains runtime-owned: `palette` → `useAppTheme` → native surfaces/actions/status; `brand.photoPanel/photoInk/photoMuted` → `PlaceCard` and destination information; `spacing/radius/typography` → shared `Action`, `StatusPanel`, `PublicPhoto` and screen layout. Added photoMuted is #52696b, matching the existing light supporting-text role. No competing theme or bundled decorative font is introduced.
-
-Reference/drift review: the prior static S0 preview remains only as an explicitly labeled Expo Go/web fallback. Existing theme and native tab ownership match the design contract. Shared Action now preserves its dimensions while busy and provides secondary/quiet emphasis; settings links now give press feedback. See docs/VERIFICATION.md for the exact native coverage; three-flow calibration remains S3.
+`Action` owns primary, secondary, and quiet actions. `RoundAction` owns icon buttons. `PublicPhoto` owns image requests and failure placeholders. `StatusPanel` owns loading, empty, and retry presentation. No native module changes are needed for this visual layer. See `UX-CONTRACT.md` and `docs/VERIFICATION.md` for behavior and executed checks.
