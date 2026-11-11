@@ -16,11 +16,17 @@ import {
   Keyboard,
   BackHandler,
   AppState,
+  AccessibilityInfo,
   Platform,
+  StyleSheet,
 } from "react-native";
 import { router, useFocusEffect, useIsFocused, usePathname } from "expo-router";
 import { isRunningInExpoGo } from "expo";
-import { Image } from "expo-image";
+import {
+  GlassView,
+  isGlassEffectAPIAvailable,
+  isLiquidGlassAvailable,
+} from "expo-glass-effect";
 import { StatusBar } from "expo-status-bar";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
@@ -50,6 +56,11 @@ import {
 } from "@/theme";
 import type { PublicPlace } from "@/lib/api/places";
 
+const supportsGlass =
+  Platform.OS === "ios" &&
+  isGlassEffectAPIAvailable() &&
+  isLiquidGlassAvailable();
+
 export function MapFoundation() {
   const { colors, scheme } = useAppTheme();
   const { width, height, fontScale } = useWindowDimensions();
@@ -64,8 +75,9 @@ export function MapFoundation() {
   const [search, setSearch] = useState("");
   const [listOnly, setListOnly] = useState(false);
   const [pickingArea, setPickingArea] = useState(false);
-  const [dockHeight, setDockHeight] = useState(84);
-  const [toolbarHeight, setToolbarHeight] = useState(164);
+  const [dockHeight, setDockHeight] = useState(120);
+  const [toolbarHeight, setToolbarHeight] = useState(80);
+  const [reduceTransparency, setReduceTransparency] = useState(true);
   const [editingSearch, setEditingSearch] = useState(false);
   const [keyboardTop, setKeyboardTop] = useState<number>();
   const [mapError, setMapError] = useState("");
@@ -99,12 +111,33 @@ export function MapFoundation() {
   const showResults = Boolean(category || input.trim());
   const compact = height < 600 || fontScale >= 1.5;
   const mapVisible = !listOnly && !compact;
+  const showGlass = mapVisible && supportsGlass && !reduceTransparency;
   const searching = Platform.OS !== "web" && editingSearch && showResults;
   const categoryColumns = fontScale >= 1.5 ? 1 : 2;
   const interactiveMap =
     Platform.OS !== "web" &&
     !isRunningInExpoGo() &&
     Boolean(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN?.startsWith("pk."));
+  useEffect(() => {
+    if (!supportsGlass) return;
+    let active = true;
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceTransparencyChanged",
+      (value) => {
+        active = false;
+        setReduceTransparency(value);
+      },
+    );
+    void AccessibilityInfo.isReduceTransparencyEnabled()
+      .then((value) => {
+        if (active) setReduceTransparency(value);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+      subscription.remove();
+    };
+  }, []);
   useEffect(() => {
     const timer = setTimeout(() => setSearch(input.trim()), 300);
     return () => clearTimeout(timer);
@@ -276,7 +309,7 @@ export function MapFoundation() {
       ? "You’re offline. Loaded places are still available."
       : locationMessage || (mapVisible ? mapError : "");
   const cardWidth = mapVisible
-    ? Math.min(220, Math.max(158, width * 0.49))
+    ? Math.min(216, Math.max(142, width * 0.44))
     : width - 2 * spacing.page;
   const categoryWidth =
     (width - 2 * spacing.page - (categoryColumns - 1) * spacing.md) /
@@ -300,7 +333,6 @@ export function MapFoundation() {
       categories={categories}
       selected={category}
       onSelect={selectCategory}
-      overMap={mapVisible}
     />
   );
 
@@ -338,7 +370,7 @@ export function MapFoundation() {
             >
               {resultsTitle}
             </EditorialTitle>
-            {!loading && (
+            {!shelf && !loading && results.length > 0 && (
               <Text style={{ ...typography.caption, color: colors.muted }}>
                 {results.length} {results.length === 1 ? "place" : "places"}{" "}
                 loaded
@@ -350,7 +382,7 @@ export function MapFoundation() {
               icon="chevron"
               label="Expand results"
               onPress={() => setListOnly(true)}
-              style={{ backgroundColor: colors.raised }}
+              color={colors.accent}
             />
           ) : !searching ? (
             <Action
@@ -452,29 +484,44 @@ export function MapFoundation() {
       }}
       style={({ pressed }) => ({
         minHeight: 48,
-        alignSelf: "flex-start",
-        maxWidth: "100%",
         flexDirection: "row",
         alignItems: "center",
         gap: spacing.sm,
-        paddingHorizontal: spacing.md,
+        paddingHorizontal: spacing.page,
         paddingVertical: spacing.sm,
-        borderRadius: radius.pill,
-        backgroundColor: mapVisible ? colors.glass : colors.raised,
         opacity: pressed ? 0.8 : 1,
       })}
     >
       <Icon name="pin" color={colors.accent} size={17} />
-      <Text style={{ ...typography.label, color: colors.text, flexShrink: 1 }}>
+      <Text
+        style={{
+          ...typography.body,
+          fontWeight: "600",
+          color: colors.text,
+          flex: 1,
+        }}
+      >
         {areaName}
       </Text>
       <Icon
         name={pickingArea ? "close" : "down"}
-        size={17}
+        size={15}
         color={colors.muted}
       />
     </Pressable>
   );
+
+  const chrome = showGlass ? (
+    <GlassView
+      pointerEvents="none"
+      colorScheme={scheme}
+      style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]}
+    />
+  ) : null;
+  const chromeStyle = {
+    borderRadius: radius.pill,
+    backgroundColor: showGlass ? "transparent" : colors.surface,
+  } as const;
 
   const toolbar = (
     <View
@@ -489,74 +536,29 @@ export function MapFoundation() {
     >
       <View
         pointerEvents="box-none"
-        style={{
-          flexDirection: "row",
-          alignItems: "center",
-          gap: spacing.sm,
-        }}
-      >
-        <View
-          style={{
-            backgroundColor: mapVisible ? brand.mapChrome : colors.surface,
-            flexDirection: "row",
-            flexShrink: 1,
-            alignItems: "center",
-            gap: spacing.sm,
-            paddingHorizontal: spacing.sm,
-            paddingVertical: spacing.xs,
-            borderRadius: radius.pill,
-          }}
-        >
-          <Image
-            source={
-              mapVisible
-                ? require("../../../assets/brand/palm-lock.svg")
-                : require("../../../assets/brand/mark.png")
-            }
-            style={{ width: 28, height: 34 }}
-          />
-          <EditorialTitle
-            size="card"
-            color={mapVisible ? brand.mapText : colors.text}
-            numberOfLines={1}
-            style={{ flexShrink: 1 }}
-          >
-            Unlock Paradise
-          </EditorialTitle>
-        </View>
-        <View style={{ flex: 1 }} />
-        <RoundAction
-          icon="person"
-          label="Open profile"
-          onPress={() => router.navigate("/profile")}
-          raised={mapVisible}
-        />
-      </View>
-      <View
-        pointerEvents="box-none"
         style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
       >
         <View
           style={[
+            chromeStyle,
             {
               flex: 1,
-              minHeight: 50,
+              minHeight: 48,
               flexDirection: "row",
               alignItems: "center",
-              borderRadius: radius.pill,
-              backgroundColor: colors.glass,
               paddingLeft: spacing.md,
-              borderWidth: mapVisible ? 0 : 1,
+              borderWidth: mapVisible ? 0 : StyleSheet.hairlineWidth,
               borderColor: colors.line,
             },
-            mapVisible && floating,
+            mapVisible && !showGlass && floating,
           ]}
         >
-          <Icon name="search" color={colors.muted} size={20} />
+          {chrome}
+          <Icon name="search" color={colors.muted} size={18} />
           <TextInput
             ref={searchInput}
             accessibilityLabel="Search destinations"
-            placeholder={area ? "Search this area" : "Explore Palawan"}
+            placeholder={area ? "Search this area" : "Search Palawan"}
             placeholderTextColor={colors.muted}
             value={input}
             maxLength={200}
@@ -577,7 +579,7 @@ export function MapFoundation() {
             style={{
               ...typography.body,
               flex: 1,
-              minHeight: 50,
+              minHeight: 48,
               color: colors.text,
               paddingHorizontal: spacing.sm,
             }}
@@ -590,48 +592,52 @@ export function MapFoundation() {
                 setInput("");
                 setSearch("");
               }}
-              style={{ backgroundColor: "transparent" }}
             />
           )}
         </View>
         {!compact && (
-          <RoundAction
-            icon={mapVisible ? "list" : "map"}
-            label={mapVisible ? "Show list" : "Show map"}
-            raised={mapVisible}
-            onPress={() => {
-              Keyboard.dismiss();
-              setListOnly(mapVisible);
-              setPickingArea(false);
-            }}
-          />
-        )}
-      </View>
-      <View
-        pointerEvents="box-none"
-        style={{
-          flexDirection: "row",
-          justifyContent: "space-between",
-          alignItems: "center",
-          gap: spacing.sm,
-        }}
-      >
-        <View style={{ flexShrink: 1 }}>{areaControl}</View>
-        {mapVisible && interactiveMap && (
-          <RoundAction
-            icon="location"
-            label="My location"
-            onPress={() => void locate()}
-            busy={locating}
-            raised
-          />
+          <View
+            style={[
+              chromeStyle,
+              { flexDirection: "row", alignItems: "center" },
+              mapVisible && !showGlass && floating,
+            ]}
+          >
+            {chrome}
+            <RoundAction
+              icon={mapVisible ? "list" : "map"}
+              label={mapVisible ? "Show list" : "Show map"}
+              onPress={() => {
+                Keyboard.dismiss();
+                setListOnly(mapVisible);
+                setPickingArea(false);
+              }}
+            />
+            {mapVisible && interactiveMap && (
+              <>
+                <View
+                  style={{
+                    height: 20,
+                    width: StyleSheet.hairlineWidth,
+                    backgroundColor: colors.line,
+                  }}
+                />
+                <RoundAction
+                  icon="location"
+                  label="My location"
+                  onPress={() => void locate()}
+                  busy={locating}
+                />
+              </>
+            )}
+          </View>
         )}
       </View>
       {!!notice && (
         <View
           accessibilityLiveRegion="polite"
           style={{
-            backgroundColor: colors.glass,
+            backgroundColor: colors.surface,
             borderRadius: radius.control,
             paddingHorizontal: spacing.md,
             paddingVertical: spacing.sm,
@@ -707,7 +713,7 @@ export function MapFoundation() {
           visible={mapVisible}
           overlayTop={toolbarHeight}
           overlayBottom={
-            previewOpen ? Math.max(dockHeight, height / 2) : dockHeight
+            previewOpen ? Math.max(dockHeight, height * 0.41) : dockHeight
           }
         />
       </View>
@@ -728,59 +734,57 @@ export function MapFoundation() {
           {renderResults()}
         </View>
       ) : mapVisible ? (
-        <>
+        <View
+          pointerEvents={previewOpen ? "none" : "auto"}
+          accessibilityElementsHidden={previewOpen}
+          importantForAccessibility={
+            previewOpen ? "no-hide-descendants" : "auto"
+          }
+          style={{
+            position: "absolute",
+            bottom: spacing.sm,
+            left: spacing.md,
+            right: spacing.md,
+            backgroundColor: colors.surface,
+            borderRadius: radius.sheet,
+            borderCurve: "continuous",
+            opacity: previewOpen ? 0 : 1,
+            ...floating,
+          }}
+          onLayout={(event) =>
+            setDockHeight(event.nativeEvent.layout.height + spacing.sm)
+          }
+        >
           <View
             style={{
-              position: "absolute",
-              bottom: 0,
-              left: 0,
-              right: 0,
-              gap: spacing.sm,
-              paddingBottom: spacing.sm,
+              borderRadius: radius.sheet,
+              overflow: "hidden",
             }}
-            pointerEvents="box-none"
-            onLayout={(event) => setDockHeight(event.nativeEvent.layout.height)}
           >
-            {categories.length > 0 && (
-              <View style={{ marginHorizontal: spacing.md }}>
-                {categoryDock}
-              </View>
-            )}
-            {(pickingArea || showResults || !catalog.data) && (
-              <View
-                style={[
-                  {
-                    marginHorizontal: spacing.sm,
-                    backgroundColor: colors.surface,
-                    borderRadius: radius.sheet,
-                    overflow: "hidden",
-                  },
-                  floating,
-                ]}
-              >
-                {pickingArea ? (
-                  <View style={{ maxHeight: Math.min(310, height * 0.35) }}>
-                    {catalog.data ? (
-                      <AreaPicker
-                        areas={catalog.data.areas}
-                        selected={area}
-                        onSelect={chooseArea}
-                      />
-                    ) : (
-                      catalogStatus
-                    )}
-                  </View>
-                ) : showResults ? (
-                  renderResults()
+            {areaControl}
+            {pickingArea ? (
+              <View style={{ maxHeight: Math.min(310, height * 0.35) }}>
+                {catalog.data ? (
+                  <AreaPicker
+                    areas={catalog.data.areas}
+                    selected={area}
+                    onSelect={chooseArea}
+                  />
                 ) : (
                   catalogStatus
                 )}
               </View>
+            ) : (
+              <>
+                {categories.length > 0 && categoryDock}
+                {showResults ? renderResults() : catalogStatus}
+              </>
             )}
           </View>
-        </>
+        </View>
       ) : (
         <>
+          {areaControl}
           {pickingArea ? (
             catalog.data ? (
               <AreaPicker
@@ -813,15 +817,16 @@ export function MapFoundation() {
               }}
             >
               <EditorialTitle size="display" accessibilityRole="header">
-                {selectedArea ? "Explore " + areaName : "Where to next?"}
+                {selectedArea ? areaName : "Explore Palawan"}
               </EditorialTitle>
               {hero && !area && (
                 <Pressable
                   accessibilityRole="button"
-                  accessibilityLabel={"Find your paradise. Browse " + hero.name}
+                  accessibilityLabel={"Browse " + hero.name}
                   onPress={() => selectCategory(hero.slug)}
                   style={({ pressed }) => ({
                     borderRadius: radius.card,
+                    backgroundColor: colors.surface,
                     overflow: "hidden",
                     opacity: pressed ? 0.84 : 1,
                   })}
@@ -835,37 +840,24 @@ export function MapFoundation() {
                   />
                   <View
                     style={{
-                      position: "absolute",
-                      left: 0,
-                      right: 0,
-                      bottom: 0,
                       padding: spacing.md,
-                      backgroundColor: "rgba(8,28,42,0.86)",
                       flexDirection: "row",
                       alignItems: "center",
                       gap: spacing.sm,
                     }}
                   >
-                    <View style={{ flex: 1 }}>
-                      <EditorialTitle size="title" color={brand.mapText}>
-                        Find your paradise
-                      </EditorialTitle>
-                      <Text
-                        style={{ ...typography.caption, color: brand.mapText }}
-                      >
-                        Explore the islands of Palawan
-                      </Text>
-                    </View>
-                    <Icon name="arrow" color={brand.mapText} size={20} />
+                    <EditorialTitle size="section" style={{ flex: 1 }}>
+                      {hero.name}
+                    </EditorialTitle>
+                    <Icon name="chevron" color={colors.muted} size={18} />
                   </View>
                 </Pressable>
               )}
-              {categories.length > 0 && categoryDock}
               {catalogStatus}
               {categories.length > 0 && (
                 <View style={{ gap: spacing.md }}>
                   <EditorialTitle size="section" accessibilityRole="header">
-                    Explore by category
+                    More to explore
                   </EditorialTitle>
                   <View
                     style={{
@@ -874,34 +866,36 @@ export function MapFoundation() {
                       gap: spacing.md,
                     }}
                   >
-                    {categories.map((item) => (
-                      <Pressable
-                        key={item.slug}
-                        accessibilityRole="button"
-                        accessibilityLabel={"Browse " + item.name}
-                        onPress={() => selectCategory(item.slug)}
-                        style={({ pressed }) => ({
-                          width: categoryWidth,
-                          backgroundColor: colors.surface,
-                          borderRadius: radius.card,
-                          overflow: "hidden",
-                          opacity: pressed ? 0.78 : 1,
-                        })}
-                      >
-                        <PublicPhoto
-                          source={item.image}
-                          sourceAspectRatio={item.imageAspectRatio}
-                          label={item.name}
-                          width={categoryWidth}
-                          aspectRatio={1.6}
-                        />
-                        <View style={{ padding: spacing.md }}>
-                          <EditorialTitle size="card">
-                            {item.name}
-                          </EditorialTitle>
-                        </View>
-                      </Pressable>
-                    ))}
+                    {categories
+                      .filter((item) => area || item.slug !== hero?.slug)
+                      .map((item) => (
+                        <Pressable
+                          key={item.slug}
+                          accessibilityRole="button"
+                          accessibilityLabel={"Browse " + item.name}
+                          onPress={() => selectCategory(item.slug)}
+                          style={({ pressed }) => ({
+                            width: categoryWidth,
+                            backgroundColor: colors.surface,
+                            borderRadius: radius.card,
+                            overflow: "hidden",
+                            opacity: pressed ? 0.78 : 1,
+                          })}
+                        >
+                          <PublicPhoto
+                            source={item.image}
+                            sourceAspectRatio={item.imageAspectRatio}
+                            label={item.name}
+                            width={categoryWidth}
+                            aspectRatio={1.6}
+                          />
+                          <View style={{ padding: spacing.md }}>
+                            <EditorialTitle size="card">
+                              {item.name}
+                            </EditorialTitle>
+                          </View>
+                        </Pressable>
+                      ))}
                   </View>
                 </View>
               )}

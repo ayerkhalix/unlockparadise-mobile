@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState, type ComponentRef } from "react";
 import { isRunningInExpoGo } from "expo";
 import { Image } from "expo-image";
-import { View } from "react-native";
+import { AccessibilityInfo, View } from "react-native";
 import type { MapCanvasProps } from "./map-canvas.types";
 import { brand, palette, spacing } from "@/theme";
 
@@ -29,9 +29,30 @@ export function MapCanvas({
     useRef<ComponentRef<typeof import("@rnmapbox/maps").Camera>>(null);
   const [ready, setReady] = useState(false);
   const overviewSet = useRef(false);
+  const reduceMotion = useRef(true);
   const selected = areas.find((area) => area.slug === selectedArea);
   const longitude = selected?.coords[0];
   const latitude = selected?.coords[1];
+  useEffect(() => {
+    if (!NativeMap || !token?.startsWith("pk.")) return;
+    let useInitialValue = true;
+    const subscription = AccessibilityInfo.addEventListener(
+      "reduceMotionChanged",
+      (value) => {
+        useInitialValue = false;
+        reduceMotion.current = value;
+      },
+    );
+    void AccessibilityInfo.isReduceMotionEnabled()
+      .then((value) => {
+        if (useInitialValue) reduceMotion.current = value;
+      })
+      .catch(() => {});
+    return () => {
+      useInitialValue = false;
+      subscription.remove();
+    };
+  }, []);
   useEffect(() => {
     if (selectedArea) {
       overviewSet.current = false;
@@ -65,7 +86,8 @@ export function MapCanvas({
       camera.current?.setCamera({
         centerCoordinate: [longitude, latitude],
         zoomLevel: 10,
-        animationDuration: 0,
+        animationMode: "easeTo",
+        animationDuration: reduceMotion.current ? 0 : 300,
       });
   }, [longitude, latitude, ready]);
   useEffect(() => {
@@ -73,7 +95,8 @@ export function MapCanvas({
       camera.current?.setCamera({
         centerCoordinate: location,
         zoomLevel: 12,
-        animationDuration: 0,
+        animationMode: "easeTo",
+        animationDuration: reduceMotion.current ? 0 : 300,
       });
   }, [location, ready]);
   useEffect(() => {
@@ -172,7 +195,7 @@ export function MapCanvas({
             style={{
               textField: ["get", "name"],
               textSize: 13,
-              textVariableAnchor: ["top", "bottom", "left", "right"],
+              textVariableAnchor: ["bottom", "top", "left", "right"],
               textRadialOffset: 1.15,
               textColor: palette.dark.text,
               textHaloColor: palette.dark.background,

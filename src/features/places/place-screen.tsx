@@ -89,112 +89,76 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
         <View
           style={{
             borderRadius: radius.card,
-            overflow: "hidden",
+            padding: spacing.md,
             backgroundColor: brand.photoPanel,
+            gap: spacing.md,
           }}
         >
-          <View>
-            <PublicPhoto
-              {...photos[0]}
-              label={locked ? "Explorer+ public preview" : place.title}
-              width={width - 2 * spacing.md}
-              aspectRatio={2.25}
-            />
-            {locked && (
-              <View
-                style={{
-                  position: "absolute",
-                  top: spacing.sm,
-                  left: spacing.sm,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.xs,
-                  borderRadius: radius.pill,
-                  backgroundColor: brand.goldWash,
-                  paddingHorizontal: spacing.md,
-                  paddingVertical: spacing.xs,
-                }}
-              >
-                <Icon name="lock" size={14} color={brand.goldInk} />
-                <Text style={{ ...typography.caption, color: brand.goldInk }}>
-                  Explorer+
-                </Text>
-              </View>
-            )}
-            <RoundAction
-              icon="close"
-              label="Close preview"
-              onPress={() => router.back()}
-              style={{
-                position: "absolute",
-                top: spacing.sm,
-                right: spacing.sm,
-              }}
-            />
-          </View>
-          <View style={{ padding: spacing.md, gap: spacing.sm }}>
-            <EditorialTitle
-              size="title"
-              accessibilityRole="header"
-              color={brand.photoInk}
-            >
-              {place.title}
-            </EditorialTitle>
-            {!!placeContext && (
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.xs,
-                }}
-              >
-                <Icon name="pin" size={15} color={brand.mapPin} />
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "flex-start",
+              gap: spacing.sm,
+            }}
+          >
+            <View style={{ flex: 1, gap: spacing.xs, paddingTop: spacing.xs }}>
+              <EditorialTitle accessibilityRole="header" color={brand.photoInk}>
+                {place.title}
+              </EditorialTitle>
+              {!!placeContext && (
                 <Text
-                  style={{
-                    ...typography.caption,
-                    color: brand.photoMuted,
-                    flex: 1,
-                  }}
+                  style={{ ...typography.caption, color: brand.photoMuted }}
                 >
                   {placeContext}
                 </Text>
-              </View>
-            )}
-            {locked ? (
-              <Text style={{ ...typography.caption, color: brand.photoMuted }}>
-                Public preview. The destination name, full guide, photos and
-                location require Explorer+ access.
-              </Text>
-            ) : (
-              <>
-                {(place.travel_minutes != null ||
-                  place.accessibility.length > 0) && (
-                  <Text
-                    style={{ ...typography.caption, color: brand.photoMuted }}
-                  >
-                    {[
-                      place.travel_minutes != null
-                        ? String(place.travel_minutes) + " min travel"
-                        : null,
-                      ...place.accessibility,
-                    ]
-                      .filter(Boolean)
-                      .join(" · ")}
-                  </Text>
-                )}
-                <Action
-                  label="View destination"
-                  trailingIcon="arrow"
-                  onPress={() =>
-                    router.replace({
-                      pathname: "/place/[id]",
-                      params: { id: place.id },
-                    })
-                  }
-                />
-              </>
-            )}
+              )}
+            </View>
+            <RoundAction
+              icon="close"
+              label="Close preview"
+              color={brand.photoMuted}
+              onPress={() => router.back()}
+            />
           </View>
+          <PublicPhoto
+            {...photos[0]}
+            label={locked ? "Explorer+ public preview" : place.title}
+            width={width - 4 * spacing.md}
+            aspectRatio={2.5}
+            style={{ borderRadius: radius.control }}
+          />
+          {locked ? (
+            <View
+              style={{
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.sm,
+              }}
+            >
+              <Icon name="lock" size={16} color={brand.goldInk} />
+              <Text
+                style={{
+                  ...typography.caption,
+                  color: brand.photoMuted,
+                  flex: 1,
+                }}
+              >
+                Explorer+ unlocks the destination name, guide, photos and
+                location.
+              </Text>
+            </View>
+          ) : (
+            <Action
+              label="View destination"
+              trailingIcon="arrow"
+              onPress={() =>
+                router.replace({
+                  pathname: "/place/[id]",
+                  params: { id: place.id },
+                })
+              }
+            />
+          )}
         </View>
       </ScrollView>
     );
@@ -304,16 +268,6 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                 gap: spacing.sm,
               }}
             >
-              {!!place.place_areas.length && (
-                <Text
-                  style={{ ...typography.caption, color: brand.photoMuted }}
-                >
-                  {place.place_areas.map((row) => row.areas.name).join(" · ")}
-                  {place.place_categories.length
-                    ? ` · ${place.place_categories.map((row) => row.categories.name).join(" · ")}`
-                    : ""}
-                </Text>
-              )}
               <EditorialTitle
                 selectable
                 accessibilityRole="header"
@@ -322,20 +276,16 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
               >
                 {place.title}
               </EditorialTitle>
-              {!locked && place.travel_minutes !== null && (
-                <Text style={{ ...typography.body, color: brand.photoMuted }}>
-                  {place.travel_minutes} min travel time
-                </Text>
-              )}
-              {!locked && photos.length > 0 && (
+              {!!placeContext && (
                 <Text
                   style={{ ...typography.caption, color: brand.photoMuted }}
                 >
-                  Tap the photo to view{" "}
-                  {photos.length === 1
-                    ? "full screen"
-                    : `all ${photos.length} photos`}
-                  .
+                  {placeContext}
+                </Text>
+              )}
+              {!locked && place.travel_minutes !== null && (
+                <Text style={{ ...typography.body, color: brand.photoMuted }}>
+                  {place.travel_minutes} min travel time
                 </Text>
               )}
             </View>
@@ -348,15 +298,11 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                   accessibilityRole="header"
                   style={{ ...typography.section, color: colors.text }}
                 >
-                  A little further off the beaten path.
+                  Explorer+ destination
                 </Text>
                 <Text style={{ ...typography.body, color: colors.muted }}>
                   Explorer+ opens this destination’s name, guide, photos and
                   location.
-                </Text>
-                <Text style={{ ...typography.caption, color: colors.muted }}>
-                  You’re viewing its public preview. Sign-in isn’t available in
-                  this preview app yet.
                 </Text>
               </View>
             ) : (
@@ -502,7 +448,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                         {missing
                           ? "The guide may have moved. Return to the map to find another destination."
                           : restricted
-                            ? "You can browse this public preview now. Full guides and directions need an account; sign-in isn’t available here yet."
+                            ? "Sign-in will be available in a future update."
                             : "Your public destination information stays available here."}
                       </Text>
                       {detail.isError && !unavailable && (

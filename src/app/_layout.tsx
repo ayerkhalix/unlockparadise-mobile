@@ -1,7 +1,7 @@
 import { DarkTheme, DefaultTheme, ThemeProvider, Stack } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import { GestureHandlerRootView } from "react-native-gesture-handler";
-import { AppThemeProvider, useAppTheme } from "@/theme";
+import { AppThemeProvider, radius, useAppTheme } from "@/theme";
 import { DataProvider } from "@/lib/query/provider";
 import { StartupGate } from "@/lib/startup/gate";
 import { useWindowDimensions } from "react-native";
@@ -41,11 +41,11 @@ function Navigation() {
           options={{
             title: "Destination preview",
             presentation: "formSheet",
-            sheetAllowedDetents: [0.54, 1],
+            sheetAllowedDetents: [0.48, 1],
             sheetInitialDetentIndex: fontScale >= 1.5 || height < 670 ? 1 : 0,
             sheetGrabberVisible: true,
             headerShown: false,
-            sheetCornerRadius: 24,
+            sheetCornerRadius: radius.sheet,
             contentStyle: { backgroundColor: colors.surface },
           }}
         />

@@ -4,7 +4,7 @@ export default function Saved() {
     <PhaseScreen
       icon="saved"
       title="Saved places"
-      description="Keep places you want to go in your Bucketlist, and places you’ve been in your Portfolio. Your collections will be available when sign-in opens."
+      description="Your Bucketlist and Portfolio will be available when sign-in opens."
     />
   );
 }

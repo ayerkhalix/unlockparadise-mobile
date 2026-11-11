@@ -1,5 +1,21 @@
 # Verification ledger
 
+## Apple design refinement — 11 November 2026
+
+| Check | Observed result |
+| --- | --- |
+| Typecheck, lint, formatting, release scan | Passed |
+| Unit tests | 16 passed |
+| Read-only backend and discovery checks | Four public areas, eight categories, and 40 Puerto Princesa beach cards. Guest guide reads returned 403. No writes. |
+| Native bundles | `npm run check:bundle -- --max-workers 1` exported Android and iOS Hermes bundles. |
+| Design checks | Premium strict audit had zero findings. DESIGN.md lint had zero errors and the existing prose-only token warning. |
+
+The installed development APK ran on the Android 16 emulator `Medium_Phone_API_36.0`. Live tiles and all four area markers appeared with the consolidated controls. The area chooser and beach filter opened the correct scoped shelf. Canigaran search results stayed tappable above the keyboard. Opening the destination sheet concealed the underlying browse panel, and the summary and photo gallery opened. Back restored the result. The list and all four tabs rendered. Profile switched the map to dark appearance and returned to device appearance. Screenshots are in ignored `artifacts/s1-apple-*`.
+
+At the Android 2.0 font setting, a fresh launch opened the single-column list. Search, the area selector, photo categories, and all four tab labels were visible. The original 1.0 setting was restored.
+
+The emulator's System UI showed a startup wait prompt on the first launch and recovered after Wait. The iOS Glass rendering, reduced-transparency runtime behavior, motion performance, and physical-device measurements remain pending. The Android run used the opaque fallback.
+
 ## Reference-led S1 redesign — 11 November 2026
 
 The redesign reuses the installed Android development APK and the staging reader. It changes JavaScript, design tokens, and bundled artwork. It adds no native dependencies and uses the existing four native tabs.

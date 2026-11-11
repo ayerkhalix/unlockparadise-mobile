@@ -14,9 +14,9 @@
 | Capability | Owner | Behavior and source |
 | --- | --- | --- |
 | Discovery/search | MapFoundation + usePlaces | Global or area-scoped server filters, 300ms debounce, immediate clearing, abortable requests, and explicit Load more. Map uses a horizontal photo shelf. The editorial list and keyboard results share the same filters and query. |
-| Area/category selection | MapFoundation + CategoryDock + AreaPicker | The dock uses the live taxonomy. The inline area selector includes All Palawan. Area change clears category and search. Android Back closes the selector, then steps back through filters and area. |
+| Area/category selection | MapFoundation + CategoryDock + AreaPicker | One map panel groups the live taxonomy with the area selector and results. Area choices include All Palawan. Area change clears category and search. Android Back closes the selector, then steps back through filters and area. |
 | Map | MapCanvas.native | Public area coordinates only; user location requested only on explicit action; no background tracking. List is a full functional fallback. |
-| Preview/detail/gallery | Expo Router root Stack | Photo-first native form sheet, stack detail, and full-screen gallery. Routes use stable IDs. Opening a destination retains the map, camera, filters, and active result shelf position. |
+| Preview/detail/gallery | Expo Router root Stack | Compact native form sheet with the title, cover, and destination action, followed by stack detail and a full-screen gallery. Routes use stable IDs. Opening a destination retains the map, camera, filters, and active result shelf position. |
 | Loading/retry | StatusPanel + Action | Distinguish first load, empty, paused/offline, failed refresh and access gate; retain loaded data. Buttons keep busy geometry. |
 | Images | PublicPhoto + publicImageUrl | Stable frames, prepared width candidates, focal positioning where provided, fitted gallery; no arbitrary origins/private media or runtime transforms. |
 | Access | Anonymous API projection | Guest public summaries/photos; 403 for guides does not grant access. Premium names/media/coordinates are stripped from the native public reader. docs/DECISIONS section 7. |

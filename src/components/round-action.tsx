@@ -5,21 +5,21 @@ import {
   type ViewStyle,
 } from "react-native";
 import { Icon, type IconName } from "./icon";
-import { floating, radius, useAppTheme } from "@/theme";
+import { radius, useAppTheme } from "@/theme";
 
 export function RoundAction({
   icon,
   label,
   onPress,
   busy = false,
-  raised = false,
+  color,
   style,
 }: {
   icon: IconName;
   label: string;
   onPress: () => void;
   busy?: boolean;
-  raised?: boolean;
+  color?: string;
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useAppTheme();
@@ -37,17 +37,16 @@ export function RoundAction({
           alignItems: "center",
           justifyContent: "center",
           borderRadius: radius.pill,
-          backgroundColor: colors.glass,
+          backgroundColor: "transparent",
           opacity: pressed ? 0.78 : 1,
         },
-        raised && floating,
         style,
       ]}
     >
       {busy ? (
         <ActivityIndicator color={colors.accent} />
       ) : (
-        <Icon name={icon} size={21} />
+        <Icon name={icon} size={20} color={color} />
       )}
     </Pressable>
   );

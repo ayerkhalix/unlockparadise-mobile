@@ -23,7 +23,9 @@ export function PlaceCard({
   const compact = layout !== "feature";
   const photoWidth = row ? 76 : width;
   const context =
-    [area, category].filter(Boolean).join(" · ") ||
+    (layout === "shelf" && area
+      ? area
+      : [area, category].filter(Boolean).join(" · ")) ||
     (place.vip_content ? "Public preview" : "Palawan");
   return (
     <Pressable
@@ -58,7 +60,7 @@ export function PlaceCard({
               right: spacing.sm,
               backgroundColor: brand.goldWash,
               borderRadius: radius.pill,
-              paddingHorizontal: spacing.sm,
+              paddingHorizontal: layout === "shelf" ? spacing.xs : spacing.sm,
               paddingVertical: spacing.xs,
               flexDirection: "row",
               alignItems: "center",
@@ -66,9 +68,11 @@ export function PlaceCard({
             }}
           >
             <Icon name="lock" size={13} color={brand.goldInk} />
-            <Text style={{ ...typography.caption, color: brand.goldInk }}>
-              Explorer+
-            </Text>
+            {layout !== "shelf" && (
+              <Text style={{ ...typography.caption, color: brand.goldInk }}>
+                Explorer+
+              </Text>
+            )}
           </View>
         )}
       </View>

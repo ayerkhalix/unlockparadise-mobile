@@ -1,14 +1,13 @@
 import {
   Pressable,
   ScrollView,
+  StyleSheet,
   Text,
-  View,
   useWindowDimensions,
 } from "react-native";
 import { Icon, type IconName } from "@/components/icon";
-import { EditorialTitle } from "@/components/editorial-title";
 import type { MapMetadata } from "@/lib/api/contracts";
-import { floating, radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, typography, useAppTheme } from "@/theme";
 
 const categoryIcons: Record<string, IconName> = {
   beaches: "beach",
@@ -26,18 +25,16 @@ export function CategoryDock({
   categories,
   selected,
   onSelect,
-  overMap,
 }: {
   categories: MapMetadata["categories"];
   selected: string;
   onSelect: (slug: string) => void;
-  overMap: boolean;
 }) {
   const { colors } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
   const tileWidth = Math.max(
     65 * Math.min(fontScale, 2),
-    Math.min(88, (width - 40) / 5),
+    Math.min(88, (width - 2 * (spacing.md + spacing.sm)) / 5),
   );
   const sorted = [...categories].sort((a, b) => {
     const rank = (slug: string) =>
@@ -47,71 +44,59 @@ export function CategoryDock({
     return rank(a.slug) - rank(b.slug);
   });
   return (
-    <View
-      style={[
-        { backgroundColor: colors.glass, borderRadius: radius.sheet },
-        overMap && floating,
-      ]}
+    <ScrollView
+      horizontal
+      showsHorizontalScrollIndicator={false}
+      keyboardShouldPersistTaps="handled"
+      contentContainerStyle={{
+        paddingHorizontal: spacing.sm,
+        paddingBottom: spacing.sm,
+      }}
     >
-      <ScrollView
-        horizontal
-        showsHorizontalScrollIndicator={false}
-        keyboardShouldPersistTaps="handled"
-        contentContainerStyle={{ paddingHorizontal: 5, paddingVertical: 6 }}
-      >
-        {sorted.map((category) => {
-          const active = selected === category.slug;
-          const label =
-            category.slug === "mountain-hikes" ? "Hikes" : category.name;
-          return (
-            <Pressable
-              key={category.slug}
-              accessibilityRole="button"
-              accessibilityLabel={label}
-              accessibilityState={{ selected: active }}
-              onPress={() => onSelect(category.slug)}
-              style={({ pressed }) => ({
-                width: tileWidth,
-                alignItems: "center",
-                gap: 3,
-                paddingHorizontal: 2,
-                opacity: pressed ? 0.74 : 1,
-              })}
+      {sorted.map((category) => {
+        const active = selected === category.slug;
+        const label =
+          category.slug === "mountain-hikes" ? "Hikes" : category.name;
+        return (
+          <Pressable
+            key={category.slug}
+            accessibilityRole="button"
+            accessibilityLabel={label}
+            accessibilityState={{ selected: active }}
+            onPress={() => onSelect(category.slug)}
+            style={({ pressed }) => ({
+              width: tileWidth,
+              minHeight: 52,
+              alignItems: "center",
+              justifyContent: "center",
+              borderRadius: radius.control,
+              backgroundColor: active ? colors.raised : "transparent",
+              gap: spacing.xs,
+              paddingHorizontal: 2,
+              paddingVertical: spacing.xs,
+              opacity: pressed ? 0.65 : 1,
+            })}
+          >
+            <Icon
+              name={categoryIcons[category.slug] ?? "compass"}
+              size={19}
+              color={active ? colors.accent : colors.text}
+            />
+            <Text
+              numberOfLines={1}
+              style={{
+                fontSize: 11,
+                lineHeight: 16,
+                fontWeight: active ? "700" : "500",
+                color: active ? colors.accent : colors.muted,
+              }}
             >
-              <View
-                style={{
-                  width: 43,
-                  height: 43,
-                  borderRadius: radius.pill,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor: active ? colors.accent : colors.background,
-                  borderWidth: active ? 0 : 1,
-                  borderColor: colors.line,
-                }}
-              >
-                <Icon
-                  name={categoryIcons[category.slug] ?? "compass"}
-                  size={19}
-                  color={active ? colors.onAccent : colors.text}
-                />
-              </View>
-              <Text
-                numberOfLines={1}
-                style={{
-                  fontSize: 11,
-                  lineHeight: 16,
-                  fontWeight: active ? "700" : "500",
-                  color: active ? colors.accent : colors.muted,
-                }}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          );
-        })}
-      </ScrollView>
-    </View>
+              {label}
+            </Text>
+          </Pressable>
+        );
+      })}
+    </ScrollView>
   );
 }
 
@@ -134,14 +119,7 @@ export function AreaPicker({
         paddingVertical: spacing.md,
       }}
     >
-      <EditorialTitle
-        accessibilityRole="header"
-        size="section"
-        style={{ marginBottom: spacing.xs }}
-      >
-        Explore by area
-      </EditorialTitle>
-      {[{ name: "All Palawan", slug: "" }, ...areas].map((area) => (
+      {[{ name: "All Palawan", slug: "" }, ...areas].map((area, index) => (
         <Pressable
           key={area.slug}
           accessibilityRole="button"
@@ -154,8 +132,8 @@ export function AreaPicker({
             flexDirection: "row",
             alignItems: "center",
             gap: spacing.md,
-            borderBottomWidth: 1,
-            borderBottomColor: colors.line,
+            borderTopWidth: index > 0 ? StyleSheet.hairlineWidth : 0,
+            borderTopColor: colors.line,
             opacity: pressed ? 0.72 : 1,
           })}
         >
@@ -173,7 +151,9 @@ export function AreaPicker({
           >
             {area.name}
           </Text>
-          <Icon name="chevron" size={17} color={colors.muted} />
+          {area.slug === selected && (
+            <Icon name="check" size={17} color={colors.accent} />
+          )}
         </Pressable>
       ))}
     </ScrollView>

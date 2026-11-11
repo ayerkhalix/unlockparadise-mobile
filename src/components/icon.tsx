@@ -27,6 +27,7 @@ const names = {
   river: { ios: "water.waves", android: "waves" },
   photos: { ios: "photo.on.rectangle", android: "photo_library" },
   clock: { ios: "clock", android: "schedule" },
+  check: { ios: "checkmark", android: "check" },
 } satisfies Record<string, SymbolViewProps["name"]>;
 export type IconName = keyof typeof names;
 export function Icon({

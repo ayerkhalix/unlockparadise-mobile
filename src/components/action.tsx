@@ -44,7 +44,7 @@ export function Action({
           minHeight: 48,
           paddingVertical: spacing.md,
           paddingHorizontal: spacing.page,
-          borderRadius: radius.pill,
+          borderRadius: radius.control,
           borderCurve: "continuous",
           justifyContent: "center",
           alignItems: "center",

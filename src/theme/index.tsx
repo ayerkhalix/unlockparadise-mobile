@@ -22,10 +22,10 @@ export const typography = {
 export const radius = { control: 14, card: 16, sheet: 24, pill: 999 } as const;
 export const floating = {
   shadowColor: "#061f30",
-  shadowOffset: { width: 0, height: 4 },
-  shadowOpacity: 0.16,
-  shadowRadius: 12,
-  elevation: 4,
+  shadowOffset: { width: 0, height: 2 },
+  shadowOpacity: 0.12,
+  shadowRadius: 8,
+  elevation: 2,
 } as const;
 export const palette = {
   dark: {
@@ -36,10 +36,8 @@ export const palette = {
     muted: "#bfd1db",
     line: "#365362",
     accent: "#84ded6",
-    onAccent: "#08252b",
     action: "#80ded4",
     onAction: "#082733",
-    glass: "rgba(16,40,56,0.97)",
     gold: "#dfc18a",
     danger: "#ffb4a9",
   },
@@ -51,10 +49,8 @@ export const palette = {
     muted: "#495e71",
     line: "#d9e4e8",
     accent: "#087472",
-    onAccent: "#ffffff",
-    action: "#80ded4",
-    onAction: "#082733",
-    glass: "rgba(252,254,253,0.97)",
+    action: "#087472",
+    onAction: "#ffffff",
     gold: "#71511b",
     danger: "#a3352f",
   },
@@ -66,8 +62,6 @@ export const brand = {
   photoInk: "#10263a",
   photoMuted: "#495e71",
   mapWater: "#092c40",
-  mapChrome: "#0a3044",
-  mapText: "#f5fbfa",
   mapPin: "#079d9b",
   goldWash: "#f8e2b5",
   goldInk: "#66450e",
