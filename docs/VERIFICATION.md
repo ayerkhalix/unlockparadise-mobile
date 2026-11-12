@@ -1,5 +1,15 @@
 # Verification ledger
 
+## S2 local session verification — 13 November 2026
+
+The owner chose to continue without a staging account. A loopback service supplied synthetic Explorer and Explorer+ sessions to the installed Supabase SDK and the app’s API client. The run used the app’s chunked session storage adapter with an in-memory backing store.
+
+- The service rejected the first Explorer+ bearer with HTTP 401. The client refreshed once, retried the profile read, and opened the protected guide.
+- A fresh SDK client restored the stored session. Sign-out cleared the session and all of its storage chunks.
+- Signing in as Explorer returned that account’s profile. A request scoped to the previous owner was rejected, and the protected guide returned HTTP 403.
+
+The service and test helpers are under ignored `artifacts/s2-local-*`. The Android emulator displayed an app-not-responding prompt during launch, and its software-rendered retry stalled during boot. The authenticated results above cover the SDK and API client. Native authenticated behavior, successful hosted login, provider callbacks, inbox delivery, and protected-media delivery remain pending.
+
 ## S2 identity and entitlement — 12 November 2026
 
 | Check | Observed result |
