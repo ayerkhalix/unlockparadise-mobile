@@ -52,36 +52,38 @@ export const publicPlaceSchema = summarySchema.transform((place) =>
 );
 export const placesSchema = z.object({ data: z.array(publicPlaceSchema) });
 export type PublicPlace = z.infer<typeof publicPlaceSchema>;
-export const placeDetailSchema = z
-  .object({
-    data: summarySchema.extend({
-      place_details: z
-        .object({
-          description: z.string().nullish(),
-          content: z.string().nullish(),
-          latitude: coordinate.min(-90).max(90).nullable(),
-          longitude: coordinate.min(-180).max(180).nullable(),
-          starting_point: z.string().nullish(),
-          access_points: z
-            .array(
-              z.object({
-                name: z.string(),
-                type: z.string(),
-                directions: z.string(),
-                latitude: coordinate.min(-90).max(90),
-                longitude: coordinate.min(-180).max(180),
-              }),
-            )
-            .default([]),
-        })
-        .nullable(),
-    }),
-  })
-  .transform(({ data }) => {
+export const accountPlaceDetailSchema = z.object({
+  data: summarySchema.extend({
+    place_details: z
+      .object({
+        description: z.string().nullish(),
+        content: z.string().nullish(),
+        latitude: coordinate.min(-90).max(90).nullable(),
+        longitude: coordinate.min(-180).max(180).nullable(),
+        starting_point: z.string().nullish(),
+        access_points: z
+          .array(
+            z.object({
+              name: z.string(),
+              type: z.string(),
+              directions: z.string(),
+              latitude: coordinate.min(-90).max(90),
+              longitude: coordinate.min(-180).max(180),
+            }),
+          )
+          .default([]),
+      })
+      .nullable(),
+  }),
+});
+
+export const placeDetailSchema = accountPlaceDetailSchema.transform(
+  ({ data }) => {
     if (data.vip_content)
       throw new Error("Premium details are not part of the public reader.");
     return { data };
-  });
+  },
+);
 export type PlaceDetail = z.infer<typeof placeDetailSchema>["data"];
 export const PAGE_SIZE = 24;
 export function placesPath(
@@ -115,6 +117,10 @@ export function publicPhotos(
           },
         ]
       : [];
+  return mediaPhotos(place);
+}
+
+export function mediaPhotos(place: Pick<PublicPlace, "place_media">) {
   const seen = new Set<string>();
   return [...place.place_media]
     .sort(

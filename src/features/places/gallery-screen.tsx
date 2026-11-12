@@ -8,11 +8,12 @@ import Animated, {
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { PublicPhoto } from "@/components/public-photo";
+import { ProtectedPhoto, PublicPhoto } from "@/components/public-photo";
 import { Action } from "@/components/action";
 import { StatusPanel } from "@/components/status-panel";
-import { publicPhotos } from "@/lib/api/places";
-import { usePublicSummary } from "./queries";
+import { mediaPhotos, publicPhotos } from "@/lib/api/places";
+import { useAccount } from "@/lib/query/provider";
+import { usePlaceDetail, usePublicSummary } from "./queries";
 import { spacing, typography, useAppTheme } from "@/theme";
 
 function ZoomPhoto({
@@ -21,13 +22,16 @@ function ZoomPhoto({
   width,
   height,
   onSwipe,
+  protectedMedia,
 }: {
   source: string;
   label: string;
   width: number;
   height: number;
   onSwipe: (direction: number) => void;
+  protectedMedia: boolean;
 }) {
+  const Photo = protectedMedia ? ProtectedPhoto : PublicPhoto;
   const [frameHeight, setFrameHeight] = useState(height);
   const scale = useSharedValue(1);
   const initialScale = useSharedValue(1);
@@ -99,7 +103,7 @@ function ZoomPhoto({
           }
         >
           <Animated.View style={[{ width, height: frameHeight }, transform]}>
-            <PublicPhoto
+            <Photo
               source={source}
               label={label}
               width={width * 2}
@@ -139,10 +143,31 @@ function ZoomPhoto({
 }
 
 export function GalleryScreen() {
-  const { id = "" } = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string }>();
+  const id =
+    typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
+      ? params.id
+      : "";
+  const { verifiedOwner, premium } = useAccount();
   const summary = usePublicSummary(id);
-  const photos =
-    summary.data && !summary.data.vip_content ? publicPhotos(summary.data) : [];
+  const detail = usePlaceDetail(
+    id,
+    Boolean(summary.data?.vip_content),
+    Boolean(summary.data && !summary.data.vip_content),
+  );
+  const guide =
+    verifiedOwner && !detail.isError ? detail.data?.data : undefined;
+  const protectedMedia = Boolean(guide?.vip_content && premium);
+  const place = protectedMedia
+    ? guide
+    : summary.data && !summary.data.vip_content
+      ? summary.data
+      : guide;
+  const photos = place
+    ? protectedMedia
+      ? mediaPhotos(place)
+      : publicPhotos(place)
+    : [];
   const [page, setPage] = useState(0);
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -163,9 +188,10 @@ export function GalleryScreen() {
       {photos[index] ? (
         <>
           <ZoomPhoto
-            key={`${index}-${width}-${height}`}
+            key={`${protectedMedia ? verifiedOwner : "public"}-${index}-${width}-${height}`}
             source={photos[index].source}
-            label={`${summary.data?.title}, photo ${index + 1}`}
+            label={`${place?.title}, photo ${index + 1}`}
+            protectedMedia={protectedMedia}
             width={width}
             height={Math.max(160, height - insets.top - insets.bottom - 240)}
             onSwipe={next}
@@ -206,8 +232,8 @@ export function GalleryScreen() {
         </>
       ) : (
         <StatusPanel
-          title={summary.isFetching ? "Loading photos…" : "Photos unavailable"}
-          loading={summary.isFetching}
+          title={detail.isFetching ? "Loading photos…" : "Photos unavailable"}
+          loading={detail.isFetching}
           message="Return to the destination to keep exploring."
         />
       )}

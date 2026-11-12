@@ -1,24 +1,138 @@
-import { useEffect, useState, type PropsWithChildren } from "react";
+import {
+  createContext,
+  use,
+  useEffect,
+  useState,
+  type PropsWithChildren,
+} from "react";
 import { AppState } from "react-native";
 import {
   QueryClient,
   QueryClientProvider,
   focusManager,
   onlineManager,
+  useQuery,
 } from "@tanstack/react-query";
 import * as Network from "expo-network";
 import { fetch } from "expo/fetch";
 import { createApiClient, ApiError } from "@/lib/api/client";
 import { config } from "@/lib/api/config";
-import { getAccessToken, supabase } from "@/lib/auth/supabase";
+import {
+  clearAccessRecovery,
+  getAccessToken,
+  recoverAccessToken,
+  supabase,
+} from "@/lib/auth/supabase";
+import { accountSchema } from "@/lib/api/account";
 import { handleSessionCache } from "./session-cache";
 
 export const api = createApiClient({
   baseUrl: config.apiBaseUrl,
   getToken: getAccessToken,
+  recoverToken: recoverAccessToken,
   fetcher: fetch,
 });
+
+type Identity = { id: string; email?: string; emailOnly: boolean };
+
+function useAccountState(identity: Identity | null, restoring: boolean) {
+  const owner = identity?.id;
+  const network = Network.useNetworkState();
+  const query = useQuery({
+    queryKey: ["account", owner, "identity"],
+    enabled: Boolean(owner),
+    queryFn: async ({ signal }) => {
+      const profile = await api.get("/api/v1/me/", accountSchema, {
+        auth: "required",
+        owner,
+        signal,
+      });
+      if (profile.data.id !== owner)
+        throw new ApiError(403, "Account could not be verified.");
+      return profile;
+    },
+    staleTime: 0,
+    refetchInterval: 30000,
+    refetchOnWindowFocus: "always",
+  });
+  const [expiredAt, setExpiredAt] = useState(0);
+  useEffect(() => {
+    if (!query.dataUpdatedAt) return;
+    const timer = setTimeout(
+      () => setExpiredAt(query.dataUpdatedAt),
+      Math.max(0, query.dataUpdatedAt + 60000 - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [query.dataUpdatedAt]);
+  const profile =
+    owner &&
+    query.data?.data.id === owner &&
+    !query.isError &&
+    !query.isPaused &&
+    query.dataUpdatedAt !== expiredAt &&
+    network.isConnected !== false &&
+    network.isInternetReachable !== false
+      ? query.data
+      : undefined;
+  // Imported password accounts may predate the site's terms timestamp. New
+  // accounts and accounts with a social identity use the website's completion.
+  const setupComplete =
+    profile &&
+    (profile.data.terms_accepted_at ||
+      (identity?.emailOnly && profile.data.legacy_id != null));
+  const verifiedOwner = setupComplete ? owner : undefined;
+  return {
+    identity,
+    restoring,
+    profile,
+    verifiedAt: query.dataUpdatedAt,
+    verifiedOwner,
+    premium: Boolean(verifiedOwner && profile?.access.premium),
+    checking: query.isFetching,
+    retry: query.refetch,
+  };
+}
+
+const AccountContext = createContext<ReturnType<typeof useAccountState> | null>(
+  null,
+);
+
+export function useAccount() {
+  const state = use(AccountContext);
+  if (!state) throw new Error("Account provider is required.");
+  return state;
+}
+
+function AccountProvider({
+  children,
+  identity,
+  restoring,
+  client,
+}: PropsWithChildren<{
+  identity: Identity | null;
+  restoring: boolean;
+  client: QueryClient;
+}>) {
+  const account = useAccountState(identity, restoring);
+  const owner = identity?.id;
+  useEffect(() => {
+    if (!owner || account.premium) return;
+    const scope = {
+      predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
+        queryKey[0] === "account" &&
+        queryKey[1] === owner &&
+        (queryKey[2] === "premium-place" ||
+          queryKey[2] === "private-media" ||
+          (!account.verifiedOwner && queryKey[2] === "place")),
+    };
+    void client.cancelQueries(scope);
+    client.removeQueries(scope);
+  }, [account.premium, account.verifiedOwner, client, owner]);
+  return <AccountContext value={account}>{children}</AccountContext>;
+}
+
 export function DataProvider({ children }: PropsWithChildren) {
+  const [identity, setIdentity] = useState<Identity | null>();
   const [client] = useState(
     () =>
       new QueryClient({
@@ -51,8 +165,26 @@ export function DataProvider({ children }: PropsWithChildren) {
         ),
       )
       .catch(() => {});
-    const auth = supabase?.auth.onAuthStateChange((event) => {
-      handleSessionCache(client, event);
+    let previous: string | undefined;
+    const auth = supabase?.auth.onAuthStateChange((event, session) => {
+      const user = session?.user;
+      const current = user && !user.is_anonymous ? user.id : undefined;
+      handleSessionCache(client, event, previous, current);
+      if (previous !== current || event === "SIGNED_OUT") clearAccessRecovery();
+      previous = current;
+      setIdentity(
+        current
+          ? {
+              id: current,
+              email: user?.email,
+              emailOnly:
+                user?.app_metadata.provider === "email" &&
+                Boolean(user.identities?.length) &&
+                user.identities?.every((item) => item.provider === "email") ===
+                  true,
+            }
+          : null,
+      );
     });
     if (AppState.currentState === "active") supabase?.auth.startAutoRefresh();
     return () => {
@@ -62,5 +194,15 @@ export function DataProvider({ children }: PropsWithChildren) {
       supabase?.auth.stopAutoRefresh();
     };
   }, [client]);
-  return <QueryClientProvider client={client}>{children}</QueryClientProvider>;
+  return (
+    <QueryClientProvider client={client}>
+      <AccountProvider
+        identity={identity ?? null}
+        restoring={Boolean(supabase) && identity === undefined}
+        client={client}
+      >
+        {children}
+      </AccountProvider>
+    </QueryClientProvider>
+  );
 }

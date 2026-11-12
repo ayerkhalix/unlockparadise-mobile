@@ -25,7 +25,7 @@ Use 20-point page gutters, 16-point photo cards, 24-point shelves, and 14-point 
 - Map fills the space above the native tab bar. Search, the list toggle, and location fit in one row. Area, category, and results share one panel. Expand results opens the editorial list with the same filters. While typing, compact photo rows keep matches above the keyboard.
 - The editorial list uses the real Islands cover and a grid of the remaining categories. Category grids, cards, and previews use prepared public media with focal positioning.
 - The native form sheet puts the name, area, and close control above the destination photo and action. The full destination includes the fitted gallery in a native modal. Locked previews use the opaque public cover.
-- Trips and Saved use a single photograph and an availability message. Profile uses inset groups with system controls and a checkmark for the active device appearance setting.
+- Trips and Saved use a single photograph and an access or availability message. Profile uses inset groups with system controls and a checkmark for the active device appearance setting. The account section shows verified membership and opens a native sign-in form with email and password fields.
 
 ## Native ownership
 

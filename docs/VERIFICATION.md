@@ -1,5 +1,22 @@
 # Verification ledger
 
+## S2 identity and entitlement — 12 November 2026
+
+| Check | Observed result |
+| --- | --- |
+| Typecheck, lint, formatting, release scan | Passed |
+| Unit tests | 20 passed. Added coverage for one controlled bearer retry, cache clearing on account switch, strict callback parsing, and validation of private media redirects. |
+| Read-only staging checks | `verify:backend`, `verify:discovery`, and `verify:identity` passed their public checks. Account and membership reads returned 401 for guests. Ordinary and premium guides returned 403 to guests. |
+| Provider settings | Email sign-in enabled and confirmation required. Google and Apple disabled in the configured project. The registration and recovery pages returned HTTP 200. |
+| Native bundles | `npm run check:bundle -- --max-workers 1` exported Android and iOS Hermes bundles. |
+| Design audit | Premium strict audit had zero findings. |
+
+On the Android 16 development client, Canigaran Beach’s guest guide opened the sign-in form. Empty input produced validation. A synthetic invalid address and password produced the staging rejection message. Back returned to the same guide and then to its retained map result. The form capture is under ignored `artifacts/s1-s2-sign-in.png`.
+
+Registration and recovery opened Chrome’s first-run activity on the emulator. Direct GETs verified the configured website pages separately. A synthetic callback delivered to the running app opened the sign-in failure screen without rendering the supplied code. With the development client stopped, the same scheme opened the Expo development launcher. Installed-app cold callback behavior remains unverified.
+
+`npm run verify:identity` runs the public checks by default. With `S2_TEST_EMAIL` and `S2_TEST_PASSWORD` for an existing controlled staging account in ignored `.env.local`, it checks login, session restoration, refresh, account and membership responses, an ordinary guide read, and local sign-out. No such fixture was available for this run. Successful staging sign-in, authenticated guides and private photos, real account switching, email delivery, and successful OAuth remain pending. iOS runtime remains pending.
+
 ## Apple design refinement — 11 November 2026
 
 | Check | Observed result |

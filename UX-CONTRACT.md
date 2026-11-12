@@ -1,6 +1,6 @@
 # Native foundation interaction contract
 
-- Tabs retain native selected state, platform icons, and navigation. Ordinary root launch is Map. Trips/Saved/Profile are explicitly labeled foundation previews until their real user-data journeys are implemented.
+- Tabs retain native selected state, platform icons, and navigation. Ordinary root launch is Map. Profile shows the active account and membership. Trips and Saved reflect the current access state and implementation availability.
 - Map metadata loads from the shared public API with distinct initial, content, empty, paused/offline, and error/retry states. A failed refresh retains old content. No private data, fake map markers, or client-granted membership is shown.
 - API transport confines requests to the configured origin and approved versioned paths, rejects redirects, omits browser cookies, and attaches a bearer token only for explicitly required authentication. Abort/timeout cleanup is bounded; raw server/provider error details are not displayed or logged.
 - Secure session persistence chunks Unicode safely, publishes the version manifest only after complete writes, serializes same-key operations, and retains the previous confirmed session when a replacement fails. Private session data never uses the plain settings store.
@@ -20,5 +20,11 @@
 | Loading/retry | StatusPanel + Action | Distinguish first load, empty, paused/offline, failed refresh and access gate; retain loaded data. Buttons keep busy geometry. |
 | Images | PublicPhoto + publicImageUrl | Stable frames, prepared width candidates, focal positioning where provided, fitted gallery; no arbitrary origins/private media or runtime transforms. |
 | Access | Anonymous API projection | Guest public summaries/photos; 403 for guides does not grant access. Premium names/media/coordinates are stripped from the native public reader. docs/DECISIONS section 7. |
+
+## S2 account flow
+
+- Sign-in is available from Profile, Trips, Saved, and the destination access gate. The sign-in modal returns to its source after authentication. Website registration and recovery use the system browser and their existing confirmation and validation.
+- The shared `/api/v1/me/` response owns verified identity and Explorer+ access. An account change cancels and removes the previous account’s queries. Protected views recheck on foregrounding and during active use. Offline or failed verification removes access to protected content.
+- The development OAuth callback must match the stored nonce and PKCE flow, expire within ten minutes, and be consumed once. Only an account result route enters Expo Router. Raw callback values stay out of navigation state.
 
 English interface; Palawan context. Native ScrollView/FlatList own scrolling, platform switches own appearance. No browser scrollbar/form/modal rules are transplanted into React Native. S1 does not claim account features, saved mutations, planner, welcome or purchases. Deep links are bounded and allowlisted; query credentials are discarded and current API authorization still decides access.

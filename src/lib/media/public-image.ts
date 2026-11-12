@@ -1,12 +1,14 @@
 const widths = [256, 384, 640, 1080, 1920] as const;
+export function preparedWidth(frameWidth: number, density: number) {
+  return widths.find((candidate) => candidate >= frameWidth * density) || 1920;
+}
 export function publicImageUrl(
   source: string,
   origin: string,
   frameWidth: number,
   density: number,
 ) {
-  const width =
-    widths.find((candidate) => candidate >= frameWidth * density) || 1920;
+  const width = preparedWidth(frameWidth, density);
   try {
     const url = new URL(source, origin);
     if (

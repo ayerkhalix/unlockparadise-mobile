@@ -11,11 +11,14 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useState } from "react";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
+import { AccountPanel } from "./account-panel";
+import { useAccount } from "@/lib/query/provider";
 import { useAppTheme, spacing, typography, radius } from "@/theme";
 
 export function ProfileFoundation() {
   const { colors, scheme, preference, setPreference } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const { identity } = useAccount();
   const [emailError, setEmailError] = useState(false);
   const group = { backgroundColor: colors.surface, borderRadius: radius.card };
   const row = {
@@ -45,12 +48,7 @@ export function ProfileFoundation() {
         <Text accessibilityRole="header" style={heading}>
           Account
         </Text>
-        <View style={[group, row]}>
-          <Icon name="person" color={colors.muted} size={22} />
-          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
-            Sign-in will be available in a future update.
-          </Text>
-        </View>
+        <AccountPanel key={identity?.id ?? "guest"} />
       </View>
       <View style={{ gap: spacing.sm }}>
         <Text accessibilityRole="header" style={heading}>

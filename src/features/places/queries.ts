@@ -1,11 +1,12 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { api } from "@/lib/query/provider";
+import { api, useAccount } from "@/lib/query/provider";
 import { mapMetadataSchema } from "@/lib/api/contracts";
 import {
   PAGE_SIZE,
   placesPath,
   placesSchema,
   placeDetailSchema,
+  accountPlaceDetailSchema,
   type PublicPlace,
 } from "@/lib/api/places";
 
@@ -59,13 +60,23 @@ export function usePublicSummary(id: string) {
     staleTime: Infinity,
   });
 }
-export function usePlaceDetail(id: string, locked: boolean) {
+export function usePlaceDetail(id: string, locked: boolean, disabled = false) {
+  const { verifiedOwner: owner, premium } = useAccount();
   return useQuery({
-    queryKey: ["public", "place-detail", id],
-    enabled: Boolean(id) && !locked,
-    queryFn: ({ signal }) =>
-      api.get(`/api/v1/places/${encodeURIComponent(id)}/`, placeDetailSchema, {
-        signal,
-      }),
+    queryKey: ["account", owner, premium ? "premium-place" : "place", id],
+    enabled: Boolean(id && owner) && !disabled && (!locked || premium),
+    staleTime: 0,
+    queryFn: async ({ signal }) => {
+      const detail = await api.get(
+        `/api/v1/places/${encodeURIComponent(id)}/`,
+        premium ? accountPlaceDetailSchema : placeDetailSchema,
+        {
+          auth: "required",
+          owner,
+          signal,
+        },
+      );
+      return detail;
+    },
   });
 }

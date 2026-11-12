@@ -37,6 +37,14 @@ function Navigation() {
         <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
         <Stack.Screen name="link-preview" options={{ title: "App link" }} />
         <Stack.Screen
+          name="sign-in"
+          options={{ title: "Account", presentation: "modal" }}
+        />
+        <Stack.Screen
+          name="auth-result"
+          options={{ title: "Account", presentation: "modal" }}
+        />
+        <Stack.Screen
           name="place-preview/[id]"
           options={{
             title: "Destination preview",

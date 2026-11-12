@@ -57,6 +57,7 @@
     "test": "tsx --test tests/*.test.ts",
     "verify:backend": "tsx --env-file=.env.local scripts/verify-backend.ts",
     "verify:discovery": "tsx --env-file=.env.local scripts/verify-discovery.ts",
+    "verify:identity": "tsx --env-file=.env.local scripts/verify-identity.ts",
     "check:bundle": "expo export --platform android --platform ios --output-dir dist",
     "check:release": "node scripts/check-release.mjs",
     "format:check": "prettier --check src scripts tests"

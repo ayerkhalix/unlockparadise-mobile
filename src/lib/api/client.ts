@@ -9,21 +9,88 @@ export class ApiError extends Error {
   }
 }
 type Decoder<T> = { parse: (value: unknown) => T };
-type RequestOptions = { signal?: AbortSignal; auth?: "none" | "required" };
+type RequestOptions = {
+  signal?: AbortSignal;
+  auth?: "none" | "required";
+  owner?: string;
+};
 
 /** Only this configured origin receives a bearer token. No token or body is logged. */
 export function createApiClient({
   baseUrl,
   getToken = async () => null,
+  recoverToken = async () => null,
   fetcher = fetch,
   timeoutMs = 12000,
 }: {
   baseUrl: string;
-  getToken?: () => Promise<string | null>;
+  getToken?: (owner?: string) => Promise<string | null>;
+  recoverToken?: (owner: string, token: string) => Promise<string | null>;
   fetcher?: typeof fetch;
   timeoutMs?: number;
 }) {
   const origin = validateApiOrigin(baseUrl);
+  async function request<T>(
+    url: URL,
+    options: RequestOptions,
+    decode: (response: Response) => Promise<T>,
+    redirect: RequestRedirect = "error",
+  ) {
+    const controller = new AbortController();
+    const abort = () => controller.abort(options.signal?.reason);
+    options.signal?.addEventListener("abort", abort, { once: true });
+    if (options.signal?.aborted) abort();
+    const timer = setTimeout(() => controller.abort(), timeoutMs);
+    const checkAbort = () => {
+      if (controller.signal.aborted)
+        throw controller.signal.reason ?? new Error("Request aborted.");
+    };
+    try {
+      checkAbort();
+      const token =
+        options.auth === "required" ? await getToken(options.owner) : null;
+      if (options.auth === "required" && !token)
+        throw new ApiError(401, "Sign in to continue.");
+      const send = (bearer: string | null) => {
+        checkAbort();
+        const headers: Record<string, string> = {
+          Accept: redirect === "manual" ? "image/*" : "application/json",
+        };
+        if (bearer) headers.Authorization = `Bearer ${bearer}`;
+        return fetcher(url.toString(), {
+          headers,
+          signal: controller.signal,
+          redirect,
+          credentials: "omit",
+        });
+      };
+      let response = await send(token);
+      if (response.status === 401 && token && options.owner) {
+        checkAbort();
+        const replacement = await recoverToken(options.owner, token);
+        if (replacement && replacement !== token)
+          response = await send(replacement);
+      }
+      if (!response.ok && !(redirect === "manual" && response.status === 307)) {
+        const messages: Record<number, string> = {
+          401: "Sign in to continue.",
+          403: "This feature needs Explorer+.",
+          404: "This content is unavailable.",
+          409: "This changed on another device. Reload before saving.",
+          429: "Please wait a moment and try again.",
+        };
+        throw new ApiError(
+          response.status,
+          messages[response.status] ||
+            "Unable to load this right now. Try again.",
+        );
+      }
+      return await decode(response);
+    } finally {
+      clearTimeout(timer);
+      options.signal?.removeEventListener("abort", abort);
+    }
+  }
   return {
     async get<T>(
       path: string,
@@ -41,48 +108,35 @@ export function createApiClient({
         !/^\/api\/(?:v1|health)(?:\/|$)/.test(url.pathname)
       )
         throw new Error("API destination refused.");
-      const headers: Record<string, string> = { Accept: "application/json" };
-      if (options.auth === "required") {
-        const token = await getToken();
-        if (!token) throw new ApiError(401, "Sign in to continue.");
-        headers.Authorization = `Bearer ${token}`;
-      }
-      const controller = new AbortController();
-      const abort = () => controller.abort(options.signal?.reason);
-      options.signal?.addEventListener("abort", abort, { once: true });
-      if (options.signal?.aborted) abort();
-      const timer = setTimeout(() => controller.abort(), timeoutMs);
-      try {
-        const response = await fetcher(url.toString(), {
-          headers,
-          signal: controller.signal,
-          redirect: "error",
-          credentials: "omit",
-        });
-        if (!response.ok) {
-          const messages: Record<number, string> = {
-            401: "Sign in to continue.",
-            403: "This feature needs Explorer+.",
-            404: "This content is unavailable.",
-            409: "This changed on another device. Reload before saving.",
-            429: "Please wait a moment and try again.",
-          };
-          throw new ApiError(
-            response.status,
-            messages[response.status] ||
-              "Unable to load this right now. Try again.",
-          );
-        }
+      return request(url, options, async (response) => {
         if (!response.headers.get("content-type")?.includes("application/json"))
           throw new ApiError(
             502,
             "The service returned an unexpected response.",
           );
         return decoder.parse(await response.json());
-      } finally {
-        clearTimeout(timer);
-        options.signal?.removeEventListener("abort", abort);
-      }
+      });
+    },
+    getMediaLocation(
+      id: string,
+      width: number,
+      owner: string,
+      signal?: AbortSignal,
+    ) {
+      if (
+        !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
+        ![256, 384, 640, 1080, 1920].includes(width)
+      )
+        throw new Error("Unsupported image request.");
+      const url = new URL(`/api/media/${id}/`, origin);
+      url.searchParams.set("width", String(width));
+      return request(
+        url,
+        { auth: "required", owner, signal },
+        async (response) =>
+          response.status === 307 ? response.headers.get("location") : null,
+        "manual",
+      );
     },
   };
 }
