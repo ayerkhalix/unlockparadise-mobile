@@ -13,13 +13,14 @@ import { router } from "expo-router";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { AccountPanel } from "./account-panel";
+import { MemberProfile } from "./member-profile";
 import { useAccount } from "@/lib/query/provider";
 import { useAppTheme, spacing, typography, radius } from "@/theme";
 
 export function ProfileFoundation() {
   const { colors, scheme, preference, setPreference } = useAppTheme();
   const insets = useSafeAreaInsets();
-  const { identity } = useAccount();
+  const { identity, verifiedOwner } = useAccount();
   const [emailError, setEmailError] = useState(false);
   const group = { backgroundColor: colors.surface, borderRadius: radius.card };
   const row = {
@@ -45,12 +46,16 @@ export function ProfileFoundation() {
       <EditorialTitle accessibilityRole="header" size="display">
         Profile
       </EditorialTitle>
-      <View style={{ gap: spacing.sm }}>
-        <Text accessibilityRole="header" style={heading}>
-          Account
-        </Text>
-        <AccountPanel key={identity?.id ?? "guest"} />
-      </View>
+      {verifiedOwner ? (
+        <MemberProfile key={verifiedOwner} />
+      ) : (
+        <View style={{ gap: spacing.sm }}>
+          <Text accessibilityRole="header" style={heading}>
+            Account
+          </Text>
+          <AccountPanel key={identity?.id ?? "guest"} />
+        </View>
+      )}
       <View style={{ gap: spacing.sm }}>
         <Text accessibilityRole="header" style={heading}>
           Appearance

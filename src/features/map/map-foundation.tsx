@@ -61,6 +61,11 @@ import { nextTutorialStep } from "@/lib/tutorial/controller";
 import { visibleTarget, type TipRect } from "@/lib/tutorial/placement";
 import { mapGuide, mapTips, useMapTips, type MapTip } from "./map-guide";
 import { MapTipCard } from "./map-tip-card";
+import {
+  useCollection,
+  useCollectionAction,
+} from "@/features/saved/collection-queries";
+import { useAccount } from "@/lib/query/provider";
 
 const supportsGlass =
   Platform.OS === "ios" &&
@@ -92,7 +97,6 @@ export function MapFoundation() {
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const locationRequest = useRef(0);
-  const openingPlace = useRef(false);
   const releaseLocation = useRef<(() => void) | null>(null);
   const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
   const mapRoot = useRef<ComponentRef<typeof View>>(null);
@@ -124,6 +128,13 @@ export function MapFoundation() {
         ).values(),
       ];
   const showResults = Boolean(category || input.trim());
+  const { premium } = useAccount();
+  const savedPlaces = useCollection("bucketlist", showResults && focused);
+  const savedActions = useCollectionAction();
+  const savedIds =
+    premium && !savedPlaces.isError && savedPlaces.data
+      ? new Set(savedPlaces.data.data.map((entry) => entry.place_id))
+      : undefined;
   const compact = height < 600 || fontScale >= 1.5;
   const mapVisible = !listOnly && !compact;
   const showGlass = mapVisible && supportsGlass && !reduceTransparency;
@@ -217,7 +228,6 @@ export function MapFoundation() {
   }, []);
   useFocusEffect(
     useCallback(() => {
-      openingPlace.current = false;
       return () => {
         locationRequest.current += 1;
         releaseLocation.current?.();
@@ -277,13 +287,17 @@ export function MapFoundation() {
     setLocationMessage("");
     Keyboard.dismiss();
   }, []);
-  function openPlace(place: PublicPlace) {
-    if (openingPlace.current) return;
-    openingPlace.current = true;
-    Keyboard.dismiss();
-    client.setQueryData(publicPlaceKey(place.id), place);
-    router.push({ pathname: "/place-preview/[id]", params: { id: place.id } });
-  }
+  const openPlace = useCallback(
+    (place: PublicPlace) => {
+      Keyboard.dismiss();
+      client.setQueryData(publicPlaceKey(place.id), place);
+      router.navigate({
+        pathname: "/place-preview/[id]",
+        params: { id: place.id },
+      });
+    },
+    [client],
+  );
   async function locate() {
     if (locating) return;
     setLocating(true);
@@ -507,6 +521,18 @@ export function MapFoundation() {
             />
           ) : null}
         </View>
+        {premium && !!savedActions.error && (
+          <Text
+            accessibilityRole="alert"
+            style={{
+              ...typography.caption,
+              padding: spacing.md,
+              color: colors.danger,
+            }}
+          >
+            {savedActions.error}
+          </Text>
+        )}
         <FlatList
           key={area + ":" + category + ":" + search + ":" + shelf}
           horizontal={shelf}
@@ -530,6 +556,26 @@ export function MapFoundation() {
               width={searching ? width - 2 * spacing.page : cardWidth}
               layout={searching ? "row" : shelf ? "shelf" : "feature"}
               onPress={() => openPlace(item)}
+              action={
+                savedIds ? (
+                  <RoundAction
+                    label={
+                      savedIds.has(item.id)
+                        ? "Remove from Bucketlist"
+                        : "Add to Bucketlist"
+                    }
+                    icon={savedIds.has(item.id) ? "savedFilled" : "saved"}
+                    color={savedIds.has(item.id) ? colors.accent : colors.muted}
+                    busy={savedActions.busy === item.id}
+                    style={{ backgroundColor: colors.surface }}
+                    onPress={() =>
+                      void savedActions.change(item.id, [
+                        savedIds.has(item.id) ? "unsave" : "save",
+                      ])
+                    }
+                  />
+                ) : undefined
+              }
             />
           )}
           ListEmptyComponent={

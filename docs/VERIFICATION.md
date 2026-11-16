@@ -1,5 +1,13 @@
 # Verification ledger
 
+## S5 and authenticated regressions — 16 November 2026
+
+- Typecheck, lint, formatting, the release scan, 31 tests, and Android/iOS bundle exports passed. Read-only staging backend and discovery checks passed.
+- The supplied staging demo accounts verified the S2 password session lifecycle, including restoration, refresh and sign-out. Explorer opened an ordinary guide. Explorer+ opened a protected guide and received its media redirect. Explorer received a denial for protected media, saved collections and trip access. Google and Apple were disabled on staging. Registration and recovery email delivery remain pending.
+- Demo accounts verified S5 Bucketlist save, remove and Undo, the move to Portfolio, Portfolio remove and Undo, name and featured-place persistence, rejection of malformed or stale updates, and consent restoration. A website cookie session read a profile update made through the mobile bearer client. Avatar metadata remained owner-scoped. A multipart upload produced a public approved avatar, and the existing delete endpoint removed the temporary association. That endpoint retains the uploaded object in private storage.
+- A temporary Explorer+ itinerary and stop verified the S3 global note and time save against staging. A fresh read returned the multiline note and both times. Another Explorer+ account received 404. The temporary itinerary, collection changes and profile fields were cleaned up or restored.
+- Android API 36 in Expo Go displayed the real Explorer+ profile and public avatar, Bucketlist photo cards, the empty Portfolio, the account settings and the system photo picker. After sign-out and an Explorer sign-in, Saved showed the membership gate. Full native photo upload, native planner editing, iOS runtime, and physical-device calibration remain pending. Private captures and local scripts are under ignored `artifacts/s5-*`.
+
 ## S4 welcome and Map help — 16 November 2026
 
 - Typecheck, lint, formatting, release scan, and 28 tests passed. Expo exported Android and iOS Hermes bundles. The tests cover welcome progression, interrupted and stale actions, corrupt or failing storage, link deferral, isolated replay, independent guide progress, and clipped target placement.

@@ -29,7 +29,12 @@ export const nativeGoogleEnabled =
   Boolean(globalThis.crypto?.subtle && globalThis.crypto?.getRandomValues);
 
 export async function openAccountWebsite(
-  path: "/join/" | "/forgot-password/" | "/login/" | "/auth/complete-account/",
+  path:
+    | "/join/"
+    | "/forgot-password/"
+    | "/login/"
+    | "/auth/complete-account/"
+    | "/account/",
 ) {
   await WebBrowser.openBrowserAsync(new URL(path, config.apiBaseUrl).href);
 }

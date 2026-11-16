@@ -40,4 +40,10 @@
 - Welcome demonstrations use bundled assets and local presentation state. Swipe, Back, Skip and Continue remain available independently of animation. Reduce Motion keeps the final illustrations, and text can scroll above the fixed actions.
 - The tutorial controller stores Map progress separately from welcome. A hint requires an explicit start and a visible target. Route changes, backgrounding, search, and permission flows take priority. Profile → Help → Feature tips provides the instructions even when a marker or anchored hint is unavailable.
 
+## S5 Profile and collections
+
+- Saved uses Bucketlist and Portfolio as peers. Verified Explorer+ members can manage entries and undo a removal. Opening a destination leaves the selected collection and its scroll position mounted.
+- Profile uses its approved avatar and actual membership. Only an explicit stored selection can appear as a featured place. Collection previews swipe horizontally.
+- Traveler preferences use the current record version. Account settings owns review badge consent, display name changes, and a preview before profile photo upload. Account and entitlement changes clear private queries for the previous scope.
+
 The interface uses English and Palawan local time. Native ScrollView and FlatList own scrolling. Deep links are allowlisted and current API authorization decides access.

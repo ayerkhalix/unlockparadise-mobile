@@ -5,6 +5,8 @@ export const accountSchema = z.object({
     id: z.uuid(),
     display_name: z.string(),
     legacy_id: z.number().int().nullable().optional(),
+    avatar_preset: z.string().nullable().optional(),
+    featured_place_id: z.uuid().nullable().optional(),
     terms_accepted_at: z.string().nullable(),
   }),
   access: z.object({ premium: z.boolean() }),

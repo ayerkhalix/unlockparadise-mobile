@@ -35,7 +35,7 @@ export function createApiClient({
     options: RequestOptions,
     decode: (response: Response) => Promise<T>,
     redirect: RequestRedirect = "error",
-    body?: string,
+    mutation?: { method: "PATCH" | "POST" | "PUT"; body: string | FormData },
   ) {
     const controller = new AbortController();
     const abort = () => controller.abort(options.signal?.reason);
@@ -58,9 +58,10 @@ export function createApiClient({
           Accept: redirect === "manual" ? "image/*" : "application/json",
         };
         if (bearer) headers.Authorization = `Bearer ${bearer}`;
-        if (body !== undefined) headers["Content-Type"] = "application/json";
+        if (typeof mutation?.body === "string")
+          headers["Content-Type"] = "application/json";
         return fetcher(url.toString(), {
-          ...(body === undefined ? {} : { method: "PATCH", body }),
+          ...mutation,
           headers,
           signal: controller.signal,
           redirect,
@@ -68,12 +69,7 @@ export function createApiClient({
         });
       };
       let response = await send(token);
-      if (
-        response.status === 401 &&
-        token &&
-        options.owner &&
-        body === undefined
-      ) {
+      if (response.status === 401 && token && options.owner && !mutation) {
         checkAbort();
         const replacement = await recoverToken(options.owner, token);
         if (replacement && replacement !== token)
@@ -90,7 +86,7 @@ export function createApiClient({
         throw new ApiError(
           response.status,
           messages[response.status] ||
-            (body === undefined
+            (!mutation
               ? "Unable to load this right now. Try again."
               : "Unable to confirm this save. Try again."),
         );
@@ -124,6 +120,29 @@ export function createApiClient({
     };
   }
 
+  function write<T>(
+    method: "PATCH" | "POST" | "PUT",
+    path: string,
+    decoder: Decoder<T>,
+    payload: object,
+    owner: string,
+    signal?: AbortSignal,
+  ) {
+    const url = apiUrl(path);
+    if (!owner || !url.pathname.startsWith("/api/v1/"))
+      throw new Error("An account and versioned API path are required.");
+    return request(
+      url,
+      { auth: "required", owner, signal },
+      json(decoder),
+      "error",
+      {
+        method,
+        body: JSON.stringify(payload),
+      },
+    );
+  }
+
   return {
     async get<T>(
       path: string,
@@ -139,15 +158,22 @@ export function createApiClient({
       owner: string,
       signal?: AbortSignal,
     ): Promise<T> {
-      const url = apiUrl(path);
-      if (!owner || !url.pathname.startsWith("/api/v1/"))
-        throw new Error("An account and versioned API path are required.");
+      return write("PATCH", path, decoder, payload, owner, signal);
+    },
+    write,
+    async uploadProfilePhoto<T>(
+      body: FormData,
+      decoder: Decoder<T>,
+      owner: string,
+      signal?: AbortSignal,
+    ) {
+      if (!owner) throw new Error("An account is required.");
       return request(
-        url,
+        new URL("/api/profile/photo/", origin),
         { auth: "required", owner, signal },
         json(decoder),
         "error",
-        JSON.stringify(payload),
+        { method: "POST", body },
       );
     },
     getMediaLocation(

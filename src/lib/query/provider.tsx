@@ -80,12 +80,10 @@ function useAccountState(identity: Identity | null, restoring: boolean) {
     network.isInternetReachable !== false
       ? query.data
       : undefined;
-  // Imported password accounts may predate the site's terms timestamp. New
-  // accounts and accounts with a social identity use the website's completion.
+  // The website confirms email/password registration before sign-in and only
+  // sends social callback sessions through its separate account completion.
   const setupComplete =
-    profile &&
-    (profile.data.terms_accepted_at ||
-      (identity?.emailOnly && profile.data.legacy_id != null));
+    profile && (profile.data.terms_accepted_at || identity?.emailOnly);
   const verifiedOwner = setupComplete ? owner : undefined;
   return {
     identity,
@@ -130,7 +128,11 @@ function AccountProvider({
         (queryKey[2] === "premium-place" ||
           queryKey[2] === "private-media" ||
           queryKey[2] === "trips" ||
-          (!account.verifiedOwner && queryKey[2] === "place")),
+          queryKey[2] === "collections" ||
+          (!account.verifiedOwner &&
+            ["place", "traveler", "profile-photo"].includes(
+              String(queryKey[2]),
+            ))),
     };
     void client.cancelQueries(scope);
     client.removeQueries(scope);

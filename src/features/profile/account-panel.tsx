@@ -10,7 +10,11 @@ import { supabase } from "@/lib/auth/supabase";
 import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
-export function AccountPanel() {
+export function AccountPanel({
+  membershipOnly = false,
+}: {
+  membershipOnly?: boolean;
+}) {
   const { colors } = useAppTheme();
   const {
     identity,
@@ -83,10 +87,12 @@ export function AccountPanel() {
         <>
           {owner ? (
             <>
-              <EditorialTitle size="section">
-                {profile?.data.display_name}
-              </EditorialTitle>
-              {!!identity.email && (
+              {!membershipOnly && (
+                <EditorialTitle size="section">
+                  {profile?.data.display_name}
+                </EditorialTitle>
+              )}
+              {!membershipOnly && !!identity.email && (
                 <Text style={{ ...typography.body, color: colors.muted }}>
                   {identity.email}
                 </Text>
@@ -145,12 +151,14 @@ export function AccountPanel() {
               />
             </>
           )}
-          <Action
-            label="Sign out"
-            variant="quiet"
-            busy={busy}
-            onPress={() => void signOut()}
-          />
+          {!membershipOnly && (
+            <Action
+              label="Sign out"
+              variant="quiet"
+              busy={busy}
+              onPress={() => void signOut()}
+            />
+          )}
         </>
       ) : restoring ? (
         <Text style={{ ...typography.body, color: colors.muted }}>

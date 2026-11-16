@@ -73,7 +73,9 @@ export function classifyLink(value: string): LaunchIntent {
     if (trip) return { kind: "trips", route: `/trip/${trip[1].toLowerCase()}` };
     if (/^\/(trips|itineraries)\/?$/.test(path))
       return { kind: "trips", route: "/trips" };
-    if (/^\/(saved|bucketlist|portfolio)\/?$/.test(path))
+    if (/^\/portfolio\/?$/.test(path))
+      return { kind: "saved", route: "/saved?collection=portfolio" };
+    if (/^\/(saved|bucketlist)\/?$/.test(path))
       return { kind: "saved", route: "/saved" };
     if (/^\/(profile|account)\/?$/.test(path))
       return { kind: "profile", route: "/profile" };

@@ -4,9 +4,11 @@ Native iOS/Android app for Unlock Paradise, built with Expo SDK 58, React Native
 
 ## Current checkpoint
 
-Map supports area browsing, search, native destination previews, and a fitted gallery. Native email sign-in uses the shared account and entitlement system. The initial S3 planner opens existing Explorer+ itineraries, shows their days and schedule, and saves note and visit time edits together.
+Map supports area browsing, search, native destination previews, and a fitted gallery. Native email sign-in uses the shared account and entitlement system. Explorer+ members can use Bucketlist, Portfolio, and the initial trip planner. Profile includes name and photo editing, traveler preferences, and identity privacy.
 
 The guest API exposes public area coordinates, cards, and photos. Sign-in is required for full guides and exact destination coordinates. The public web preview shares the bundled welcome tour. First-time users can skip or complete it, and Profile → Help offers replay and Map tips. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for verification and outstanding device coverage.
+
+Profile photo selection uses the Expo SDK system photo picker. Rebuild an installed development client after adding the picker. Expo Go includes the picker for previewing the flow.
 
 The complete [MASTER_PROMPT.md](MASTER_PROMPT.md) is included. The owner chose a separate repository rather than the prompt's default `mobile/` subfolder. All such paths now refer to this root; the original full prompt is retained verbatim.
 

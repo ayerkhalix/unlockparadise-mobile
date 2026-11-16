@@ -82,3 +82,11 @@ Planner drafts are kept in the active screen and anchored to the version initial
 The startup coordinator bounds installation-local reads and updates the welcome route before ordinary Map can mount. A recognized app link defers an unseen or interrupted welcome. The same coordinator closes a replay on an incoming recognized link. Explicit Help replay uses temporary slide state and native Back.
 
 The four Map tips use separate installation-local progress and current target measurements. Mapbox projects public area markers when the guide is active. The static map preview uses the real area selector and category UI, with text help for unavailable targets. Demos use one prepared public photo and the existing island outline. See the [welcome asset manifest](../assets/welcome/README.md).
+
+## 15. Profile and saved collections
+
+The website accepts confirmed, email-only password sessions after its normal sign-in. Several staging demo profiles have neither a legacy ID nor a terms timestamp. Native now follows the website password path and keeps its profile-owner and entitlement checks. Social callback sessions still use the website’s account completion.
+
+Saved uses the existing atomic collection operations. The Portfolio operation clears the matching Bucketlist entry, and Undo restores the prior flags. Profile displays a featured place only when the stored selection matches an accessible collection entry. The native traveler labels use the same 63 combinations as the website.
+
+The app reads its own avatar association through the existing RLS policy and loads approved pictures from the public avatar route. Multipart uploads use the existing moderated profile endpoint and the OS photo picker. Avatar visibility and review badge consent follow their separate server policies.

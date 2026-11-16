@@ -21,6 +21,7 @@ import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
 import { guideText } from "@/lib/media/guide-text";
 import { usePlaceDetail, usePublicSummary } from "./queries";
+import { DestinationCollectionActions } from "@/features/saved/destination-actions";
 import { brand, radius, spacing, typography, useAppTheme } from "@/theme";
 
 export function PlaceScreen({ preview = false }: { preview?: boolean }) {
@@ -186,6 +187,13 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
             />
           )}
           {locked && signInAction}
+          {premium && verifiedOwner && !locked && (
+            <DestinationCollectionActions
+              key={verifiedOwner + place.id}
+              id={place.id}
+              verifiedGuide={false}
+            />
+          )}
         </View>
       </ScrollView>
     );
@@ -356,6 +364,13 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
               </View>
             ) : (
               <>
+                {premium && verifiedOwner && (
+                  <DestinationCollectionActions
+                    key={verifiedOwner + place.id}
+                    id={place.id}
+                    verifiedGuide={!!guide}
+                  />
+                )}
                 {!!place.accessibility.length && (
                   <View style={{ gap: spacing.sm }}>
                     <Text

@@ -93,6 +93,18 @@ function Navigation() {
           />
           <Stack.Screen name="link-preview" options={{ title: "App link" }} />
           <Stack.Screen
+            name="account-settings"
+            options={{ title: "Account settings" }}
+          />
+          <Stack.Screen
+            name="traveler-preferences"
+            options={{ title: "Traveler preferences" }}
+          />
+          <Stack.Screen
+            name="membership-details"
+            options={{ title: "Membership details" }}
+          />
+          <Stack.Screen
             name="sign-in"
             options={{ title: "Account", presentation: "modal" }}
           />
