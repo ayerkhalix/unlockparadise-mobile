@@ -20,6 +20,12 @@ export const typography = {
   caption: { fontSize: 13, lineHeight: 19 },
 } as const;
 export const radius = { control: 14, card: 16, sheet: 24, pill: 999 } as const;
+export const tutorialMotion = {
+  discover: 700,
+  explore: 1650,
+  plan: 1800,
+  hint: 170,
+} as const;
 export const floating = {
   shadowColor: "#061f30",
   shadowOffset: { width: 0, height: 2 },

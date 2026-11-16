@@ -19,6 +19,7 @@ import {
   AccessibilityInfo,
   Platform,
   StyleSheet,
+  type LayoutRectangle,
 } from "react-native";
 import { router, useFocusEffect, useIsFocused, usePathname } from "expo-router";
 import { isRunningInExpoGo } from "expo";
@@ -55,6 +56,11 @@ import {
   useAppTheme,
 } from "@/theme";
 import type { PublicPlace } from "@/lib/api/places";
+import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
+import { nextTutorialStep } from "@/lib/tutorial/controller";
+import { visibleTarget, type TipRect } from "@/lib/tutorial/placement";
+import { mapGuide, mapTips, useMapTips, type MapTip } from "./map-guide";
+import { MapTipCard } from "./map-tip-card";
 
 const supportsGlass =
   Platform.OS === "ios" &&
@@ -89,6 +95,15 @@ export function MapFoundation() {
   const openingPlace = useRef(false);
   const releaseLocation = useRef<(() => void) | null>(null);
   const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
+  const mapRoot = useRef<ComponentRef<typeof View>>(null);
+  const areaTarget = useRef<ComponentRef<typeof View>>(null);
+  const categoriesTarget = useRef<ComponentRef<typeof View>>(null);
+  const resultsTarget = useRef<ComponentRef<typeof View>>(null);
+  const [mapLayout, setMapLayout] = useState<LayoutRectangle>();
+  const [tipMarker, setTipMarker] = useState<TipRect>();
+  const [tipAccepted, setTipAccepted] = useState(false);
+  const guide = useMapTips();
+  const { screenReader } = useAccessibilityPreferences();
   const network = Network.useNetworkState();
   const selectedArea = catalog.data?.areas.find((item) => item.slug === area);
   const selectedCategory = catalog.data?.categories.find(
@@ -118,6 +133,47 @@ export function MapFoundation() {
     Platform.OS !== "web" &&
     !isRunningInExpoGo() &&
     Boolean(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN?.startsWith("pk."));
+  const tipsBlocked =
+    !focused ||
+    previewOpen ||
+    editingSearch ||
+    keyboardTop !== undefined ||
+    locating ||
+    !!locationMessage ||
+    network.isConnected === false ||
+    catalog.isError ||
+    (showResults && places.isError) ||
+    mapError.startsWith("Map tiles");
+  const tipsReady = !tipsBlocked && !!catalog.data?.areas.length && guide.ready;
+  const anchoredTips = tipsReady && !screenReader && mapVisible && !!mapLayout;
+  const guideActive = !!guide.session && anchoredTips && !pickingArea;
+  useEffect(() => {
+    void mapTips.load();
+  }, []);
+  useEffect(() => {
+    if (tipsBlocked || !mapVisible || screenReader) mapTips.pause();
+  }, [mapVisible, screenReader, tipsBlocked]);
+  useEffect(() => {
+    if (!guide.replayRequested || !tipsReady) return;
+    if (!mapVisible || screenReader) mapTips.cancelReplay();
+    else if (anchoredTips) mapTips.start(true);
+  }, [
+    anchoredTips,
+    guide.replayRequested,
+    mapVisible,
+    screenReader,
+    tipsReady,
+  ]);
+  useFocusEffect(
+    useCallback(
+      () => () => {
+        mapTips.pause();
+        setTipMarker(undefined);
+        setTipAccepted(false);
+      },
+      [],
+    ),
+  );
   useEffect(() => {
     if (!supportsGlass) return;
     let active = true;
@@ -172,6 +228,7 @@ export function MapFoundation() {
   );
   useEffect(() => {
     const subscription = AppState.addEventListener("change", (state) => {
+      if (state !== "active") mapTips.pause();
       // Android can report background while its permission dialog is open.
       if (state === "background" && releaseLocation.current) {
         locationRequest.current += 1;
@@ -315,7 +372,57 @@ export function MapFoundation() {
     (width - 2 * spacing.page - (categoryColumns - 1) * spacing.md) /
     categoryColumns;
 
+  const availableTips = new Set<MapTip>();
+  if (guideActive) {
+    availableTips.add("area");
+    if (categories.length) availableTips.add("categories");
+    if (showResults && !searching && results.length)
+      availableTips.add("results");
+    if (
+      interactiveMap &&
+      tipMarker &&
+      mapLayout &&
+      visibleTarget(tipMarker, {
+        x: spacing.md,
+        y: toolbarHeight + spacing.sm,
+        width: mapLayout.width - 2 * spacing.md,
+        height: mapLayout.height - toolbarHeight - dockHeight - spacing.sm,
+      })
+    )
+      availableTips.add("marker");
+  }
+  const activeTip = guideActive
+    ? nextTutorialStep(mapGuide, guide.session?.seen ?? [], availableTips)
+    : undefined;
+  const observeMarker =
+    guideActive &&
+    interactiveMap &&
+    !mapError &&
+    !guide.session?.seen.includes("marker");
+  function acknowledge(key: MapTip) {
+    if (activeTip?.key === key) mapTips.acknowledge(key);
+  }
+  function openTips() {
+    setTipAccepted(true);
+    const unseenControl =
+      !guide.progress.seen.includes("area") ||
+      (categories.length > 0 && !guide.progress.seen.includes("categories")) ||
+      (showResults &&
+        results.length > 0 &&
+        !guide.progress.seen.includes("results")) ||
+      (interactiveMap && !mapError && !guide.progress.seen.includes("marker"));
+    if (
+      !anchoredTips ||
+      !unseenControl ||
+      !mapLayout ||
+      mapLayout.height - dockHeight - toolbarHeight < 160
+    ) {
+      router.push("/feature-tips");
+    } else mapTips.start();
+  }
+
   function selectCategory(slug: string) {
+    acknowledge("categories");
     setCategory(category === slug ? "" : slug);
     setPickingArea(false);
     Keyboard.dismiss();
@@ -329,11 +436,13 @@ export function MapFoundation() {
   }
 
   const categoryDock = (
-    <CategoryDock
-      categories={categories}
-      selected={category}
-      onSelect={selectCategory}
-    />
+    <View ref={categoriesTarget} collapsable={false}>
+      <CategoryDock
+        categories={categories}
+        selected={category}
+        onSelect={selectCategory}
+      />
+    </View>
   );
 
   function renderResults() {
@@ -378,12 +487,17 @@ export function MapFoundation() {
             )}
           </View>
           {shelf ? (
-            <RoundAction
-              icon="chevron"
-              label="Expand results"
-              onPress={() => setListOnly(true)}
-              color={colors.accent}
-            />
+            <View ref={resultsTarget} collapsable={false}>
+              <RoundAction
+                icon="chevron"
+                label="Expand results"
+                onPress={() => {
+                  acknowledge("results");
+                  setListOnly(true);
+                }}
+                color={colors.accent}
+              />
+            </View>
           ) : !searching ? (
             <Action
               label="Clear filters"
@@ -474,41 +588,66 @@ export function MapFoundation() {
   }
 
   const areaControl = (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={"Choose area, " + areaName}
-      accessibilityState={{ expanded: pickingArea }}
-      onPress={() => {
-        Keyboard.dismiss();
-        setPickingArea(!pickingArea);
-      }}
-      style={({ pressed }) => ({
-        minHeight: 48,
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.sm,
-        paddingHorizontal: spacing.page,
-        paddingVertical: spacing.sm,
-        opacity: pressed ? 0.8 : 1,
-      })}
-    >
-      <Icon name="pin" color={colors.accent} size={17} />
-      <Text
-        style={{
-          ...typography.body,
-          fontWeight: "600",
-          color: colors.text,
-          flex: 1,
-        }}
-      >
-        {areaName}
-      </Text>
-      <Icon
-        name={pickingArea ? "close" : "down"}
-        size={15}
-        color={colors.muted}
-      />
-    </Pressable>
+    <View style={{ flexDirection: "row", alignItems: "center" }}>
+      <View ref={areaTarget} collapsable={false} style={{ flex: 1 }}>
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={"Choose area, " + areaName}
+          accessibilityState={{ expanded: pickingArea }}
+          onPress={() => {
+            acknowledge("area");
+            Keyboard.dismiss();
+            setPickingArea(!pickingArea);
+          }}
+          style={({ pressed }) => ({
+            minHeight: 48,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.sm,
+            paddingHorizontal: spacing.page,
+            paddingVertical: spacing.sm,
+            opacity: pressed ? 0.8 : 1,
+          })}
+        >
+          <Icon name="pin" color={colors.accent} size={17} />
+          <Text
+            style={{
+              ...typography.body,
+              fontWeight: "600",
+              color: colors.text,
+              flex: 1,
+            }}
+          >
+            {areaName}
+          </Text>
+          <Icon
+            name={pickingArea ? "close" : "down"}
+            size={15}
+            color={colors.muted}
+          />
+        </Pressable>
+      </View>
+      {tipsReady &&
+        !pickingArea &&
+        !tipAccepted &&
+        !guide.session &&
+        guide.progress.state === "in-progress" && (
+          <Action
+            label="Map tips"
+            variant="quiet"
+            onPress={openTips}
+            style={{ paddingHorizontal: spacing.md }}
+          />
+        )}
+      {guideActive && !activeTip && (
+        <Action
+          label="End tips"
+          variant="quiet"
+          onPress={mapTips.pause}
+          style={{ paddingHorizontal: spacing.md }}
+        />
+      )}
+    </View>
   );
 
   const chrome = showGlass ? (
@@ -680,6 +819,9 @@ export function MapFoundation() {
 
   return (
     <View
+      ref={mapRoot}
+      collapsable={false}
+      onLayout={(event) => setMapLayout(event.nativeEvent.layout)}
       style={{
         flex: 1,
         backgroundColor: mapVisible ? brand.mapWater : colors.background,
@@ -707,7 +849,10 @@ export function MapFoundation() {
           key={mapAttempt}
           areas={catalog.data?.areas ?? []}
           selectedArea={area}
-          onSelectArea={chooseArea}
+          onSelectArea={(slug) => {
+            acknowledge("marker");
+            chooseArea(slug);
+          }}
           onUnavailable={setMapError}
           location={location}
           visible={mapVisible}
@@ -715,6 +860,7 @@ export function MapFoundation() {
           overlayBottom={
             previewOpen ? Math.max(dockHeight, height * 0.41) : dockHeight
           }
+          onTipMarker={observeMarker ? setTipMarker : undefined}
         />
       </View>
       {toolbar}
@@ -902,6 +1048,26 @@ export function MapFoundation() {
             </ScrollView>
           )}
         </>
+      )}
+      {activeTip && mapLayout && (
+        <MapTipCard
+          key={activeTip.key}
+          step={activeTip}
+          root={mapRoot}
+          anchor={
+            activeTip.key === "area"
+              ? areaTarget
+              : activeTip.key === "categories"
+                ? categoriesTarget
+                : activeTip.key === "results"
+                  ? resultsTarget
+                  : undefined
+          }
+          marker={activeTip.key === "marker" ? tipMarker : undefined}
+          layout={mapLayout}
+          toolbar={toolbarHeight}
+          dock={dockHeight}
+        />
       )}
     </View>
   );

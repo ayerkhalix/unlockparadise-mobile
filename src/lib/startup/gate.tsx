@@ -1,7 +1,10 @@
-import { useEffect, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import Storage from "./settings-storage";
 import * as SplashScreen from "expo-splash-screen";
-import { parseWelcome } from "./intent";
+import { usePathname } from "expo-router";
+import { classifyLink } from "./intent";
+import { readBounded } from "./welcome-state";
+import { welcomeStore } from "./welcome-store";
 
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 type Settings = { appearance: "system" | "light" | "dark" };
@@ -11,37 +14,27 @@ export function StartupGate({
   children: (settings: Settings) => ReactNode;
 }) {
   const [settings, setSettings] = useState<Settings | null>(null);
+  const path = usePathname();
+  const initialPath = useRef(path);
   useEffect(() => {
     let active = true;
-    const timer = setTimeout(() => {
-      if (active) setSettings({ appearance: "system" });
-    }, 1500);
+    if (classifyLink(initialPath.current).kind !== "map") welcomeStore.defer();
     void Promise.all([
-      Storage.getItem("upd.welcome.v1"),
-      Storage.getItem("upd.appearance"),
-    ])
-      .then(([welcome, appearance]) => {
-        parseWelcome(welcome); // S4 uses this record; S0 never marks the tour completed.
-        if (active)
-          setSettings({
-            appearance:
-              appearance === "dark" || appearance === "light"
-                ? appearance
-                : "system",
-          });
-      })
-      .catch(() => {
-        if (active) setSettings({ appearance: "system" });
-      })
-      .finally(() => clearTimeout(timer));
+      welcomeStore.load(),
+      readBounded(() => Storage.getItem("upd.appearance"), 1200),
+    ]).then(([, appearance]) => {
+      if (active)
+        setSettings({
+          appearance:
+            appearance === "dark" || appearance === "light"
+              ? appearance
+              : "system",
+        });
+    });
     return () => {
       active = false;
-      clearTimeout(timer);
     };
   }, []);
-  useEffect(() => {
-    if (settings) void SplashScreen.hideAsync().catch(() => {});
-  }, [settings]);
   if (!settings) return null;
   return <>{children(settings)}</>;
 }

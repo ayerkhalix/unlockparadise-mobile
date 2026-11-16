@@ -34,4 +34,10 @@
 - Inline note and clock editing update in-memory drafts. Start and end are paired and saved as Palawan wall-clock values, including when the device is in another time zone. Day changes and Back prompt for Save changes, Discard, or Stay while there are valid edits.
 - One Save changes action sends the original itinerary version. A failed request leaves the draft visible while account access remains verified. A conflict requires an explicit reload and discard of the draft to use the latest version. Losing verified access unmounts the private draft and clears protected query data.
 
+## S4 welcome and Map help
+
+- Startup reads installation-local welcome state before showing the first app screen. A fresh launch shows Discover, a relaunch resumes the last stored step, and a recognized link takes precedence. Completion and Skip lead to Map. Profile → Help opens a separate Welcome tour instance that returns to Help without changing saved progress.
+- Welcome demonstrations use bundled assets and local presentation state. Swipe, Back, Skip and Continue remain available independently of animation. Reduce Motion keeps the final illustrations, and text can scroll above the fixed actions.
+- The tutorial controller stores Map progress separately from welcome. A hint requires an explicit start and a visible target. Route changes, backgrounding, search, and permission flows take priority. Profile → Help → Feature tips provides the instructions even when a marker or anchored hint is unavailable.
+
 The interface uses English and Palawan local time. Native ScrollView and FlatList own scrolling. Deep links are allowlisted and current API authorization decides access.

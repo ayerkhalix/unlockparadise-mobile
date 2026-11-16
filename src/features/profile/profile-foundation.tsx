@@ -9,6 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useState } from "react";
+import { router } from "expo-router";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { AccountPanel } from "./account-panel";
@@ -93,6 +94,16 @@ export function ProfileFoundation() {
         <Text accessibilityRole="header" style={heading}>
           Support
         </Text>
+        <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/help")}
+          style={({ pressed }) => [group, row, { opacity: pressed ? 0.65 : 1 }]}
+        >
+          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
+            Help
+          </Text>
+          <Icon name="chevron" size={16} color={colors.muted} />
+        </Pressable>
         <Pressable
           accessibilityRole="link"
           accessibilityLabel="Email support at Unlock Paradise"

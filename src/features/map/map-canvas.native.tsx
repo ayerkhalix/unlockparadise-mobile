@@ -1,4 +1,10 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import { isRunningInExpoGo } from "expo";
 import { Image } from "expo-image";
 import { AccessibilityInfo, View } from "react-native";
@@ -24,12 +30,52 @@ export function MapCanvas({
   visible,
   overlayTop,
   overlayBottom,
+  onTipMarker,
 }: MapCanvasProps) {
+  const map =
+    useRef<ComponentRef<typeof import("@rnmapbox/maps").MapView>>(null);
   const camera =
     useRef<ComponentRef<typeof import("@rnmapbox/maps").Camera>>(null);
   const [ready, setReady] = useState(false);
   const overviewSet = useRef(false);
   const reduceMotion = useRef(true);
+  const markerRevision = useRef(0);
+  const visibleMarker = useRef(false);
+  const cancelMarkerRead = useCallback(() => {
+    markerRevision.current++;
+  }, []);
+  const resolveMarker = useCallback(async () => {
+    if (!onTipMarker || !visible || !ready || !map.current) return;
+    const rev = ++markerRevision.current;
+    const view = map.current;
+    const bounds = await view.getVisibleBounds().catch(() => undefined);
+    if (markerRevision.current !== rev || !bounds) return;
+    // Choose only public areas inside the viewport. The hint layer checks clipping by the toolbar and shelf.
+    const [northEast, southWest] = bounds;
+    const choices = areas.filter(
+      ({ coords: [lng, lat] }) =>
+        lng >= southWest[0] &&
+        lng <= northEast[0] &&
+        lat >= southWest[1] &&
+        lat <= northEast[1],
+    );
+    const first =
+      choices.find(({ slug }) => slug === selectedArea) ?? choices[0];
+    const point = first
+      ? await view.getPointInView(first.coords).catch(() => undefined)
+      : undefined;
+    if (markerRevision.current !== rev) return;
+    visibleMarker.current = !!point;
+    onTipMarker(
+      point
+        ? { x: point[0] - 14, y: point[1] - 14, width: 28, height: 28 }
+        : undefined,
+    );
+  }, [areas, onTipMarker, ready, selectedArea, visible]);
+  useEffect(() => {
+    void resolveMarker();
+    return cancelMarkerRead;
+  }, [cancelMarkerRead, resolveMarker]);
   const selected = areas.find((area) => area.slug === selectedArea);
   const longitude = selected?.coords[0];
   const latitude = selected?.coords[1];
@@ -135,6 +181,7 @@ export function MapCanvas({
   return (
     <View style={{ flex: 1, backgroundColor: brand.mapWater }}>
       <NativeMap.MapView
+        ref={map}
         style={{ flex: 1 }}
         styleURL="mapbox://styles/mapbox/satellite-streets-v12"
         logoPosition={{ bottom: overlayBottom + spacing.sm, left: spacing.md }}
@@ -154,6 +201,18 @@ export function MapCanvas({
           onUnavailable(
             "Map tiles couldn’t load. Browse the list or retry the map.",
           )
+        }
+        onMapIdle={onTipMarker ? () => void resolveMarker() : undefined}
+        onCameraChanged={
+          onTipMarker
+            ? () => {
+                markerRevision.current++;
+                if (visibleMarker.current) {
+                  visibleMarker.current = false;
+                  onTipMarker(undefined);
+                }
+              }
+            : undefined
         }
       >
         <NativeMap.Camera

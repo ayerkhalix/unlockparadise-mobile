@@ -1,5 +1,13 @@
 # Verification ledger
 
+## S4 welcome and Map help — 16 November 2026
+
+- Typecheck, lint, formatting, release scan, and 28 tests passed. Expo exported Android and iOS Hermes bundles. The tests cover welcome progression, interrupted and stale actions, corrupt or failing storage, link deferral, isolated replay, independent guide progress, and clipped target placement.
+- Chromium at 390 × 844 verified all three slides with Reduce Motion, reload mid-tour, completion and returning Map, anchored area and category tips, Skip tips persistence, Help and Map tips replay, and a fresh Trips deep link that deferred welcome. The browser blocked backend requests during the demo and observed zero API requests or business writes from it.
+- Android API 36 in Expo Go verified the first launch, horizontal swipe, Android Back, explicit controls, completion, relaunch, and Help replay. The large-text pass used 1.6× text, dark appearance, and airplane mode for a cached replay. Screenshots show the essential copy and controls remaining visible.
+- The Android development build with live Mapbox verified the Welcome Skip action and all four Map tips, including placement near a live marker and showing Expand the results only after a results shelf existed. A warm Trips app link interrupted Help replay and opened the signed-out Trips gate. Read-only staging backend and discovery checks passed.
+- iOS runtime, release splash behavior, actual VoiceOver/TalkBack, and the full rotation and physical-device matrix remain pending. Captures and local browser and device runners are under ignored `artifacts/s4-*`.
+
 ## S3 planner kernel — 16 November 2026
 
 - Typecheck, lint, formatting, the release scan, and 23 tests passed. Expo exported the Android and iOS Hermes bundles and the web preview. Planner tests cover authenticated page requests, owner checks, one versioned PATCH for note and time changes, stored time normalization, invalid ranges, stale versions, and chronological overlap handling.

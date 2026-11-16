@@ -10,7 +10,8 @@ export const emptyWelcome: WelcomeRecord = {
   state: "unseen",
   slide: 0,
 };
-export function parseWelcome(raw: string | null): WelcomeRecord {
+export function readWelcome(raw: string | null): WelcomeRecord | undefined {
+  if (raw === null) return emptyWelcome;
   try {
     const value = JSON.parse(raw || "null");
     if (
@@ -24,11 +25,15 @@ export function parseWelcome(raw: string | null): WelcomeRecord {
       ].includes(value.state) &&
       [0, 1, 2].includes(value.slide)
     )
-      return value;
+      return { version: 1, state: value.state, slide: value.slide };
   } catch {
     /* Corrupt non-sensitive preferences must never trap startup. */
   }
-  return emptyWelcome;
+  return undefined;
+}
+
+export function parseWelcome(raw: string | null): WelcomeRecord {
+  return readWelcome(raw) ?? emptyWelcome;
 }
 export type LaunchIntent = {
   kind: "map" | "profile" | "saved" | "trips" | "auth" | "destination";
@@ -63,6 +68,9 @@ export function classifyLink(value: string): LaunchIntent {
     const destination = /^\/place\/([a-zA-Z0-9-]{1,120})\/?$/.exec(path);
     if (destination)
       return { kind: "destination", route: `/place/${destination[1]}` };
+    const trip =
+      /^\/trip\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\/?$/i.exec(path);
+    if (trip) return { kind: "trips", route: `/trip/${trip[1].toLowerCase()}` };
     if (/^\/(trips|itineraries)\/?$/.test(path))
       return { kind: "trips", route: "/trips" };
     if (/^\/(saved|bucketlist|portfolio)\/?$/.test(path))
@@ -74,7 +82,6 @@ export function classifyLink(value: string): LaunchIntent {
     return fallback;
   }
 }
-/** S4 enables the welcome; S0 deliberately leaves an unseen record unseen. */
 export function resolveStartup(
   record: WelcomeRecord,
   intent: LaunchIntent,

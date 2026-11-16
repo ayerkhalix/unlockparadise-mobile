@@ -1,6 +1,6 @@
 # Mobile implementation progress
 
-Active scope is S3 planner kernel and design calibration, authorized by the owner on 16 November 2026. MASTER_PROMPT.md remains the full specification.
+Active scope is S4 welcome and Map help, authorized by the owner on 16 November 2026. MASTER_PROMPT.md remains the full specification.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
@@ -10,7 +10,7 @@ Active scope is S3 planner kernel and design calibration, authorized by the owne
 | S1 — Apple design refinement | Consolidated Map controls and browsing panel, supported iOS glass for controls, compact native destination sheet, and grouped Profile settings. | See the Apple design verification entry for Android runtime coverage and pending iOS checks. |
 | S2 — Identity and entitlement | Native email sign-in, secure session lifecycle, Profile membership, contextual sign-in, authenticated guide access, website registration/recovery, and a development PKCE callback adapter. | See the S2 verification entry for the existing-account fixture, email delivery, and provider coverage. |
 | S3 — Planner kernel/calibration | Initial increment implemented. Native Trips opens the paginated owned library, a trip’s days and stops, Itinerary and Schedule. One versioned action saves note and time drafts. | Local authenticated adapter save/reload and conflicts pass. An eligible staging itinerary and three-screen device calibration are pending. |
-| S4 — Welcome and Map tips | Pending | Use startup scaffold; three slides and mutation-free contextual tips |
+| S4 — Welcome and Map tips | Three bundled welcome slides with Skip, resume, link precedence, and Help replay. Map offers opt-in tips for visible controls and a readable Help list. | See the verification ledger for the browser and Android checks. iOS runtime and assistive-technology coverage remain pending. |
 | S5 — Profile and collections | Pending | Requires real owner/premium state |
 | S6 — Complete planner and Planner tips | Pending | Preserve latest Schedule, slot/time, global-save, and return rules |
 | S7 — Secondary parity and billing boundary | Pending | Reviews/support/account lifecycle; store billing remains gated |

@@ -76,3 +76,9 @@ The Google development adapter requires the configured provider, a compatible S2
 S3 uses the existing itinerary library, owner detail read, and `save_changes` RPC via the website API. The adapter normalizes PostgreSQL minute-aligned values such as `08:00:00` to `08:00` and compares the returned edited fields before accepting a save. PATCH requires an expected version and receives no automatic resubmission. Staging access and an eligible owned trip remain external prerequisites for hosted write verification.
 
 Planner drafts are kept in the active screen and anchored to the version initially edited. A stale version leaves the draft visible and offers an explicit discard and reload. The library and detail cache are scoped to the verified account and purged on lost access. Compact covers use the existing authenticated media reader. The planner uses the bundled Expo UI time control and shares the established theme and action components. [Expo SDK 58 DateTimePicker](https://docs.expo.dev/versions/v58.0.0/sdk/ui/drop-in-replacements/datetimepicker/)
+
+## 14. Welcome and Map help (16 November 2026)
+
+The startup coordinator bounds installation-local reads and updates the welcome route before ordinary Map can mount. A recognized app link defers an unseen or interrupted welcome. The same coordinator closes a replay on an incoming recognized link. Explicit Help replay uses temporary slide state and native Back.
+
+The four Map tips use separate installation-local progress and current target measurements. Mapbox projects public area markers when the guide is active. The static map preview uses the real area selector and category UI, with text help for unavailable targets. Demos use one prepared public photo and the existing island outline. See the [welcome asset manifest](../assets/welcome/README.md).
