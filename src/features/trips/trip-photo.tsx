@@ -4,10 +4,12 @@ export function TripPhoto({
   source,
   size,
   label,
+  onDisplay,
 }: {
   source: string;
   size: number;
   label: string;
+  onDisplay?: () => void;
 }) {
   // The shared planner returns relative media paths with optional crop metadata.
   if (!/^\/api\/media\/[a-f0-9-]{36}\/(?:\?[^#]*)?$/i.test(source)) return null;
@@ -25,6 +27,7 @@ export function TripPhoto({
       aspectRatio={1}
       x={point("focus_x")}
       y={point("focus_y")}
+      onDisplay={onDisplay}
     />
   );
 }

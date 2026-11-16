@@ -32,6 +32,10 @@ const names = {
   clock: { ios: "clock", android: "schedule" },
   edit: { ios: "pencil", android: "edit" },
   check: { ios: "checkmark", android: "check" },
+  add: { ios: "plus", android: "add" },
+  trash: { ios: "trash", android: "delete_outline" },
+  more: { ios: "ellipsis", android: "more_horiz" },
+  share: { ios: "square.and.arrow.up", android: "share" },
 } satisfies Record<string, SymbolViewProps["name"]>;
 export type IconName = keyof typeof names;
 export function Icon({

@@ -6,6 +6,10 @@ const date = z.iso.date().nullable();
 const count = z.number().int().nonnegative();
 const positive = z.number().int().positive();
 const version = positive;
+const coordinates = z.tuple([
+  z.number().min(-180).max(180),
+  z.number().min(-90).max(90),
+]);
 const time = z.string().regex(/^([01]\d|2[0-3]):[0-5]\d$/);
 const storedTime = z
   .string()
@@ -17,6 +21,7 @@ const storedTime = z
 const stopSchema = z.object({
   id: tripIdSchema,
   day_id: tripIdSchema,
+  place_id: tripIdSchema.optional(),
   position: count,
   notes: z.string(),
   start_time: storedTime,
@@ -27,6 +32,9 @@ const stopSchema = z.object({
       area: z.string(),
       category: z.string(),
       image: z.string().nullable(),
+      id: tripIdSchema.optional(),
+      coordinates: coordinates.nullish(),
+      areaIds: z.array(tripIdSchema).optional(),
     })
     .nullable(),
 });
@@ -39,7 +47,15 @@ const tripSchema = z
     version,
     start_date: date,
     end_date: date,
-    areas: z.object({ name: z.string() }).nullish(),
+    area_id: tripIdSchema.nullish(),
+    notes: z.string().optional(),
+    areas: z
+      .object({
+        name: z.string(),
+        id: tripIdSchema.optional(),
+        slug: z.string().optional(),
+      })
+      .nullish(),
     itinerary_days: z
       .array(z.object({ id: tripIdSchema, day_number: positive }))
       .min(1),
@@ -65,6 +81,7 @@ const librarySchema = z.object({
       day_count: count,
       stop_count: count,
       image: z.string().nullable(),
+      images: z.array(z.string()).optional(),
     }),
   ),
   page: positive,
@@ -102,16 +119,155 @@ export type TripStop = z.infer<typeof stopSchema>;
 export type StopDraft = z.infer<typeof stopDraftSchema>;
 export type TripSummary = z.infer<typeof librarySchema>["data"][number];
 type TripApi = Pick<ReturnType<typeof createApiClient>, "get" | "patch">;
+type TripWriter = Pick<ReturnType<typeof createApiClient>, "write">;
 
-function ownedTrip(id: string, owner: string) {
+export const itineraryLibraryKey = (owner: string) =>
+  ["account", owner, "trips", "library"] as const;
+export const tripKey = (owner: string, id: string) =>
+  ["account", owner, "trips", "detail", id] as const;
+
+export function tripDuration(start: string | null, end: string | null) {
+  if (
+    !start ||
+    !end ||
+    !date.safeParse(start).success ||
+    !date.safeParse(end).success
+  )
+    return null;
+  const days = (Date.parse(end) - Date.parse(start)) / 86400000 + 1;
+  return days >= 1 && days <= 60 ? days : null;
+}
+
+export const tripSettings = z
+  .object({
+    title: z.string().trim().min(1).max(120),
+    notes: z.string().max(5000),
+    area_id: tripIdSchema.optional(),
+    start_date: date,
+    end_date: date,
+    day_count: positive.max(60),
+  })
+  .refine(
+    (value) =>
+      (!value.start_date && !value.end_date) ||
+      value.day_count === tripDuration(value.start_date, value.end_date),
+  );
+
+const placeResult = z.object({
+  id: tripIdSchema,
+  title: z.string(),
+  area: z.string(),
+  category: z.string(),
+  image: z.string().nullable(),
+  accessibility: z.array(z.string()).nullish(),
+  assets: z.array(z.string()).nullish(),
+});
+
+const areas = z.object({
+  data: z.array(z.object({ id: tripIdSchema, name: z.string() })),
+});
+
+export type TripSettings = z.infer<typeof tripSettings>;
+export type PlanningPlace = z.infer<typeof placeResult>;
+export type TripMutation =
+  | { action: "update"; payload: TripSettings }
+  | { action: "add_day"; payload: Record<string, never> }
+  | { action: "delete_day"; payload: { day_id: string } }
+  | { action: "add"; payload: { day_id: string; place_id: string } }
+  | { action: "move"; payload: { day_id: string; item_id: string } }
+  | { action: "remove"; payload: { item_id: string } }
+  | { action: "reorder"; payload: { day_id: string; item_ids: string[] } };
+
+const tripResponse = z.object({ data: tripSchema });
+
+function ownedTrip(id: string | undefined, owner: string) {
   return {
     parse(value: unknown) {
-      const { data } = z.object({ data: tripSchema }).parse(value);
-      if (data.id !== id || data.user_id !== owner)
+      const { data } = tripResponse.parse(value);
+      if ((id && data.id !== id) || data.user_id !== owner)
         throw new ApiError(404, "This itinerary is unavailable.");
       return data;
     },
   };
+}
+
+export function getTripAreas(api: TripApi, signal?: AbortSignal) {
+  return api.get("/api/v1/areas/", areas, { signal });
+}
+
+export function getPlanningPlaces(
+  api: TripApi,
+  owner: string,
+  trip: string,
+  filter: { search: string } | { category: string },
+  signal?: AbortSignal,
+) {
+  const params = new URLSearchParams({
+    trip: tripIdSchema.parse(trip),
+    ...filter,
+  });
+  return api.get(
+    `/api/v1/planning-places/?${params}`,
+    z.object({ data: z.array(placeResult) }),
+    { auth: "required", owner, signal },
+  );
+}
+
+export function createTrip(
+  api: TripWriter,
+  owner: string,
+  settings: TripSettings,
+  signal?: AbortSignal,
+) {
+  const body = tripSettings.parse(settings);
+  tripIdSchema.parse(body.area_id);
+  return api.write(
+    "POST",
+    "/api/v1/itineraries/",
+    ownedTrip(undefined, owner),
+    body,
+    owner,
+    signal,
+  );
+}
+
+export async function changeTrip(
+  api: TripApi,
+  owner: string,
+  trip: Trip,
+  change: TripMutation,
+  signal?: AbortSignal,
+) {
+  if (trip.user_id !== owner)
+    throw new ApiError(404, "This itinerary is unavailable.");
+  const result = await api.patch(
+    `/api/v1/itineraries/${tripIdSchema.parse(trip.id)}/`,
+    ownedTrip(trip.id, owner),
+    { ...change, version: trip.version },
+    owner,
+    signal,
+  );
+  if (result.version <= trip.version)
+    throw new ApiError(409, "The service did not confirm this change.");
+  return result;
+}
+
+export function deleteTrip(
+  api: TripWriter,
+  owner: string,
+  trip: Trip,
+  signal?: AbortSignal,
+) {
+  if (trip.user_id !== owner)
+    throw new ApiError(404, "This itinerary is unavailable.");
+  return api.write(
+    "DELETE",
+    `/api/v1/itineraries/${tripIdSchema.parse(trip.id)}/`,
+    z.object({ deleted: z.literal(true) }),
+    { version: trip.version },
+    owner,
+    signal,
+  );
 }
 
 export function getTripLibrary(

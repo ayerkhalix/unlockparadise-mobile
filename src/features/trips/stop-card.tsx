@@ -1,4 +1,8 @@
 import { Text, TextInput, View } from "react-native";
+import Animated, {
+  useAnimatedStyle,
+  useSharedValue,
+} from "react-native-reanimated";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import type { StopDraft, TripStop } from "@/lib/api/trips";
@@ -6,6 +10,7 @@ import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { visitTime } from "./model";
 import { TimeEditor } from "./time-editor";
 import { TripPhoto } from "./trip-photo";
+import { StopHandle } from "./stop-handle";
 
 export type StopEditor = { id: string; kind: "note" | "time" };
 
@@ -17,6 +22,7 @@ export function StopCard({
   edit,
   change,
   onEditDay,
+  menu,
 }: {
   stop: TripStop;
   number: number;
@@ -25,6 +31,11 @@ export function StopCard({
   edit?: (editor?: StopEditor) => void;
   change?: (changes: Partial<StopDraft>) => void;
   onEditDay?: () => void;
+  menu?: {
+    disabled: boolean;
+    onPress: () => void;
+    onDrag?: (distance: number) => void;
+  };
 }) {
   const { colors } = useAppTheme();
   const title = stop.place?.title ?? "Destination unavailable";
@@ -32,16 +43,24 @@ export function StopCard({
     .filter(Boolean)
     .join(" · ");
   const editing = editor?.id === stop.id ? editor.kind : undefined;
+  const translation = useSharedValue(0);
+  const dragStyle = useAnimatedStyle(() => ({
+    transform: [{ translateY: translation.value }],
+    opacity: translation.value ? 0.86 : 1,
+  }));
 
   return (
-    <View
-      style={{
-        backgroundColor: colors.surface,
-        borderRadius: radius.card,
-        borderCurve: "continuous",
-        padding: spacing.md,
-        gap: spacing.sm,
-      }}
+    <Animated.View
+      style={[
+        {
+          backgroundColor: colors.surface,
+          borderRadius: radius.card,
+          borderCurve: "continuous",
+          padding: spacing.md,
+          gap: spacing.sm,
+        },
+        dragStyle,
+      ]}
     >
       <View
         style={{
@@ -91,6 +110,9 @@ export function StopCard({
             <TripPhoto source={stop.place.image} size={52} label={title} />
           </View>
         )}
+        {menu && (
+          <StopHandle title={title} translation={translation} {...menu} />
+        )}
       </View>
       {overlapping && (
         <Text style={{ ...typography.caption, color: colors.gold }}>
@@ -111,7 +133,7 @@ export function StopCard({
           onChangeText={(notes) => change({ notes })}
           placeholder="Write a note"
           placeholderTextColor={colors.muted}
-          value={stop.notes}
+          defaultValue={stop.notes}
           style={{
             ...typography.body,
             color: colors.text,
@@ -166,6 +188,6 @@ export function StopCard({
           onPress={onEditDay}
         />
       )}
-    </View>
+    </Animated.View>
   );
 }

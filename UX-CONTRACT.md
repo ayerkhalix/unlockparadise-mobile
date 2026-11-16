@@ -46,4 +46,11 @@
 - Profile uses its approved avatar and actual membership. Only an explicit stored selection can appear as a featured place. Collection previews swipe horizontally.
 - Traveler preferences use the current record version. Account settings owns review badge consent, display name changes, and a preview before profile photo upload. Account and entitlement changes clear private queries for the previous scope.
 
+## S6 planner
+
+- Trips opens My itineraries. Creating, editing, deleting, adding and deleting days, and stop changes use the server's existing versioned itinerary operations. The trip selector matches the destination's area and confirms a target day before an addition.
+- Itinerary and My route share the Add destination card. Search is scoped to names in the itinerary's area. Explore starts with area categories and can narrow by transport and destination assets. The native stack retains the results list when a guide opens.
+- The confirmed order owns the route's numbers. Stops with authorized coordinates appear on a fitted Mapbox map. The path indicates stop sequence. Schedule presents the full trip and links to the matching editable day.
+- Export reads saved values for all days, including multiline notes. Day changes, structural changes, destinations, export and Back use the existing draft guard. Planner help is opt-in, only appears near eligible controls, and does not write itinerary data.
+
 The interface uses English and Palawan local time. Native ScrollView and FlatList own scrolling. Deep links are allowlisted and current API authorization decides access.

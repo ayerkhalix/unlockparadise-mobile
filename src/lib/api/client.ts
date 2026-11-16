@@ -35,7 +35,10 @@ export function createApiClient({
     options: RequestOptions,
     decode: (response: Response) => Promise<T>,
     redirect: RequestRedirect = "error",
-    mutation?: { method: "PATCH" | "POST" | "PUT"; body: string | FormData },
+    mutation?: {
+      method: "PATCH" | "POST" | "PUT" | "DELETE";
+      body: string | FormData;
+    },
   ) {
     const controller = new AbortController();
     const abort = () => controller.abort(options.signal?.reason);
@@ -121,7 +124,7 @@ export function createApiClient({
   }
 
   function write<T>(
-    method: "PATCH" | "POST" | "PUT",
+    method: "PATCH" | "POST" | "PUT" | "DELETE",
     path: string,
     decoder: Decoder<T>,
     payload: object,

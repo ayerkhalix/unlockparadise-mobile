@@ -1,9 +1,10 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { usePreventRemove } from "expo-router";
+import { router, usePreventRemove } from "expo-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
   Alert,
   Keyboard,
+  Modal,
   Platform,
   Pressable,
   ScrollView,
@@ -14,28 +15,35 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
+import { Icon } from "@/components/icon";
 import { StatusPanel } from "@/components/status-panel";
 import { ApiError } from "@/lib/api/client";
 import {
   getTrip,
+  changeTrip,
+  itineraryLibraryKey,
   saveTrip,
   stopDraftSchema,
   tripIdSchema,
+  tripKey,
   type StopDraft,
   type Trip,
+  type TripMutation,
   type TripStop,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
-import { itineraryLibraryKey } from "./library-screen";
+import { PlannerHint, usePlannerHelp } from "./planner-tips";
 import { dayStops, overlappingStops, tripDates, tripDayDate } from "./model";
 import { StopCard, type StopEditor } from "./stop-card";
+import { includesStop, TripDayChoices } from "./trip-destinations";
+import { exportTrip } from "./trip-export";
+import { confirmStructure } from "./trip-feedback";
+import { TripRoute } from "./trip-route";
 
-const tripKey = (owner: string, id: string) =>
-  ["account", owner, "trips", "detail", id] as const;
 type Draft = { original: Trip; items: Map<string, StopDraft> };
-type ViewMode = "Itinerary" | "Schedule";
+type ViewMode = "Itinerary" | "Schedule" | "My route";
 
 function Choice({
   selected,
@@ -93,6 +101,10 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
     conflict?: boolean;
   }>();
   const [saved, setSaved] = useState(false);
+  const [menuId, setMenuId] = useState<string>();
+  const [moveDay, setMoveDay] = useState<string>();
+  const [notice, setNotice] = useState("");
+  const heights = useRef(new Map<string, number>());
   const active = useRef<AbortController | null>(null);
   useLayoutEffect(() => () => active.current?.abort(), []);
 
@@ -118,10 +130,27 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
       }
     : base;
   const overlaps = overlappingStops(current.items);
+  const stops = dayStops(current, selectedDay.id);
+  const menuStop = stops.find(({ id }) => id === menuId);
+  const help = usePlannerHelp(
+    mode === "Schedule"
+      ? []
+      : [
+          ...(base.area_id || base.areas?.id ? (["destination"] as const) : []),
+          ...(days.length > 1 ? (["day"] as const) : []),
+          ...(mode === "Itinerary" && stops.length > 1
+            ? (["reorder"] as const)
+            : []),
+          ...(mode === "Itinerary" && stops.length ? (["edit"] as const) : []),
+          ...(draft ? (["save"] as const) : []),
+        ],
+    saving || !!menuStop || !!failure || !!notice,
+  );
   const sections = (mode === "Schedule" ? days : [selectedDay]).map((day) => ({
     ...day,
     key: day.id,
-    data: dayStops(current, day.id, mode === "Schedule"),
+    data:
+      mode === "My route" ? [] : dayStops(current, day.id, mode === "Schedule"),
   }));
 
   function resetDraft() {
@@ -155,7 +184,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
     });
   }
 
-  async function save(afterSave?: () => void) {
+  async function save(afterSave?: (confirmed: Trip) => void) {
     if (!draft || !canSave || active.current) return;
     const controller = new AbortController();
     active.current = controller;
@@ -163,6 +192,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
     setFailure(undefined);
     Keyboard.dismiss();
     const key = tripKey(owner, base.id);
+    let confirmed: Trip | undefined;
     try {
       const result = await saveTrip(
         api,
@@ -176,12 +206,14 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
       client.setQueryData<Trip>(key, (cached) =>
         cached && cached.version > result.version ? cached : result,
       );
+      confirmed = result;
       void client.invalidateQueries({ queryKey: itineraryLibraryKey(owner) });
       resetDraft();
       setSaved(true);
-      afterSave?.();
     } catch (error) {
       if (controller.signal.aborted) return;
+      if (!(error instanceof ApiError))
+        void client.invalidateQueries({ queryKey: key, exact: true });
       setFailure(
         error instanceof ApiError && error.status === 409
           ? {
@@ -195,12 +227,13 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
       active.current = null;
       if (!controller.signal.aborted) setSaving(false);
     }
+    if (confirmed && !controller.signal.aborted) afterSave?.(confirmed);
   }
 
-  function continueWith(action: () => void) {
+  function continueWith(action: (confirmed: Trip) => void) {
     if (active.current) return;
     if (!draft) {
-      action();
+      action(latest);
       return;
     }
     Alert.alert(
@@ -215,7 +248,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
           style: "destructive",
           onPress: () => {
             resetDraft();
-            action();
+            action(latest);
           },
         },
         ...(canSave
@@ -225,15 +258,150 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
     );
   }
 
-  usePreventRemove(Boolean(draft), ({ repeat }) => continueWith(repeat));
+  usePreventRemove(Boolean(draft) || saving, ({ repeat }) =>
+    continueWith(() => repeat()),
+  );
 
   function openDay(id: string) {
     if (selectedDay.id === id && mode === "Itinerary") return;
     continueWith(() => {
       setEditor(undefined);
       selectDay(id);
-      setMode("Itinerary");
+      if (mode === "Schedule") setMode("Itinerary");
     });
+  }
+
+  async function run(confirmed: Trip, action: TripMutation | "export") {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    const key = tripKey(owner, confirmed.id);
+    setSaving(true);
+    setNotice("");
+    setSaved(false);
+    setMenuId(undefined);
+    setMoveDay(undefined);
+    setEditor(undefined);
+    try {
+      if (action === "export") {
+        await exportTrip(confirmed, controller.signal);
+        return;
+      }
+      const changed = await changeTrip(
+        api,
+        owner,
+        confirmed,
+        action,
+        controller.signal,
+      );
+      await client.cancelQueries({ queryKey: key, exact: true });
+      if (controller.signal.aborted || !client.getQueryData(key)) return;
+      client.setQueryData<Trip>(key, (cached) =>
+        cached && cached.version > changed.version ? cached : changed,
+      );
+      void client.invalidateQueries({ queryKey: itineraryLibraryKey(owner) });
+      if (action.action === "add_day")
+        selectDay(changed.itinerary_days.at(-1)!.id);
+      if (action.action === "delete_day") {
+        const removed = confirmed.itinerary_days.findIndex(
+          (day) => day.id === action.payload.day_id,
+        );
+        selectDay(
+          changed.itinerary_days[
+            Math.min(
+              Math.max(0, removed - 1),
+              changed.itinerary_days.length - 1,
+            )
+          ].id,
+        );
+      }
+      confirmStructure();
+    } catch (error) {
+      if (controller.signal.aborted) return;
+      setNotice(
+        action === "export"
+          ? "Couldn’t export this itinerary."
+          : error instanceof ApiError
+            ? error.message
+            : "Couldn’t confirm this change. Try again.",
+      );
+      if (!(error instanceof ApiError) || error.status === 409)
+        void client.invalidateQueries({ queryKey: key, exact: true });
+    } finally {
+      active.current = null;
+      if (!controller.signal.aborted) setSaving(false);
+    }
+  }
+
+  function change(action: TripMutation | "export") {
+    setMenuId(undefined);
+    setMoveDay(undefined);
+    continueWith((confirmed) => {
+      if (action !== "export" && draft && latest.version !== base.version) {
+        setNotice(
+          "The itinerary changed. Review the latest stops and try again.",
+        );
+        return;
+      }
+      void run(confirmed, action);
+    });
+  }
+
+  function confirmDeleteDay() {
+    if (stops.length) {
+      Alert.alert(
+        `Delete Day ${selectedDay.day_number}?`,
+        `This will remove ${stops.length} ${stops.length === 1 ? "stop" : "stops"} from the itinerary.`,
+        [
+          { text: "Cancel", style: "cancel" },
+          {
+            text: "Delete day",
+            style: "destructive",
+            onPress: () =>
+              change({
+                action: "delete_day",
+                payload: { day_id: selectedDay.id },
+              }),
+          },
+        ],
+      );
+    } else
+      change({ action: "delete_day", payload: { day_id: selectedDay.id } });
+  }
+
+  function reorder(id: string, target: number) {
+    const original = stops.findIndex((stop) => stop.id === id);
+    if (
+      original < 0 ||
+      target < 0 ||
+      target >= stops.length ||
+      target === original
+    )
+      return;
+    const ids = stops.map((stop) => stop.id);
+    ids.splice(original, 1);
+    ids.splice(target, 0, id);
+    change({
+      action: "reorder",
+      payload: { day_id: selectedDay.id, item_ids: ids },
+    });
+  }
+
+  function drag(id: string, distance: number) {
+    const index = stops.findIndex((stop) => stop.id === id);
+    if (index < 0 || distance === 0) return;
+    const direction = Math.sign(distance);
+    const rowHeight = (stop: TripStop) => heights.current.get(stop.id) ?? 144;
+    let remaining = Math.abs(distance);
+    let target = index;
+    for (let next = index + direction; stops[next]; next += direction) {
+      const distanceBetween =
+        (rowHeight(stops[target]) + rowHeight(stops[next])) / 2 + spacing.sm;
+      if (remaining < distanceBetween / 2) break;
+      remaining -= distanceBetween;
+      target = next;
+    }
+    if (Math.abs(distance) > 24) reorder(id, target);
   }
 
   function reload() {
@@ -284,7 +452,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
         ListHeaderComponent={
           <View style={{ gap: spacing.lg, paddingBottom: spacing.lg }}>
             <View style={{ gap: spacing.xs }}>
-              <EditorialTitle accessibilityRole="header" size="display">
+              <EditorialTitle accessibilityRole="header" size="title">
                 {base.title}
               </EditorialTitle>
               <Text style={{ ...typography.body, color: colors.muted }}>
@@ -292,7 +460,45 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
                   .filter(Boolean)
                   .join(" · ")}
               </Text>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.xs,
+                }}
+              >
+                <Action
+                  label="Edit trip"
+                  variant="quiet"
+                  trailingIcon="edit"
+                  disabled={saving}
+                  onPress={() =>
+                    continueWith(() =>
+                      router.push({
+                        pathname: "/trip-form",
+                        params: { id: base.id },
+                      }),
+                    )
+                  }
+                />
+                <Action
+                  label="Export"
+                  variant="quiet"
+                  trailingIcon="share"
+                  disabled={saving}
+                  onPress={() => change("export")}
+                />
+                {help.action}
+              </View>
             </View>
+            {!!notice && (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ ...typography.body, color: colors.danger }}
+              >
+                {notice}
+              </Text>
+            )}
             <View
               accessibilityRole="tablist"
               style={{
@@ -301,40 +507,52 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
                 gap: spacing.xs,
               }}
             >
-              {(["Itinerary", "Schedule"] as const).map((view) => (
+              {(["Itinerary", "Schedule", "My route"] as const).map((view) => (
                 <Choice
                   key={view}
                   label={view}
                   selected={mode === view}
                   grow
                   onPress={() => {
-                    Keyboard.dismiss();
-                    setEditor(undefined);
-                    setMode(view);
+                    if (view === mode) return;
+                    continueWith(() => {
+                      Keyboard.dismiss();
+                      setEditor(undefined);
+                      setMode(view);
+                    });
                   }}
                 />
               ))}
             </View>
-            {mode === "Itinerary" && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={{ gap: spacing.sm }}
-              >
-                <View
-                  accessibilityRole="tablist"
-                  style={{ flexDirection: "row", gap: spacing.sm }}
+            {mode !== "Schedule" && (
+              <View style={{ gap: spacing.sm }}>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: spacing.sm }}
                 >
-                  {days.map((day) => (
-                    <Choice
-                      key={day.id}
-                      label={`Day ${day.day_number}`}
-                      selected={day.id === selectedDay.id}
-                      onPress={() => openDay(day.id)}
+                  <View
+                    accessibilityRole="tablist"
+                    style={{ flexDirection: "row", gap: spacing.sm }}
+                  >
+                    {days.map((day) => (
+                      <Choice
+                        key={day.id}
+                        label={`Day ${day.day_number}`}
+                        selected={day.id === selectedDay.id}
+                        onPress={() => openDay(day.id)}
+                      />
+                    ))}
+                    <Action
+                      label="Add day"
+                      variant="quiet"
+                      disabled={saving || days.length >= 60}
+                      onPress={() => change({ action: "add_day", payload: {} })}
                     />
-                  ))}
-                </View>
-              </ScrollView>
+                  </View>
+                </ScrollView>
+                <PlannerHint step={help.step} target="day" />
+              </View>
             )}
             {mode === "Schedule" && (
               <View style={{ gap: spacing.xs }}>
@@ -352,27 +570,64 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
           const date = tripDayDate(base.start_date, day.day_number);
           return (
             <View style={{ gap: spacing.sm, marginBottom: spacing.sm }}>
-              <Text
-                accessibilityRole="header"
+              <View
                 style={{
-                  ...typography.body,
-                  fontWeight: "700",
-                  color: colors.text,
+                  flexDirection: "row",
+                  alignItems: "center",
+                  justifyContent: "space-between",
+                  gap: spacing.sm,
                 }}
               >
-                Day {day.day_number}
-                {date ? ` · ${date}` : ""}
-              </Text>
-              {!day.data.length && (
+                <Text
+                  accessibilityRole="header"
+                  style={{
+                    ...typography.body,
+                    fontWeight: "700",
+                    color: colors.text,
+                  }}
+                >
+                  Day {day.day_number}
+                  {date ? ` · ${date}` : ""}
+                </Text>
+                {mode === "Itinerary" && days.length > 1 && (
+                  <Pressable
+                    accessibilityRole="button"
+                    accessibilityLabel={`Delete Day ${day.day_number}`}
+                    disabled={saving}
+                    onPress={confirmDeleteDay}
+                    style={{
+                      minWidth: 48,
+                      minHeight: 48,
+                      alignItems: "center",
+                      justifyContent: "center",
+                    }}
+                  >
+                    <Icon name="trash" size={17} color={colors.danger} />
+                  </Pressable>
+                )}
+              </View>
+              {mode !== "My route" && !day.data.length && (
                 <Text style={{ ...typography.body, color: colors.muted }}>
                   No stops planned.
                 </Text>
               )}
+              {mode === "My route" && <TripRoute stops={stops} />}
             </View>
           );
         }}
         renderItem={({ item: stop, index, section }) => (
-          <View style={{ marginBottom: spacing.sm }}>
+          <View
+            style={{ marginBottom: spacing.sm, gap: spacing.sm }}
+            onLayout={(event) =>
+              heights.current.set(stop.id, event.nativeEvent.layout.height)
+            }
+          >
+            {mode === "Itinerary" && index === 0 && (
+              <>
+                <PlannerHint step={help.step} target="reorder" />
+                <PlannerHint step={help.step} target="edit" />
+              </>
+            )}
             <StopCard
               stop={stop}
               number={index + 1}
@@ -380,6 +635,22 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
               editor={mode === "Itinerary" ? editor : undefined}
               edit={mode === "Itinerary" ? setEditor : undefined}
               change={(changes) => editStop(stop, changes)}
+              menu={
+                mode === "Itinerary"
+                  ? {
+                      disabled: saving,
+                      onPress: () =>
+                        continueWith(() => {
+                          setMenuId(stop.id);
+                          setMoveDay(undefined);
+                        }),
+                      onDrag:
+                        stops.length > 1
+                          ? (distance) => drag(stop.id, distance)
+                          : undefined,
+                    }
+                  : undefined
+              }
               onEditDay={
                 mode === "Schedule" ? () => openDay(section.id) : undefined
               }
@@ -388,16 +659,235 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
         )}
         renderSectionFooter={() => <View style={{ height: spacing.md }} />}
         ListFooterComponent={
-          saved ? (
-            <Text
-              accessibilityLiveRegion="polite"
-              style={{ ...typography.label, color: colors.accent }}
-            >
-              Changes saved
-            </Text>
-          ) : undefined
+          <View style={{ gap: spacing.md }}>
+            {mode !== "Schedule" && (
+              <View
+                style={{
+                  backgroundColor: colors.surface,
+                  borderRadius: radius.card,
+                  padding: spacing.md,
+                  gap: spacing.sm,
+                }}
+              >
+                <EditorialTitle accessibilityRole="header" size="card">
+                  Add destination
+                </EditorialTitle>
+                <PlannerHint step={help.step} target="destination" />
+                {base.area_id || base.areas?.id ? (
+                  <View
+                    style={{
+                      flexDirection: "row",
+                      flexWrap: "wrap",
+                      gap: spacing.sm,
+                    }}
+                  >
+                    <Action
+                      label="Search destination"
+                      variant="secondary"
+                      trailingIcon="search"
+                      disabled={saving}
+                      onPress={() =>
+                        continueWith(() =>
+                          router.push({
+                            pathname: "/trip-destinations",
+                            params: {
+                              id: base.id,
+                              day: selectedDay.id,
+                              mode: "search",
+                            },
+                          }),
+                        )
+                      }
+                    />
+                    <Action
+                      label="Explore options"
+                      variant="quiet"
+                      trailingIcon="compass"
+                      disabled={saving}
+                      onPress={() =>
+                        continueWith(() =>
+                          router.push({
+                            pathname: "/trip-destinations",
+                            params: {
+                              id: base.id,
+                              day: selectedDay.id,
+                              mode: "explore",
+                            },
+                          }),
+                        )
+                      }
+                    />
+                  </View>
+                ) : (
+                  <Action
+                    label="Choose a trip area"
+                    variant="secondary"
+                    disabled={saving}
+                    onPress={() =>
+                      continueWith(() =>
+                        router.push({
+                          pathname: "/trip-form",
+                          params: { id: base.id },
+                        }),
+                      )
+                    }
+                  />
+                )}
+              </View>
+            )}
+            {saved && (
+              <Text
+                accessibilityLiveRegion="polite"
+                style={{ ...typography.label, color: colors.accent }}
+              >
+                Changes saved
+              </Text>
+            )}
+          </View>
         }
       />
+      <Modal
+        visible={Boolean(menuStop)}
+        transparent
+        animationType="fade"
+        onRequestClose={() => setMenuId(undefined)}
+      >
+        <View
+          style={{
+            flex: 1,
+            justifyContent: "flex-end",
+            backgroundColor: "rgba(0,0,0,0.36)",
+          }}
+        >
+          <Pressable
+            accessibilityElementsHidden
+            importantForAccessibility="no"
+            style={{ flex: 1 }}
+            onPress={() => setMenuId(undefined)}
+          />
+          <ScrollView
+            accessibilityViewIsModal
+            style={{
+              maxHeight: "75%",
+              backgroundColor: colors.surface,
+              borderTopLeftRadius: radius.card,
+              borderTopRightRadius: radius.card,
+            }}
+            contentContainerStyle={{
+              padding: spacing.page,
+              paddingBottom: insets.bottom + spacing.md,
+              gap: spacing.sm,
+            }}
+          >
+            {menuStop && (
+              <>
+                <EditorialTitle accessibilityRole="header" size="section">
+                  {menuStop.place?.title ?? "Stop actions"}
+                </EditorialTitle>
+                {moveDay ? (
+                  <>
+                    <TripDayChoices
+                      trip={base}
+                      selected={moveDay}
+                      onSelect={setMoveDay}
+                    />
+                    {moveDay !== selectedDay.id &&
+                      includesStop(
+                        base,
+                        moveDay,
+                        menuStop.place_id ?? menuStop.place?.id ?? "",
+                      ) && (
+                        <Text
+                          style={{ ...typography.body, color: colors.muted }}
+                        >
+                          This destination is already on that day.
+                        </Text>
+                      )}
+                    <Action
+                      label="Confirm move"
+                      disabled={
+                        moveDay === selectedDay.id ||
+                        includesStop(
+                          base,
+                          moveDay,
+                          menuStop.place_id ?? menuStop.place?.id ?? "",
+                        )
+                      }
+                      onPress={() =>
+                        change({
+                          action: "move",
+                          payload: { item_id: menuStop.id, day_id: moveDay },
+                        })
+                      }
+                    />
+                  </>
+                ) : (
+                  <>
+                    <Action
+                      label="Move up"
+                      variant="secondary"
+                      disabled={stops[0]?.id === menuStop.id}
+                      onPress={() =>
+                        reorder(menuStop.id, stops.indexOf(menuStop) - 1)
+                      }
+                    />
+                    <Action
+                      label="Move down"
+                      variant="secondary"
+                      disabled={stops.at(-1)?.id === menuStop.id}
+                      onPress={() =>
+                        reorder(menuStop.id, stops.indexOf(menuStop) + 1)
+                      }
+                    />
+                    <Action
+                      label="Move to day"
+                      variant="secondary"
+                      disabled={days.length < 2}
+                      onPress={() =>
+                        setMoveDay(
+                          days.find((day) => day.id !== selectedDay.id)?.id,
+                        )
+                      }
+                    />
+                    <Action
+                      label="Remove stop"
+                      variant="quiet"
+                      trailingIcon="trash"
+                      onPress={() => {
+                        setMenuId(undefined);
+                        Alert.alert(
+                          "Remove this stop?",
+                          "The stop and its note and time will be removed from this itinerary.",
+                          [
+                            { text: "Cancel", style: "cancel" },
+                            {
+                              text: "Remove stop",
+                              style: "destructive",
+                              onPress: () =>
+                                change({
+                                  action: "remove",
+                                  payload: { item_id: menuStop.id },
+                                }),
+                            },
+                          ],
+                        );
+                      }}
+                    />
+                  </>
+                )}
+                <Action
+                  label="Close"
+                  variant="quiet"
+                  onPress={() => {
+                    setMenuId(undefined);
+                    setMoveDay(undefined);
+                  }}
+                />
+              </>
+            )}
+          </ScrollView>
+        </View>
+      </Modal>
       {!!draft && (
         <View
           style={{
@@ -410,6 +900,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
             gap: spacing.sm,
           }}
         >
+          <PlannerHint step={help.step} target="save" />
           <Text
             accessibilityLiveRegion="polite"
             style={{

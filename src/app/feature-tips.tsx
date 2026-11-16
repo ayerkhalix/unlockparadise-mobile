@@ -3,6 +3,7 @@ import { ScrollView, Text, View } from "react-native";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { mapGuide, mapTips } from "@/features/map/map-guide";
+import { plannerGuide } from "@/features/trips/planner-tips";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 
@@ -55,6 +56,30 @@ export default function FeatureTips() {
           }}
         />
       )}
+      <EditorialTitle accessibilityRole="header" size="title">
+        Planner tips
+      </EditorialTitle>
+      {plannerGuide.steps.map(({ key, title, text }) => (
+        <View
+          key={key}
+          style={{
+            padding: spacing.md,
+            gap: spacing.xs,
+            backgroundColor: colors.surface,
+            borderRadius: radius.card,
+          }}
+        >
+          <Text
+            accessibilityRole="header"
+            style={{ ...typography.label, color: colors.text }}
+          >
+            {title}
+          </Text>
+          <Text style={{ ...typography.body, color: colors.muted }}>
+            {text}
+          </Text>
+        </View>
+      ))}
     </ScrollView>
   );
 }

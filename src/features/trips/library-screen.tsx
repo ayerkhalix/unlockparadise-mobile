@@ -1,12 +1,16 @@
 import { router, useIsFocused } from "expo-router";
 import { useInfiniteQuery } from "@tanstack/react-query";
+import { NetworkStateType, useNetworkState } from "expo-network";
+import { useCallback, useEffect, useState } from "react";
 import {
+  AppState,
   FlatList,
   Platform,
   Pressable,
   ScrollView,
   Text,
   View,
+  type FlatListProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
@@ -14,15 +18,33 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { StatusPanel } from "@/components/status-panel";
 import { ApiError } from "@/lib/api/client";
-import { getTripLibrary, type TripSummary } from "@/lib/api/trips";
+import {
+  getTripLibrary,
+  itineraryLibraryKey,
+  type TripSummary,
+} from "@/lib/api/trips";
+import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { tripDates } from "./model";
-import { TripPhoto } from "./trip-photo";
+import { TripCover } from "./trip-cover";
+import { PlannerHint, usePlannerHelp } from "./planner-tips";
 
-export const itineraryLibraryKey = (owner: string) =>
-  ["account", owner, "trips", "library"] as const;
+const viewabilityConfig = {
+  itemVisiblePercentThreshold: 70,
+  minimumViewTime: 180,
+};
+
+function AddItinerary() {
+  return (
+    <Action
+      label="Add itinerary"
+      trailingIcon="add"
+      onPress={() => router.push("/trip-form")}
+    />
+  );
+}
 
 function LibraryHeader() {
   const insets = useSafeAreaInsets();
@@ -45,7 +67,7 @@ function LibraryHeader() {
   );
 }
 
-function TripRow({ trip, focused }: { trip: TripSummary; focused: boolean }) {
+function TripRow({ trip, animate }: { trip: TripSummary; animate: boolean }) {
   const { colors } = useAppTheme();
   const dates = tripDates(trip.start_date, trip.end_date);
   const count = `${trip.day_count} ${trip.day_count === 1 ? "day" : "days"} · ${trip.stop_count} ${trip.stop_count === 1 ? "stop" : "stops"}`;
@@ -79,8 +101,8 @@ function TripRow({ trip, focused }: { trip: TripSummary; focused: boolean }) {
           justifyContent: "center",
         }}
       >
-        {trip.image && focused ? (
-          <TripPhoto source={trip.image} size={68} label={trip.title} />
+        {trip.image || trip.images?.length ? (
+          <TripCover trip={trip} animate={animate} />
         ) : (
           <Icon name="trips" size={22} color={colors.accent} />
         )}
@@ -101,6 +123,24 @@ function TripRow({ trip, focused }: { trip: TripSummary; focused: boolean }) {
 
 function OwnedLibrary({ owner }: { owner: string }) {
   const focused = useIsFocused();
+  const { colors } = useAppTheme();
+  const network = useNetworkState();
+  const { reduceMotion, screenReader } = useAccessibilityPreferences();
+  const [foreground, setForeground] = useState(
+    AppState.currentState === "active",
+  );
+  const [visible, setVisible] = useState<Set<string>>(new Set());
+  const onViewableItemsChanged = useCallback<
+    NonNullable<FlatListProps<TripSummary>["onViewableItemsChanged"]>
+  >(({ viewableItems }) => {
+    setVisible(new Set(viewableItems.map(({ item }) => item.id)));
+  }, []);
+  useEffect(() => {
+    const listener = AppState.addEventListener("change", (next) =>
+      setForeground(next === "active"),
+    );
+    return () => listener.remove();
+  }, []);
   const query = useInfiniteQuery({
     queryKey: itineraryLibraryKey(owner),
     initialPageParam: 1,
@@ -109,6 +149,17 @@ function OwnedLibrary({ owner }: { owner: string }) {
     getNextPageParam: ({ page, pages }) =>
       page < pages ? page + 1 : undefined,
   });
+  const empty =
+    query.isSuccess && !query.data.pages.some((page) => page.data.length);
+  const help = usePlannerHelp(empty ? ["create"] : []);
+  const animated =
+    focused &&
+    foreground &&
+    reduceMotion === false &&
+    !screenReader &&
+    network.isInternetReachable === true &&
+    (network.type === NetworkStateType.WIFI ||
+      network.type === NetworkStateType.ETHERNET);
   if (
     query.error instanceof ApiError &&
     [401, 403].includes(query.error.status)
@@ -135,8 +186,27 @@ function OwnedLibrary({ owner }: { owner: string }) {
       contentContainerStyle={{ paddingBottom: spacing.xl }}
       data={rows}
       keyExtractor={(row) => row.id}
-      renderItem={({ item }) => <TripRow trip={item} focused={focused} />}
-      ListHeaderComponent={LibraryHeader}
+      renderItem={({ item }) => (
+        <TripRow trip={item} animate={animated && visible.has(item.id)} />
+      )}
+      onViewableItemsChanged={onViewableItemsChanged}
+      viewabilityConfig={viewabilityConfig}
+      ListHeaderComponent={
+        <View>
+          <LibraryHeader />
+          {!!rows.length && (
+            <View
+              style={{
+                paddingHorizontal: spacing.page,
+                paddingBottom: spacing.md,
+                alignItems: "flex-start",
+              }}
+            >
+              <AddItinerary />
+            </View>
+          )}
+        </View>
+      }
       ListEmptyComponent={
         query.isPending ? (
           <StatusPanel
@@ -153,10 +223,36 @@ function OwnedLibrary({ owner }: { owner: string }) {
             onRetry={() => void query.refetch()}
           />
         ) : (
-          <StatusPanel
-            title="No itineraries yet"
-            message="Create a trip on the Unlock Paradise website to open it here."
-          />
+          <View
+            style={{
+              marginHorizontal: spacing.page,
+              gap: spacing.md,
+              padding: spacing.lg,
+              borderRadius: radius.card,
+              backgroundColor: colors.surface,
+            }}
+          >
+            <View
+              style={{
+                width: 56,
+                height: 56,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: radius.control,
+                backgroundColor: colors.raised,
+              }}
+            >
+              <Icon name="map" color={colors.accent} size={26} />
+            </View>
+            <EditorialTitle accessibilityRole="header" size="section">
+              No itineraries yet
+            </EditorialTitle>
+            <PlannerHint step={help.step} target="create" />
+            <View style={{ alignItems: "flex-start" }}>
+              <AddItinerary />
+              {help.action}
+            </View>
+          </View>
         )
       }
       ListFooterComponent={

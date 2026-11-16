@@ -25,6 +25,7 @@ type PhotoProps = {
   y?: number;
   fit?: "cover" | "contain";
   style?: StyleProp<ViewStyle>;
+  onDisplay?: () => void;
 };
 
 export function PublicPhoto({
@@ -96,6 +97,7 @@ function PhotoFrame({
   y = 50,
   fit = "cover",
   style,
+  onDisplay,
 }: Omit<PhotoProps, "source" | "width" | "sourceAspectRatio"> & {
   uri: string | null;
   cachePolicy: "none" | "memory" | "memory-disk";
@@ -137,6 +139,7 @@ function PhotoFrame({
           recyclingKey={uri}
           cachePolicy={cachePolicy}
           onError={() => setFailed(uri)}
+          onDisplay={onDisplay}
         />
       )}
     </View>

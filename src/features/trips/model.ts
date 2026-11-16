@@ -93,3 +93,35 @@ export function overlappingStops(stops: TripStop[]) {
   }
   return overlaps;
 }
+
+export function itineraryDocument(trip: Trip) {
+  const lines = [
+    trip.title,
+    [trip.areas?.name, tripDates(trip.start_date, trip.end_date)]
+      .filter(Boolean)
+      .join(" · "),
+    "All visit times are local to Palawan.",
+  ];
+  if (trip.notes?.trim()) lines.push("", trip.notes);
+  for (const day of trip.itinerary_days) {
+    const date = tripDayDate(trip.start_date, day.day_number);
+    lines.push("", `Day ${day.day_number}${date ? ` · ${date}` : ""}`);
+    const stops = dayStops(trip, day.id, true);
+    if (!stops.length) lines.push("No stops planned.");
+    for (const stop of stops) {
+      lines.push(
+        `${stop.place?.title ?? "Destination unavailable"} · ${visitTime(stop)}`,
+      );
+      if (stop.notes.trim()) lines.push(stop.notes);
+    }
+  }
+  return lines.join("\n");
+}
+
+export function itineraryPrintHtml(content: string) {
+  const escaped = content
+    .replace(/&/g, "&amp;")
+    .replace(/</g, "&lt;")
+    .replace(/>/g, "&gt;");
+  return `<!doctype html><html><head><meta charset="utf-8"><style>body{font:15px/1.55 system-ui,sans-serif;color:#102b32;margin:36px}main{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><main>${escaped}</main></body></html>`;
+}

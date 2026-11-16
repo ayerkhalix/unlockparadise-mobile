@@ -25,7 +25,7 @@ import { DestinationCollectionActions } from "@/features/saved/destination-actio
 import { brand, radius, spacing, typography, useAppTheme } from "@/theme";
 
 export function PlaceScreen({ preview = false }: { preview?: boolean }) {
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; planner?: string }>();
   const id =
     typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
       ? params.id
@@ -371,6 +371,22 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                     verifiedGuide={!!guide}
                   />
                 )}
+                {!!guide &&
+                  premium &&
+                  verifiedOwner &&
+                  params.planner !== "1" && (
+                    <Action
+                      label="Add to itinerary"
+                      variant="secondary"
+                      trailingIcon="add"
+                      onPress={() =>
+                        router.push({
+                          pathname: "/trip-add-place",
+                          params: { id: place.id },
+                        })
+                      }
+                    />
+                  )}
                 {!!place.accessibility.length && (
                   <View style={{ gap: spacing.sm }}>
                     <Text

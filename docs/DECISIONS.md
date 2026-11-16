@@ -90,3 +90,13 @@ The website accepts confirmed, email-only password sessions after its normal sig
 Saved uses the existing atomic collection operations. The Portfolio operation clears the matching Bucketlist entry, and Undo restores the prior flags. Profile displays a featured place only when the stored selection matches an accessible collection entry. The native traveler labels use the same 63 combinations as the website.
 
 The app reads its own avatar association through the existing RLS policy and loads approved pictures from the public avatar route. Multipart uploads use the existing moderated profile endpoint and the OS photo picker. Avatar visibility and review badge consent follow their separate server policies.
+
+## 16. Trip planning
+
+Create requires one area and derives dated duration from the inclusive calendar dates. Native trip changes use the existing owner and version checks. Reorder sends the complete day order and the server assigns time slots. Cross-day move appends the stop and keeps its own time. The account cache is revalidated after a conflict or ambiguous response.
+
+Planner discovery uses the trip-bound catalog. Name search filters by destination title, and Explore uses the area's available categories with transport and asset facets. Opening a guide pushes it above the mounted result list. Bucketlist updates and itinerary additions use their existing independent endpoints.
+
+My route draws the selected day's authorized stops and their order on Mapbox. Its map uses a development build. Export renders the confirmed itinerary into a temporary on-device PDF and presents the platform share sheet. The installed client can share a text itinerary if its native PDF modules are unavailable.
+
+Planner tips use installation-local progress independent of Map. Instructions sit next to the real controls in their existing scroll layout and also appear in Help. Cover motion runs on visible cards with a foreground, reachable Wi-Fi or Ethernet connection and pauses for system Reduce Motion and screen-reader use.

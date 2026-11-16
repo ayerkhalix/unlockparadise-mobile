@@ -1,5 +1,13 @@
 # Verification ledger
 
+## S6 trip planner — 16 November 2026
+
+- Typecheck, lint, 33 tests, the release scan, and Android and iOS Hermes exports passed. Read-only staging checks passed for the backend, discovery and identity.
+- A supplied Explorer+ demo account exercised the native API adapter against staging. It created a dated trip and added two destinations from the area catalog. Whole-day reorder kept both time slots in place, including the flexible slot, and kept each note with its destination. Cross-day append retained the moved stop's time. The populated-day delete preserved the surviving day and stop IDs, renumbered days, and reduced the end date. The same itinerary reopened through a website cookie session with the multiline note. Explorer and anonymous requests were denied. The temporary itinerary was deleted and its detail returned 404.
+- The stale version attempt left the stored order and version intact. Staging timed out while returning the error for that attempt. The app has a bounded request timeout, preserves unconfirmed drafts, and revalidates the owned detail. The automated transport test exercises the normal 409 response separately.
+- Android API 36 on the installed Mapbox development build exercised the empty library and its Planner tip, canceled creation, created an itinerary, added a day, searched destinations by name, selected a target day, and drew the added stop on the live map. A day change opened the unsaved-changes prompt. The global action saved a note that was visible in Schedule and in a fresh staging read. Captures and scripts are under ignored `artifacts/s6-*`.
+- The Android device fixture was deleted and its absence confirmed. The native PDF share sheet, iOS runtime, the physical-device and assistive-technology matrix, multi-card cover cycling, exact result offset across back navigation, and a press-and-hold drag on device remain unverified. Automated export checks cover saved note inclusion and HTML escaping. Cover cycling uses reachable Wi-Fi or Ethernet. The current network API lacks a signal for per-network Low Data Mode on Wi-Fi.
+
 ## S5 and authenticated regressions — 16 November 2026
 
 - Typecheck, lint, formatting, the release scan, 31 tests, and Android/iOS bundle exports passed. Read-only staging backend and discovery checks passed.

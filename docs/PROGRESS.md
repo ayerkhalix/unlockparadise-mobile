@@ -1,6 +1,6 @@
 # Mobile implementation progress
 
-Active scope is S5 Profile and collections, including account-dependent verification of earlier slices. MASTER_PROMPT.md remains the full specification.
+Active scope is S6 trip planning and contextual Planner help. MASTER_PROMPT.md remains the full specification.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
@@ -12,7 +12,7 @@ Active scope is S5 Profile and collections, including account-dependent verifica
 | S3 — Planner kernel/calibration | Initial increment implemented. Native Trips opens the paginated owned library, a trip’s days and stops, Itinerary and Schedule. One versioned action saves note and time drafts. | Hosted save/reload passed against a temporary owned demo itinerary. Complete three-screen device calibration remains pending. |
 | S4 — Welcome and Map tips | Three bundled welcome slides with Skip, resume, link precedence, and Help replay. Map offers opt-in tips for visible controls and a readable Help list. | See the verification ledger for the browser and Android checks. iOS runtime and assistive-technology coverage remain pending. |
 | S5 — Profile and collections | Bucketlist and Portfolio, destination collection actions, removal and Undo, profile photo and display name, traveler preferences and privacy, explicit featured selection. | Hosted demo roles and persistence passed. Android verified Explorer+ profile and collections, sign-out and the Explorer lock. See VERIFICATION.md for coverage. |
-| S6 — Complete planner and Planner tips | Pending | Preserve latest Schedule, slot/time, global-save, and return rules |
+| S6 — Complete planner and Planner tips | Native library and trip forms, day management, stop reorder and move, area-scoped discovery and search, selected-day Mapbox route, local PDF export, and Planner tips | Real staging planner writes and website readback passed. Android exercised the library, add flow, and live route. See VERIFICATION.md for the remaining device matrix. |
 | S7 — Secondary parity and billing boundary | Pending | Reviews/support/account lifecycle; store billing remains gated |
 | S8 — Release candidate | Pending | Both-platform/device evidence and release configuration |
 

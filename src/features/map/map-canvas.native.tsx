@@ -5,21 +5,11 @@ import {
   useState,
   type ComponentRef,
 } from "react";
-import { isRunningInExpoGo } from "expo";
 import { Image } from "expo-image";
 import { AccessibilityInfo, View } from "react-native";
 import type { MapCanvasProps } from "./map-canvas.types";
 import { brand, palette, spacing } from "@/theme";
-
-// Mapbox cannot be evaluated in Expo Go; retain a clearly labeled fallback.
-const NativeMap = !isRunningInExpoGo()
-  ? // Native imports must stay behind the Expo Go guard.
-    // eslint-disable-next-line @typescript-eslint/no-require-imports
-    (require("@rnmapbox/maps")
-      .default as typeof import("@rnmapbox/maps").default)
-  : null;
-const token = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN;
-if (NativeMap && token?.startsWith("pk.")) NativeMap.setAccessToken(token);
+import { hasMapToken, NativeMap } from "./native-mapbox";
 
 export function MapCanvas({
   areas,
@@ -80,7 +70,7 @@ export function MapCanvas({
   const longitude = selected?.coords[0];
   const latitude = selected?.coords[1];
   useEffect(() => {
-    if (!NativeMap || !token?.startsWith("pk.")) return;
+    if (!NativeMap || !hasMapToken) return;
     let useInitialValue = true;
     const subscription = AccessibilityInfo.addEventListener(
       "reduceMotionChanged",
@@ -120,7 +110,7 @@ export function MapCanvas({
     );
   }, [areas, overlayBottom, overlayTop, ready, selectedArea, visible]);
   useEffect(() => {
-    if (!NativeMap || !token?.startsWith("pk."))
+    if (!NativeMap || !hasMapToken)
       onUnavailable(
         NativeMap
           ? "Map is unavailable. Switch to list view to browse."
@@ -146,7 +136,7 @@ export function MapCanvas({
       });
   }, [location, ready]);
   useEffect(() => {
-    if (!NativeMap || !token?.startsWith("pk.") || ready) return;
+    if (!NativeMap || !hasMapToken || ready) return;
     const timer = setTimeout(
       () =>
         onUnavailable(
@@ -156,7 +146,7 @@ export function MapCanvas({
     );
     return () => clearTimeout(timer);
   }, [ready, onUnavailable]);
-  if (!NativeMap || !token?.startsWith("pk."))
+  if (!NativeMap || !hasMapToken)
     return (
       <Image
         source={require("../../../assets/brand/palawan.svg")}

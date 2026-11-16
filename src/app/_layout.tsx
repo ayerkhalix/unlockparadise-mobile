@@ -131,6 +131,26 @@ function Navigation() {
             options={{ title: "Trip planner", headerShadowVisible: false }}
           />
           <Stack.Screen
+            name="trip-form"
+            options={{
+              title: "Itinerary details",
+              presentation: "modal",
+              headerShadowVisible: false,
+            }}
+          />
+          <Stack.Screen
+            name="trip-destinations"
+            options={{ title: "Add destination", headerShadowVisible: false }}
+          />
+          <Stack.Screen
+            name="trip-add-place"
+            options={{
+              title: "Add to itinerary",
+              presentation: "modal",
+              headerShadowVisible: false,
+            }}
+          />
+          <Stack.Screen
             name="gallery/[id]"
             options={{ title: "Photos", presentation: "fullScreenModal" }}
           />
