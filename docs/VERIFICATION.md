@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Local web preview — 16 November 2026
+
+Run `npm run web -- --localhost`. In the browser, the Map tab loaded the staging catalog, search returned Canigaran Beach, and its preview and guest destination screen opened. The sign-in screen offered a link to the website. The browser uses the static Palawan overview and stores only appearance and welcome preferences locally. Metro forwards the two public catalog endpoints from loopback without cookies or bearer tokens.
+
+Typecheck, lint, formatting, all 20 tests, the read-only staging check, and the release scan passed.
+
 ## S2 local session verification — 13 November 2026
 
 The owner chose to continue without a staging account. A loopback service supplied synthetic Explorer and Explorer+ sessions to the installed Supabase SDK and the app’s API client. The run used the app’s chunked session storage adapter with an in-memory backing store.

@@ -1,5 +1,5 @@
 import { useEffect, useState, type ReactNode } from "react";
-import Storage from "expo-sqlite/kv-store";
+import Storage from "./settings-storage";
 import * as SplashScreen from "expo-splash-screen";
 import { parseWelcome } from "./intent";
 

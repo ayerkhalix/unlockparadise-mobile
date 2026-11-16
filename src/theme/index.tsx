@@ -1,7 +1,7 @@
 import { createContext, use, useState, type PropsWithChildren } from "react";
 import { Platform, useColorScheme } from "react-native";
 import { useFonts } from "expo-font";
-import Storage from "expo-sqlite/kv-store";
+import Storage from "@/lib/startup/settings-storage";
 
 export const spacing = {
   xs: 4,

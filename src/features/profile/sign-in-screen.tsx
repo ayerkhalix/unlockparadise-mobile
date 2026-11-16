@@ -1,5 +1,12 @@
 import { useRef, useState, type ComponentRef } from "react";
-import { Keyboard, ScrollView, Text, TextInput, View } from "react-native";
+import {
+  Keyboard,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
 import { router, useNavigation } from "expo-router";
 import { z } from "zod";
 import { Action } from "@/components/action";
@@ -80,7 +87,7 @@ export function SignInScreen() {
       setBusy(null);
     }
   }
-  function website(path: "/join/" | "/forgot-password/") {
+  function website(path: "/join/" | "/forgot-password/" | "/login/") {
     void openAccountWebsite(path).catch(() =>
       setMessage("The website couldn’t open. Try again."),
     );
@@ -105,7 +112,22 @@ export function SignInScreen() {
       <EditorialTitle size="display" accessibilityRole="header">
         Sign in
       </EditorialTitle>
-      {identity ? (
+      {Platform.OS === "web" ? (
+        <>
+          <Text style={{ ...typography.body, color: colors.muted }}>
+            Use the Unlock Paradise website to access your account.
+          </Text>
+          <Action
+            label="Sign in on the website"
+            onPress={() => website("/login/")}
+          />
+          {!!message && (
+            <Text accessibilityRole="alert" style={{ color: colors.danger }}>
+              {message}
+            </Text>
+          )}
+        </>
+      ) : identity ? (
         <Action label="Continue" onPress={finish} />
       ) : (
         <>

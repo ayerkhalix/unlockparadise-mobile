@@ -5,7 +5,7 @@ import {
   useState,
   type PropsWithChildren,
 } from "react";
-import { AppState } from "react-native";
+import { AppState, Platform } from "react-native";
 import {
   QueryClient,
   QueryClientProvider,
@@ -27,7 +27,13 @@ import { accountSchema } from "@/lib/api/account";
 import { handleSessionCache } from "./session-cache";
 
 export const api = createApiClient({
-  baseUrl: config.apiBaseUrl,
+  baseUrl:
+    __DEV__ &&
+    Platform.OS === "web" &&
+    typeof window !== "undefined" &&
+    ["localhost", "127.0.0.1"].includes(window.location.hostname)
+      ? window.location.origin
+      : config.apiBaseUrl,
   getToken: getAccessToken,
   recoverToken: recoverAccessToken,
   fetcher: fetch,

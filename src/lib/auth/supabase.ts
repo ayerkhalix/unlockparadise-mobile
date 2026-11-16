@@ -3,6 +3,7 @@ import { createClient } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { randomUUID } from "expo-crypto";
 import { fetch } from "expo/fetch";
+import { Platform } from "react-native";
 import { config } from "@/lib/api/config";
 import { createSecureStorage } from "./secure-storage";
 
@@ -27,7 +28,7 @@ const authFetch: typeof fetch = async (input, init) => {
 };
 
 export const supabase =
-  config.supabaseUrl && config.publishableKey
+  Platform.OS !== "web" && config.supabaseUrl && config.publishableKey
     ? createClient(config.supabaseUrl, config.publishableKey, {
         global: { fetch: authFetch },
         auth: {
