@@ -1,6 +1,6 @@
 # Mobile implementation progress
 
-Active scope is S2 identity and entitlement, authorized by the owner on 12 November 2026. MASTER_PROMPT.md remains the full specification.
+Active scope is S3 planner kernel and design calibration, authorized by the owner on 16 November 2026. MASTER_PROMPT.md remains the full specification.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
@@ -9,7 +9,7 @@ Active scope is S2 identity and entitlement, authorized by the owner on 12 Novem
 | S1 — Reference-led redesign | Full-bleed Map, floating controls, editorial list, photo shelves, compact destination previews, and coordinated Trips, Saved and Profile surfaces. | See the 11 November verification entry for the redesigned screens and device coverage. |
 | S1 — Apple design refinement | Consolidated Map controls and browsing panel, supported iOS glass for controls, compact native destination sheet, and grouped Profile settings. | See the Apple design verification entry for Android runtime coverage and pending iOS checks. |
 | S2 — Identity and entitlement | Native email sign-in, secure session lifecycle, Profile membership, contextual sign-in, authenticated guide access, website registration/recovery, and a development PKCE callback adapter. | See the S2 verification entry for the existing-account fixture, email delivery, and provider coverage. |
-| S3 — Planner kernel/calibration | Pending | Requires S1/S2 real authorized flows; calibrate three screens |
+| S3 — Planner kernel/calibration | Initial increment implemented. Native Trips opens the paginated owned library, a trip’s days and stops, Itinerary and Schedule. One versioned action saves note and time drafts. | Local authenticated adapter save/reload and conflicts pass. An eligible staging itinerary and three-screen device calibration are pending. |
 | S4 — Welcome and Map tips | Pending | Use startup scaffold; three slides and mutation-free contextual tips |
 | S5 — Profile and collections | Pending | Requires real owner/premium state |
 | S6 — Complete planner and Planner tips | Pending | Preserve latest Schedule, slot/time, global-save, and return rules |

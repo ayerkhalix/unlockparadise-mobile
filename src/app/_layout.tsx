@@ -59,6 +59,10 @@ function Navigation() {
         />
         <Stack.Screen name="place/[id]" options={{ title: "Destination" }} />
         <Stack.Screen
+          name="trip/[id]"
+          options={{ title: "Trip planner", headerShadowVisible: false }}
+        />
+        <Stack.Screen
           name="gallery/[id]"
           options={{ title: "Photos", presentation: "fullScreenModal" }}
         />

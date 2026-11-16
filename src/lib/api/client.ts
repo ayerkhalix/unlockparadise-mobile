@@ -35,6 +35,7 @@ export function createApiClient({
     options: RequestOptions,
     decode: (response: Response) => Promise<T>,
     redirect: RequestRedirect = "error",
+    body?: string,
   ) {
     const controller = new AbortController();
     const abort = () => controller.abort(options.signal?.reason);
@@ -57,7 +58,9 @@ export function createApiClient({
           Accept: redirect === "manual" ? "image/*" : "application/json",
         };
         if (bearer) headers.Authorization = `Bearer ${bearer}`;
+        if (body !== undefined) headers["Content-Type"] = "application/json";
         return fetcher(url.toString(), {
+          ...(body === undefined ? {} : { method: "PATCH", body }),
           headers,
           signal: controller.signal,
           redirect,
@@ -65,7 +68,12 @@ export function createApiClient({
         });
       };
       let response = await send(token);
-      if (response.status === 401 && token && options.owner) {
+      if (
+        response.status === 401 &&
+        token &&
+        options.owner &&
+        body === undefined
+      ) {
         checkAbort();
         const replacement = await recoverToken(options.owner, token);
         if (replacement && replacement !== token)
@@ -82,7 +90,9 @@ export function createApiClient({
         throw new ApiError(
           response.status,
           messages[response.status] ||
-            "Unable to load this right now. Try again.",
+            (body === undefined
+              ? "Unable to load this right now. Try again."
+              : "Unable to confirm this save. Try again."),
         );
       }
       return await decode(response);
@@ -91,31 +101,54 @@ export function createApiClient({
       options.signal?.removeEventListener("abort", abort);
     }
   }
+  function apiUrl(path: string) {
+    if (
+      !/^\/api\/(?:v1|health)(?:\/|\?|$)/.test(path) ||
+      /[\\\r\n\u0000-\u001f]/.test(path)
+    )
+      throw new Error("Unsupported API path.");
+    const url = new URL(path, origin);
+    if (
+      url.origin !== origin ||
+      !/^\/api\/(?:v1|health)(?:\/|$)/.test(url.pathname)
+    )
+      throw new Error("API destination refused.");
+    return url;
+  }
+
+  function json<T>(decoder: Decoder<T>) {
+    return async (response: Response) => {
+      if (!response.headers.get("content-type")?.includes("application/json"))
+        throw new ApiError(502, "The service returned an unexpected response.");
+      return decoder.parse(await response.json());
+    };
+  }
+
   return {
     async get<T>(
       path: string,
       decoder: Decoder<T>,
       options: RequestOptions = {},
     ): Promise<T> {
-      if (
-        !/^\/api\/(?:v1|health)(?:\/|\?|$)/.test(path) ||
-        /[\\\r\n\u0000-\u001f]/.test(path)
-      )
-        throw new Error("Unsupported API path.");
-      const url = new URL(path, origin);
-      if (
-        url.origin !== origin ||
-        !/^\/api\/(?:v1|health)(?:\/|$)/.test(url.pathname)
-      )
-        throw new Error("API destination refused.");
-      return request(url, options, async (response) => {
-        if (!response.headers.get("content-type")?.includes("application/json"))
-          throw new ApiError(
-            502,
-            "The service returned an unexpected response.",
-          );
-        return decoder.parse(await response.json());
-      });
+      return request(apiUrl(path), options, json(decoder));
+    },
+    async patch<T>(
+      path: string,
+      decoder: Decoder<T>,
+      payload: object,
+      owner: string,
+      signal?: AbortSignal,
+    ): Promise<T> {
+      const url = apiUrl(path);
+      if (!owner || !url.pathname.startsWith("/api/v1/"))
+        throw new Error("An account and versioned API path are required.");
+      return request(
+        url,
+        { auth: "required", owner, signal },
+        json(decoder),
+        "error",
+        JSON.stringify(payload),
+      );
     },
     getMediaLocation(
       id: string,

@@ -7,7 +7,7 @@
 - Startup performs bounded local initialization. Welcome completion is independent of authentication and remains unseen through S1; the full tour is S4. App-link classification is allowlisted and drops query credentials. S1 destination links open the guide route under the existing guest access policy; unsupported authenticated tasks retain an honest informational screen. No auth exchange or mutation is fabricated.
 - Native theme selection defaults to system, persists an explicit light/dark choice, and offers returning to device appearance. A storage failure does not trap startup or expose private state.
 - Auth/network lifecycle scaffolding tracks foreground/connectivity. Private queries must use `["account", userId, ...]` keys and be enabled/rendered only for that owner; session changes cancel and remove that namespace. Initial-session/refresh events preserve public observers and their loaded content. Auth screens, trusted entitlement reads, callback exchange, and cross-device authenticated verification remain S2.
-- Follow the latest master prompt for downstream planning: Schedule notes are immediately visible, its adding card is absent, and reorder within a day takes the new position's time slot. These future behaviors must not be inferred from older website delivery notes.
+- Within-day reorder in S6 must assign the destination its new position’s time slot under the current master prompt.
 
 ## S1 canonical owners
 
@@ -27,4 +27,11 @@
 - The shared `/api/v1/me/` response owns verified identity and Explorer+ access. An account change cancels and removes the previous account’s queries. Protected views recheck on foregrounding and during active use. Offline or failed verification removes access to protected content.
 - The development OAuth callback must match the stored nonce and PKCE flow, expire within ten minutes, and be consumed once. Only an account result route enters Expo Router. Raw callback values stay out of navigation state.
 
-English interface; Palawan context. Native ScrollView/FlatList own scrolling, platform switches own appearance. No browser scrollbar/form/modal rules are transplanted into React Native. S1 does not claim account features, saved mutations, planner, welcome or purchases. Deep links are bounded and allowlisted; query credentials are discarded and current API authorization still decides access.
+## S3 planner kernel
+
+- Trips starts in the server-paginated itinerary library. The planner opens above the library and uses the native Back stack. A verified Explorer+ owner is required for the library, the planner, and planner media. The web preview links the experience to the mobile app.
+- Itinerary shows the selected day. Schedule shows every day, timed visits in chronological order, flexible visits, empty days, overlaps, and visible multiline notes. A Schedule stop links back to its editable day.
+- Inline note and clock editing update in-memory drafts. Start and end are paired and saved as Palawan wall-clock values, including when the device is in another time zone. Day changes and Back prompt for Save changes, Discard, or Stay while there are valid edits.
+- One Save changes action sends the original itinerary version. A failed request leaves the draft visible while account access remains verified. A conflict requires an explicit reload and discard of the draft to use the latest version. Losing verified access unmounts the private draft and clears protected query data.
+
+The interface uses English and Palawan local time. Native ScrollView and FlatList own scrolling. Deep links are allowlisted and current API authorization decides access.

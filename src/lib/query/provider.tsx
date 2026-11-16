@@ -129,6 +129,7 @@ function AccountProvider({
         queryKey[1] === owner &&
         (queryKey[2] === "premium-place" ||
           queryKey[2] === "private-media" ||
+          queryKey[2] === "trips" ||
           (!account.verifiedOwner && queryKey[2] === "place")),
     };
     void client.cancelQueries(scope);

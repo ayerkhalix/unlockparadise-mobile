@@ -4,9 +4,9 @@ Native iOS/Android app for Unlock Paradise, built with Expo SDK 58, React Native
 
 ## Current checkpoint
 
-The authorized S1 increment adds interactive area mapping, category browsing and search, public destination cards, native preview sheets, destination summaries, and a fitted photo gallery. It preserves map/list state on return and provides explicit loading, offline, restricted, and failure states. The navy/teal/gold theme and destination photograph over a white information panel remain consistent in both appearances.
+Map supports area browsing, search, native destination previews, and a fitted gallery. Native email sign-in uses the shared account and entitlement system. The initial S3 planner opens existing Explorer+ itineraries, shows their days and schedule, and saves note and visit time edits together.
 
-The current guest API exposes area coordinates and public cards/photos, but requires sign-in for full guides and exact destination coordinates. S1 respects that boundary; S2 will connect existing accounts. Trips, Saved, and account features remain labeled previews, and welcome stays disabled and unseen until S4. Executed checks and outstanding platform coverage are recorded separately in [docs/VERIFICATION.md](docs/VERIFICATION.md). This is a local repository on `codex/mobile-foundation`, with no remote publication yet.
+The guest API exposes public area coordinates, cards, and photos. Sign-in is required for full guides and exact destination coordinates. The web preview uses the public catalog, and welcome stays disabled and unseen until S4. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for verification and outstanding device coverage.
 
 The complete [MASTER_PROMPT.md](MASTER_PROMPT.md) is included. The owner chose a separate repository rather than the prompt's default `mobile/` subfolder. All such paths now refer to this root; the original full prompt is retained verbatim.
 

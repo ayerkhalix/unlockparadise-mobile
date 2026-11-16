@@ -11,8 +11,8 @@ Source inspected: the existing website's current API handlers, auth/session help
 | Bucketlist / Portfolio | /api/v1/bucketlist/ and portfolio/; owner plus active Explorer+ | S5 pending; never duplicate Visited/Areas explored |
 | Traveler identity | /api/v1/traveler/; existing exact interest mapping and consent | S5 pending |
 | Profile/avatar | /api/v1/me/, /api/profile/photo/, /api/avatars/:id/ | S5 pending; public avatar does not mean public bucket |
-| Trip library | /api/v1/itineraries/library/; owner/premium; 12-row pages | S6 pending; no search/area/sort controls |
-| Planner transactions | /api/v1/itineraries/:id/; owner/premium/version locking | S3 kernel, S6 completion pending |
+| Trip library | GET /api/v1/itineraries/library/?page=N; owner/premium; 12-row pages | S3 reads summaries in server order and appends subsequent pages on request. Creation and cover rotation are S6 work. |
+| Planner transactions | GET and PATCH /api/v1/itineraries/:id/; owner/premium/version locking | S3 reads one owned trip and sends the existing `save_changes` action with `version` and `payload.items` for notes and paired optional times. S6 adds structural mutations. |
 | Planner catalog | /api/v1/planning-places/; one required area per new trip | S6 pending |
 | Review edit/delete/likes | /api/v1/reviews/:id/, review-likes/; owner/moderation/stale guards | S7 pending; older no-edit doc is superseded |
 | Membership | /api/v1/me/ and /api/v1/memberships/; server-derived access, expiry retains data | S2 status and guide access. Purchase and restoration belong to S7. |

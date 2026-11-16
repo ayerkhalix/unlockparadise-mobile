@@ -1,5 +1,12 @@
 # Verification ledger
 
+## S3 planner kernel — 16 November 2026
+
+- Typecheck, lint, formatting, the release scan, and 23 tests passed. Expo exported the Android and iOS Hermes bundles and the web preview. Planner tests cover authenticated page requests, owner checks, one versioned PATCH for note and time changes, stored time normalization, invalid ranges, stale versions, and chronological overlap handling.
+- A loopback HTTP fixture exercised the installed Supabase Auth SDK and app API adapter. A simulated 503 preserved the original trip. One request then saved changes to two stops and a fresh GET returned both notes and the Palawan times. A simulated concurrent version change returned 409. The Explorer fixture was denied.
+- Read-only staging checks passed for backend, discovery, and identity. Anonymous reads of planner library and detail each returned 401. An eligible staging account and authenticated hosted persistence remain unverified.
+- An Android API 36 emulator in Expo Go opened the static Map, the guest Trips gate, and the native sign-in form. System UI and the development client hit startup timeouts across software and host rendering attempts. Expo Go became unresponsive during sign-in input. The authenticated planner, Map/detail/planner calibration, iOS runtime, physical-device performance, and assistive-technology coverage remain pending. Local fixture scripts and logs are ignored under `artifacts/`.
+
 ## Local web preview — 16 November 2026
 
 Run `npm run web -- --localhost`. In the browser, the Map tab loaded the staging catalog, search returned Canigaran Beach, and its preview and guest destination screen opened. The sign-in screen offered a link to the website. The browser uses the static Palawan overview and stores only appearance and welcome preferences locally. Metro forwards the two public catalog endpoints from loopback without cookies or bearer tokens.
