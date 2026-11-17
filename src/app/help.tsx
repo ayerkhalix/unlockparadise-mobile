@@ -2,6 +2,8 @@ import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView } from "react-native";
 import { Action } from "@/components/action";
+import { EditorialTitle } from "@/components/editorial-title";
+import { WebsiteAction } from "@/features/profile/website-action";
 import { useWelcome, welcomeStore } from "@/lib/startup/welcome-store";
 import { spacing } from "@/theme";
 
@@ -36,6 +38,14 @@ export default function Help() {
         trailingIcon="chevron"
         onPress={() => router.push("/feature-tips")}
       />
+      <EditorialTitle accessibilityRole="header" size="section">
+        Unlock Paradise
+      </EditorialTitle>
+      <WebsiteAction label="About Unlock Paradise" destination="/about/" />
+      <WebsiteAction label="Contact support" destination="/contact/" />
+      <WebsiteAction label="Privacy policy" destination="/privacy-policy/" />
+      <WebsiteAction label="Terms of service" destination="/terms/" />
+      <WebsiteAction label="Refund policy" destination="/refunds/" />
     </ScrollView>
   );
 }

@@ -53,4 +53,10 @@
 - The confirmed order owns the route's numbers. Stops with authorized coordinates appear on a fitted Mapbox map. The path indicates stop sequence. Schedule presents the full trip and links to the matching editable day.
 - Export reads saved values for all days, including multiline notes. Day changes, structural changes, destinations, export and Back use the existing draft guard. Planner help is opt-in, only appears near eligible controls, and does not write itinerary data.
 
+## S7 reviews and secondary pages
+
+- A verified destination guide opens Reviews. A compact menu owns Edit and Delete for the author, and Report and Hide author for other reviews. Closing an editor keeps its private draft on the device. A stale edit preserves the draft and requires a new review version.
+- Reports go to the support intake. Hidden authors are scoped to the active account and device. Account Settings offers an email request for deletion.
+- Help opens the existing About, Contact, and legal pages. Merchandise opens the existing catalog and shopping bag in the default browser. Membership details show server-verified access while native purchases remain unavailable.
+
 The interface uses English and Palawan local time. Native ScrollView and FlatList own scrolling. Deep links are allowlisted and current API authorization decides access.

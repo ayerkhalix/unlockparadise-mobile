@@ -10,6 +10,7 @@ import {
 import { File } from "expo-file-system";
 import type { ImagePickerAsset } from "expo-image-picker";
 import { Action } from "@/components/action";
+import { WebsiteAction } from "./website-action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { StatusPanel } from "@/components/status-panel";
 import { openAccountWebsite } from "@/lib/auth/actions";
@@ -285,6 +286,26 @@ function AccountSettingsForm({ currentName }: { currentName: string }) {
         </Text>
       )}
       <AccountPanel />
+      <View
+        style={{
+          gap: spacing.sm,
+          padding: spacing.page,
+          backgroundColor: colors.surface,
+          borderRadius: radius.card,
+        }}
+      >
+        <EditorialTitle size="section" accessibilityRole="header">
+          Account deletion
+        </EditorialTitle>
+        <Text style={{ ...typography.body, color: colors.muted }}>
+          Contact support to request deletion of your account and associated
+          data.
+        </Text>
+        <WebsiteAction
+          label="Email about account deletion"
+          destination="account-deletion-help"
+        />
+      </View>
     </ScrollView>
   );
 }

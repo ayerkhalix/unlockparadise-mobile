@@ -84,6 +84,13 @@ export function travelerTitle(selected: readonly string[]) {
   return names[String(mask) as keyof typeof names] ?? "Explorer";
 }
 
+export function travelerBadgeTitle(archetype: string) {
+  if (archetype === "curious-explorer") return "Explorer";
+  const mask =
+    archetype === "wildcard" ? "63" : /^identity-(\d+)$/.exec(archetype)?.[1];
+  return mask ? names[mask as keyof typeof names] : undefined;
+}
+
 function ownerResult(owner: string) {
   return {
     parse(value: unknown) {

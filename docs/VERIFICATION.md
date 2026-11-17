@@ -1,5 +1,12 @@
 # Verification ledger
 
+## S7 reviews and secondary pages — 17 November 2026
+
+- Typecheck, lint, formatting, 36 tests, the release scan, and Android, iOS, and web exports passed. Staging's read-only backend check passed. About, Contact, Privacy Policy, Terms, Refunds, merchandise, shopping bag, and ordering status returned HTTP 200.
+- Two approved demo accounts exercised the shared review adapters on staging. The owner created, reloaded, edited, and deleted a temporary review. The other account was denied edit and delete. A duplicate and a stale edit were rejected. A second like had no extra effect, unlike restored the count, and the author's like state stayed independent. Staging used automatic approval. The pending and rejected consumer projections were exercised with fixtures. The temporary review was removed and its absence confirmed.
+- Explorer and Explorer+ demo reads returned matching access levels from the account and membership APIs. The report adapter was checked with a simulated support receipt. Self-service account deletion, native purchase and restoration, third-party review photos, and an executed report delivery and moderation check remain open. See CONTRACTS.md for the shared service requirements.
+- The installed Android development client loaded the app during the initial launch check. After the emulator restarted, the client hung at startup, the new APK was rejected for insufficient storage, and the Expo Go attempt reached a System UI hang after bundling. The authenticated review UI journey and iOS runtime remain unverified.
+
 ## S6 trip planner — 16 November 2026
 
 - Typecheck, lint, 33 tests, the release scan, and Android and iOS Hermes exports passed. Read-only staging checks passed for the backend, discovery and identity.

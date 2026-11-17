@@ -36,6 +36,8 @@ const names = {
   trash: { ios: "trash", android: "delete_outline" },
   more: { ios: "ellipsis", android: "more_horiz" },
   share: { ios: "square.and.arrow.up", android: "share" },
+  heart: { ios: "heart", android: "favorite_border" },
+  heartFilled: { ios: "heart.fill", android: "favorite" },
 } satisfies Record<string, SymbolViewProps["name"]>;
 export type IconName = keyof typeof names;
 export function Icon({

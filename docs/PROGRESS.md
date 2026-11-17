@@ -1,6 +1,6 @@
 # Mobile implementation progress
 
-Active scope is S6 trip planning and contextual Planner help. MASTER_PROMPT.md remains the full specification.
+Active scope is S7 reviews, secondary pages, and the account and billing boundaries. MASTER_PROMPT.md remains the full specification.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
@@ -13,7 +13,7 @@ Active scope is S6 trip planning and contextual Planner help. MASTER_PROMPT.md r
 | S4 — Welcome and Map tips | Three bundled welcome slides with Skip, resume, link precedence, and Help replay. Map offers opt-in tips for visible controls and a readable Help list. | See the verification ledger for the browser and Android checks. iOS runtime and assistive-technology coverage remain pending. |
 | S5 — Profile and collections | Bucketlist and Portfolio, destination collection actions, removal and Undo, profile photo and display name, traveler preferences and privacy, explicit featured selection. | Hosted demo roles and persistence passed. Android verified Explorer+ profile and collections, sign-out and the Explorer lock. See VERIFICATION.md for coverage. |
 | S6 — Complete planner and Planner tips | Native library and trip forms, day management, stop reorder and move, area-scoped discovery and search, selected-day Mapbox route, local PDF export, and Planner tips | Real staging planner writes and website readback passed. Android exercised the library, add flow, and live route. See VERIFICATION.md for the remaining device matrix. |
-| S7 — Secondary parity and billing boundary | Pending | Reviews/support/account lifecycle; store billing remains gated |
+| S7 — Secondary parity and billing boundary | Native reviews, support and legal navigation, merchandise handoff, and membership status implemented | Staging review operations verified. Self-service deletion requires a backend lifecycle. Store purchases require store configuration and entitlement fulfillment. |
 | S8 — Release candidate | Pending | Both-platform/device evidence and release configuration |
 
 ## Resume instructions

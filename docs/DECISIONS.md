@@ -100,3 +100,13 @@ Planner discovery uses the trip-bound catalog. Name search filters by destinatio
 My route draws the selected day's authorized stops and their order on Mapbox. Its map uses a development build. Export renders the confirmed itinerary into a temporary on-device PDF and presents the platform share sheet. The installed client can share a text itinerary if its native PDF modules are unavailable.
 
 Planner tips use installation-local progress independent of Map. Instructions sit next to the real controls in their existing scroll layout and also appear in Help. Cover motion runs on visible cards with a foreground, reachable Wi-Fi or Ethernet connection and pauses for system Reduce Motion and screen-reader use.
+
+## S7 reviews, support, and membership
+
+The review feed opens from a verified destination guide and projects approved reviews plus the viewer's own moderation rows. Review-like counts and the viewer's like come from the existing database function. The editor keeps a private draft per account and destination. It sends the original review timestamp when editing and preserves the website's body formatting when only the title or rating changes.
+
+The review API does not currently include other authors' approved avatar IDs. The app can display its existing approved profile photo for the owner and uses initials when an author photo is unavailable. The app shows the primary traveler identity only when the server includes the consent-filtered badge.
+
+Reports enter the established contact intake with the review reference. Hiding authors is local to the account on that device. Account Settings provides a support contact for deletion requests. Self-service requires an authenticated shared endpoint and lifecycle for record cleanup, required retention, and session revocation. These capabilities are prerequisites for a release verification pass.
+
+The merchandise entry opens the retailer's existing public pages in the default browser, preserving its collection photography, sizing, care, bag, and ordering status. Membership details use the existing entitlement API. Native payments require configured store products, agreed one-time access terms, and a verified server mechanism for purchase, restore, expiry, and revocation. [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) · [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111)

@@ -91,6 +91,7 @@ function Navigation() {
             name="feature-tips"
             options={{ title: "Feature tips", headerShadowVisible: false }}
           />
+          <Stack.Screen name="merchandise" options={{ title: "Merchandise" }} />
           <Stack.Screen name="link-preview" options={{ title: "App link" }} />
           <Stack.Screen
             name="account-settings"
@@ -126,6 +127,10 @@ function Navigation() {
             }}
           />
           <Stack.Screen name="place/[id]" options={{ title: "Destination" }} />
+          <Stack.Screen
+            name="place-reviews/[id]"
+            options={{ title: "Reviews" }}
+          />
           <Stack.Screen
             name="trip/[id]"
             options={{ title: "Trip planner", headerShadowVisible: false }}

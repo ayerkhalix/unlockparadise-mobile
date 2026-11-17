@@ -110,6 +110,16 @@ export function ProfileFoundation() {
           <Icon name="chevron" size={16} color={colors.muted} />
         </Pressable>
         <Pressable
+          accessibilityRole="button"
+          onPress={() => router.push("/merchandise")}
+          style={({ pressed }) => [group, row, { opacity: pressed ? 0.65 : 1 }]}
+        >
+          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
+            Merchandise
+          </Text>
+          <Icon name="chevron" size={16} color={colors.muted} />
+        </Pressable>
+        <Pressable
           accessibilityRole="link"
           accessibilityLabel="Email support at Unlock Paradise"
           onPress={() => {

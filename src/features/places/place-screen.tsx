@@ -548,6 +548,19 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                       )}
                     </View>
                   )}
+                  {!!guide && (
+                    <Action
+                      label="Read destination reviews"
+                      variant="secondary"
+                      trailingIcon="chevron"
+                      onPress={() =>
+                        router.push({
+                          pathname: "/place-reviews/[id]",
+                          params: { id: guide.id },
+                        })
+                      }
+                    />
+                  )}
                 </>
               </>
             )}

@@ -1,39 +1,29 @@
-import { useState } from "react";
 import { ScrollView, Text } from "react-native";
-import { Action } from "@/components/action";
 import { AccountPanel } from "@/features/profile/account-panel";
-import { openAccountWebsite } from "@/lib/auth/actions";
+import { WebsiteAction } from "@/features/profile/website-action";
 import { useAccount } from "@/lib/query/provider";
 import { spacing, typography, useAppTheme } from "@/theme";
 
 export default function MembershipDetails() {
   const { verifiedOwner } = useAccount();
   const { colors } = useAppTheme();
-  const [error, setError] = useState("");
   return (
     <ScrollView
       contentContainerStyle={{ padding: spacing.page, gap: spacing.md }}
     >
       <AccountPanel membershipOnly />
+      <Text style={{ ...typography.body, color: colors.text }}>
+        Explorer+ includes premium destination guides, Bucketlist, Portfolio,
+        and the trip planner.
+      </Text>
+      <Text style={{ ...typography.caption, color: colors.muted }}>
+        Purchases are currently unavailable in the app.
+      </Text>
       {!!verifiedOwner && (
-        <Action
-          variant="secondary"
-          label="Manage on website"
-          onPress={() => {
-            setError("");
-            void openAccountWebsite("/account/").catch(() =>
-              setError("The website couldn’t open."),
-            );
-          }}
+        <WebsiteAction
+          label="Get membership support"
+          destination="membership-help"
         />
-      )}
-      {!!error && (
-        <Text
-          accessibilityRole="alert"
-          style={{ ...typography.body, color: colors.danger }}
-        >
-          {error}
-        </Text>
       )}
     </ScrollView>
   );
