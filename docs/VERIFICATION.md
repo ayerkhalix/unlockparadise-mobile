@@ -1,5 +1,13 @@
 # Verification ledger
 
+## Local Android staging beta — 17 November 2026
+
+- App source checkpoint `88ecdb3` built as a local Gradle release APK. The APK was signed with a dedicated beta key, and Android Build Tools verified its signature and ZIP alignment. It embeds the Hermes bundle and includes arm64-v8a and x86_64. Its minimum API is 24 and target API is 36. The merged permissions keep foreground location and omit background location, camera, microphone, and broad storage access. The APK and checksum are under ignored `artifacts/beta/`.
+- Typecheck, lint, formatting, all 36 tests, and the release scan passed. The staging backend, discovery, and identity read checks passed.
+- A clean install on `Unlock_Paradise_Beta_API36`, an x86_64 Android 16 emulator at 1080 × 2400 and 420 dpi, launched from the embedded bundle. All three welcome screens worked in airplane mode with Wi-Fi off and no ADB reverse port. Enabling the network on the Map screen recovered the live Mapbox tiles and staging categories. Guest Trips opened email sign-in. Captures are under ignored `artifacts/beta-*.png`.
+- An existing staging demo account signed in through the native email form. The account session survived a forced process restart. Signing out returned Account Settings and Profile to their guest states.
+- Activity Manager reported one 4.746-second cold activity launch on the emulator. Physical Android installation, physical-device performance and accessibility, and the iOS beta are pending. The iOS build was deferred while the Android beta was prepared. EAS is unlinked and the local CLI is signed out.
+
 ## S8 internal preview — 17 November 2026
 
 - Typecheck, lint, formatting, 36 tests, the release scan, and Android, iOS, and web exports passed with Node 24.11.1 and Expo SDK 58. Expo generated the typed routes. The workflow and EAS profiles parsed locally. The production hook rejected the staging origin and invalid key types and accepted the expected shapes in a fixture.

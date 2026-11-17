@@ -15,6 +15,8 @@ Link the owner's existing EAS project before requesting a cloud build. Configure
 
 Once signing and the chosen environment are configured, use `npx eas-cli@latest build --profile preview --platform android` or the corresponding iOS command. An internal iOS build needs provisioned test devices. The development-simulator profile targets simulator runtime. The preview profile is the target for measuring launch and splash with the JavaScript bundle embedded. [Expo internal distribution](https://docs.expo.dev/build/internal-distribution/)
 
+The local Windows Android beta uses Gradle's `:app:assembleRelease` with `scripts/windows-android.gradle` and the `arm64-v8a,x86_64` architectures. It embeds JavaScript and the staging configuration from `.env.local`. The signed APK and its SHA-256 checksum are under ignored `artifacts/beta/`. Keep the local beta signing key and its Windows-protected password for future sideloaded updates. Android requires the same signing certificate to update an installed copy with the same package ID. If a differently signed developer build is installed, use another phone or preserve any needed local data before uninstalling it.
+
 Run `npm ci`, `npx expo customize tsconfig.json`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run check:release`, and `npm run check:bundle` locally or through the Mobile checks workflow. With local staging configuration, run `npm run verify:backend`, `npm run verify:discovery`, and `npm run verify:identity`. The hosted checks read data. Account journey tests use existing authorized demo accounts and remove their temporary records.
 
 ## Device evidence

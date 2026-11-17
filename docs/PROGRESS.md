@@ -1,6 +1,6 @@
 # Mobile implementation progress
 
-Active scope is S8 release preparation. The current checkpoint is an internal preview. MASTER_PROMPT.md remains the full specification.
+Active scope is S8 release preparation. A signed standalone Android staging beta is available for physical-device testing. MASTER_PROMPT.md remains the full specification.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
@@ -14,7 +14,7 @@ Active scope is S8 release preparation. The current checkpoint is an internal pr
 | S5 — Profile and collections | Bucketlist and Portfolio, destination collection actions, removal and Undo, profile photo and display name, traveler preferences and privacy, explicit featured selection. | Hosted demo roles and persistence passed. Android verified Explorer+ profile and collections, sign-out and the Explorer lock. See VERIFICATION.md for coverage. |
 | S6 — Complete planner and Planner tips | Native library and trip forms, day management, stop reorder and move, area-scoped discovery and search, selected-day Mapbox route, local PDF export, and Planner tips | Real staging planner writes and website readback passed. Android exercised the library, add flow, and live route. See VERIFICATION.md for the remaining device matrix. |
 | S7 — Secondary parity and billing boundary | Native reviews, support and legal navigation, merchandise handoff, and membership status implemented | Staging review operations verified. Self-service deletion requires a backend lifecycle. Store purchases require store configuration and entitlement fulfillment. |
-| S8 — Release candidate | Internal preview. EAS environments, CI, production configuration check, Android permission exclusions, and release guide | See RELEASE.md and VERIFICATION.md for signing, provider integration, device, and measurement requirements. |
+| S8 — Release candidate | Internal preview. EAS environments, CI, production configuration check, Android permission exclusions, release guide, and a locally signed Android staging APK | The Android staging APK passed emulator smoke tests. Physical device checks and the iOS beta remain pending. See RELEASE.md and VERIFICATION.md. |
 
 ## Resume instructions
 
