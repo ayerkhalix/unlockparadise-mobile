@@ -63,14 +63,20 @@ function Choice({
       accessibilityState={{ selected }}
       onPress={onPress}
       style={({ pressed }) => ({
-        backgroundColor: selected ? colors.raised : colors.surface,
+        backgroundColor: grow
+          ? selected
+            ? colors.surface
+            : "transparent"
+          : selected
+            ? colors.raised
+            : "transparent",
         opacity: pressed ? 0.7 : 1,
-        paddingHorizontal: spacing.page,
-        paddingVertical: spacing.md,
+        paddingHorizontal: spacing.md,
+        paddingVertical: spacing.sm,
         minHeight: 48,
         flexGrow: grow ? 1 : 0,
         justifyContent: "center",
-        borderRadius: radius.control,
+        borderRadius: grow ? radius.control - spacing.xs : radius.control,
         borderCurve: "continuous",
       })}
     >
@@ -505,6 +511,9 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
                 flexDirection: "row",
                 flexWrap: "wrap",
                 gap: spacing.xs,
+                backgroundColor: colors.line,
+                padding: spacing.xs,
+                borderRadius: radius.control,
               }}
             >
               {(["Itinerary", "Schedule", "My route"] as const).map((view) => (

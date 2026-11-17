@@ -7,27 +7,37 @@ export function StatusPanel({
   message,
   loading,
   onRetry,
+  inset = true,
 }: {
   title: string;
   message?: string;
   loading?: boolean;
   onRetry?: () => void;
+  inset?: boolean;
 }) {
   const { colors } = useAppTheme();
   return (
     <View
       accessibilityLiveRegion="polite"
-      style={{ padding: spacing.page, gap: spacing.md }}
+      style={{ padding: inset ? spacing.page : 0, gap: spacing.md }}
     >
-      {loading && (
-        <ActivityIndicator color={colors.accent} accessibilityLabel={title} />
-      )}
-      <Text
-        accessibilityRole="header"
-        style={{ ...typography.section, color: colors.text }}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.sm,
+        }}
       >
-        {title}
-      </Text>
+        {loading && (
+          <ActivityIndicator color={colors.accent} accessible={false} />
+        )}
+        <Text
+          accessibilityRole="header"
+          style={{ ...typography.section, color: colors.text, flexShrink: 1 }}
+        >
+          {title}
+        </Text>
+      </View>
       {message && (
         <Text selectable style={{ ...typography.body, color: colors.muted }}>
           {message}

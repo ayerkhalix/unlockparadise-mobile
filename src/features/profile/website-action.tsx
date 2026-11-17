@@ -38,6 +38,7 @@ export function WebsiteAction({
       <Action
         label={label}
         variant="secondary"
+        align="leading"
         trailingIcon="chevron"
         onPress={() => {
           setError(false);

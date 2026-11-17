@@ -51,6 +51,7 @@ export function DestinationCollectionActions({
         <Action
           label={saved ? "Remove from Bucketlist" : "Add to Bucketlist"}
           variant="secondary"
+          trailingIcon={saved ? "savedFilled" : "saved"}
           busy={saving}
           onPress={() =>
             void (saved

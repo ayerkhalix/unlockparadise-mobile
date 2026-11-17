@@ -69,23 +69,38 @@ export function StopCard({
           gap: spacing.md,
         }}
       >
-        <View
-          style={{
-            minWidth: 28,
-            minHeight: 28,
-            paddingHorizontal: spacing.xs,
-            borderRadius: radius.pill,
-            justifyContent: "center",
-            alignItems: "center",
-            backgroundColor: colors.raised,
-          }}
-        >
-          <Text
-            accessibilityLabel={`Stop ${number}`}
-            style={{ ...typography.label, color: colors.accent }}
+        <View style={{ width: 56, alignItems: "flex-start" }}>
+          {!!stop.place?.image && (
+            <View
+              style={{
+                width: 56,
+                borderRadius: radius.control,
+                overflow: "hidden",
+              }}
+              accessible={false}
+            >
+              <TripPhoto source={stop.place.image} size={56} label={title} />
+            </View>
+          )}
+          <View
+            style={{
+              position: stop.place?.image ? "absolute" : "relative",
+              minWidth: 28,
+              minHeight: 28,
+              paddingHorizontal: spacing.xs,
+              borderRadius: radius.pill,
+              justifyContent: "center",
+              alignItems: "center",
+              backgroundColor: colors.raised,
+            }}
           >
-            {number}
-          </Text>
+            <Text
+              accessibilityLabel={`Stop ${number}`}
+              style={{ ...typography.label, color: colors.accent }}
+            >
+              {number}
+            </Text>
+          </View>
         </View>
         <View style={{ flex: 1, gap: spacing.xs }}>
           <EditorialTitle size="card">{title}</EditorialTitle>
@@ -94,22 +109,16 @@ export function StopCard({
               {detail}
             </Text>
           )}
-          <Text style={{ ...typography.label, color: colors.accent }}>
+          <Text
+            style={{
+              ...typography.label,
+              color: colors.accent,
+              fontVariant: ["tabular-nums"],
+            }}
+          >
             {visitTime(stop)}
           </Text>
         </View>
-        {stop.place?.image && (
-          <View
-            style={{
-              width: 52,
-              borderRadius: radius.control,
-              overflow: "hidden",
-            }}
-            accessible={false}
-          >
-            <TripPhoto source={stop.place.image} size={52} label={title} />
-          </View>
-        )}
         {menu && (
           <StopHandle title={title} translation={translation} {...menu} />
         )}

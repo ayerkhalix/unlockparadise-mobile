@@ -432,7 +432,7 @@ function ReviewFeed({
               {reviews.isSuccess && !hasReview && canWrite && (
                 <Action
                   label="Write a review"
-                  variant="secondary"
+                  trailingIcon="edit"
                   disabled={!!busy || reviews.isFetching}
                   onPress={() => setEditor("new")}
                 />
@@ -486,6 +486,7 @@ function ReviewFeed({
             />
           ) : (
             <StatusPanel
+              inset={false}
               title={
                 reviews.data?.length ? "No visible reviews" : "No reviews yet"
               }

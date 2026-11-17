@@ -48,7 +48,6 @@ function AddItinerary() {
 
 function LibraryHeader() {
   const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
   return (
     <View
       style={{
@@ -60,9 +59,6 @@ function LibraryHeader() {
       <EditorialTitle accessibilityRole="header" size="display">
         My itineraries
       </EditorialTitle>
-      <Text style={{ ...typography.body, color: colors.muted }}>
-        Organize your trips here
-      </Text>
     </View>
   );
 }

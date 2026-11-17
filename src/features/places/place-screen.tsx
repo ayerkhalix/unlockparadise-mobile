@@ -6,6 +6,7 @@ import {
   useWindowDimensions,
   Linking,
   Platform,
+  PixelRatio,
 } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { useState } from "react";
@@ -147,13 +148,18 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
               onPress={() => router.back()}
             />
           </View>
-          <PublicPhoto
-            {...photos[0]}
-            label={locked ? "Explorer+ public preview" : place.title}
-            width={width - 4 * spacing.md}
-            aspectRatio={2.5}
-            style={{ borderRadius: radius.control }}
-          />
+          {photos[0] && (
+            <PublicPhoto
+              {...photos[0]}
+              label={locked ? "Explorer+ public preview" : place.title}
+              width={Math.min(
+                width - 4 * spacing.md,
+                Math.floor(640 / PixelRatio.get()),
+              )}
+              aspectRatio={2.15}
+              style={{ borderRadius: radius.control }}
+            />
+          )}
           {locked && !premium ? (
             <View
               style={{
@@ -377,7 +383,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                   params.planner !== "1" && (
                     <Action
                       label="Add to itinerary"
-                      variant="secondary"
+                      align="leading"
                       trailingIcon="add"
                       onPress={() =>
                         router.push({

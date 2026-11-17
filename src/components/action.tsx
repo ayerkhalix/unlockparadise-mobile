@@ -16,6 +16,7 @@ export function Action({
   variant = "primary",
   style,
   trailingIcon,
+  align = "center",
 }: {
   label: string;
   onPress: () => void;
@@ -24,9 +25,12 @@ export function Action({
   variant?: "primary" | "secondary" | "quiet";
   style?: StyleProp<ViewStyle>;
   trailingIcon?: IconName;
+  align?: "center" | "leading";
 }) {
   const { colors } = useAppTheme();
   const ink = variant === "primary" ? colors.onAction : colors.accent;
+  const filled = variant === "primary";
+  const outlined = variant === "secondary";
   return (
     <Pressable
       accessibilityRole="button"
@@ -36,16 +40,19 @@ export function Action({
       onPress={onPress}
       style={({ pressed }) => [
         {
-          backgroundColor:
-            variant === "primary"
-              ? colors.action
-              : variant === "secondary"
-                ? colors.raised
+          backgroundColor: filled
+            ? colors.action
+            : pressed
+              ? colors.raised
+              : outlined
+                ? colors.surface
                 : "transparent",
-          opacity: pressed || busy || disabled ? 0.7 : 1,
+          borderWidth: outlined ? 1 : 0,
+          borderColor: colors.line,
+          opacity: disabled || busy ? 0.6 : filled && pressed ? 0.82 : 1,
           minHeight: 48,
-          paddingVertical: spacing.md,
-          paddingHorizontal: spacing.page,
+          paddingVertical: spacing.sm,
+          paddingHorizontal: filled ? spacing.page : spacing.md,
           borderRadius: radius.control,
           borderCurve: "continuous",
           justifyContent: "center",
@@ -58,9 +65,10 @@ export function Action({
         style={{
           flexDirection: "row",
           alignItems: "center",
-          justifyContent: "center",
+          justifyContent: align === "leading" ? "space-between" : "center",
           gap: spacing.sm,
           opacity: busy ? 0 : 1,
+          width: align === "leading" ? "100%" : undefined,
         }}
       >
         <Text
@@ -68,7 +76,7 @@ export function Action({
             ...typography.label,
             color: ink,
             flexShrink: 1,
-            textAlign: "center",
+            textAlign: align === "leading" ? "left" : "center",
           }}
         >
           {label}

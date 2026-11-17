@@ -1,5 +1,16 @@
 # Verification ledger
 
+## Apple-inspired finish — 17 November 2026
+
+- The standalone staging APK uses the existing local beta certificate and updated the earlier installation on the Android 16 x86_64 emulator. The release build embeds its Hermes bundle. The Android developer runtime had a startup timeout during emulator boot, so rendered checks used the standalone APK.
+- Android renders showed the updated Map and category shelf, the opaque Explorer+ cover and guest access copy, Saved, light and dark Profile, Help, welcome, and sign-in. A horizontal welcome swipe advanced the replay. The demo account signed in through the email form.
+- The final signed APK was installed again and its welcome headline rendered on two balanced lines in the Help replay.
+- Android renders showed a populated itinerary, Schedule, the native Mapbox route, the destination guide, gallery, and Reviews. Zoom and Fit changed the photo framing and a horizontal swipe advanced the gallery. A long-press reorder persisted on staging. The stop notes moved with their destinations and the time slots stayed at their original positions.
+- When the Hartman Beach guide omitted its area metadata, the new message appeared and Open Trips returned to the owned itinerary library. Staging data access and membership checks remained in the existing flows.
+- At Android font scale 1.5, discovery rendered the single-column editorial list with the existing search, area selector, and tabs. The demo session was signed out and the temporary staging itinerary was removed and confirmed absent.
+- Typecheck, lint, formatting, all 36 tests, the release scan, the read-only staging backend check, and the iOS and web exports passed. Archive checks verified the APK signature, embedded Hermes bundle, both native architectures, and ZIP alignment.
+- Screenshots and the signed staging APK are in ignored `artifacts/apple-finish/`. iOS runtime, physical-device gesture and performance measurements, and hardware haptics still need device coverage.
+
 ## Local Android staging beta — 17 November 2026
 
 - App source checkpoint `88ecdb3` built as a local Gradle release APK. The APK was signed with a dedicated beta key, and Android Build Tools verified its signature and ZIP alignment. It embeds the Hermes bundle and includes arm64-v8a and x86_64. Its minimum API is 24 and target API is 36. The merged permissions keep foreground location and omit background location, camera, microphone, and broad storage access. The APK and checksum are under ignored `artifacts/beta/`.

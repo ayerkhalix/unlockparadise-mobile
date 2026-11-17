@@ -10,6 +10,7 @@ import {
 } from "react-native";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
@@ -102,11 +103,10 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
     .enabled(!screenReader)
     .activeOffsetX([-26, 26])
     .failOffsetY([-16, 16])
-    .runOnJS(true)
     .onEnd(({ translationX, velocityX }) => {
       const distance = translationX + velocityX * 0.08;
-      if (distance < -70 && step < 2) act("continue");
-      if (distance > 70 && step > 0) act("previous");
+      if (distance < -70 && step < 2) scheduleOnRN(act, "continue");
+      if (distance > 70 && step > 0) scheduleOnRN(act, "previous");
     });
 
   return (
@@ -146,7 +146,7 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
           contentInsetAdjustmentBehavior="never"
           contentContainerStyle={{
             flexGrow: 1,
-            justifyContent: "center",
+            justifyContent: wide ? "center" : "flex-start",
             width: "100%",
             maxWidth: 1040,
             alignSelf: "center",
@@ -167,13 +167,18 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
           </View>
           <Animated.View
             key={step}
-            entering={FadeIn.duration(285).reduceMotion(ReduceMotion.System)}
+            entering={FadeIn.duration(180).reduceMotion(ReduceMotion.System)}
             style={{ flex: wide ? 0.85 : undefined, gap: spacing.sm }}
           >
             <Text style={{ ...typography.label, color: colors.accent }}>
               {slide.section}
             </Text>
-            <EditorialTitle accessibilityRole="header" size="display">
+            <EditorialTitle
+              accessibilityRole="header"
+              size="display"
+              textBreakStrategy="balanced"
+              lineBreakStrategyIOS="push-out"
+            >
               {slide.title}
             </EditorialTitle>
             <Text style={{ ...typography.body, color: colors.muted }}>

@@ -179,7 +179,7 @@ export function SavedScreen() {
               accessibilityRole="tab"
               accessibilityState={{ selected: option === kind }}
               onPress={() => router.setParams({ collection: option })}
-              style={{
+              style={({ pressed }) => ({
                 flex: 1,
                 minHeight: 48,
                 padding: spacing.sm,
@@ -187,13 +187,14 @@ export function SavedScreen() {
                 borderBottomWidth: 2,
                 borderBottomColor:
                   option === kind ? colors.accent : "transparent",
-              }}
+                backgroundColor: pressed ? colors.raised : "transparent",
+              })}
             >
               <Text
                 style={{
                   ...typography.label,
                   textAlign: "center",
-                  color: colors.text,
+                  color: option === kind ? colors.accent : colors.muted,
                 }}
               >
                 {labels[option]}
@@ -209,6 +210,7 @@ export function SavedScreen() {
           contentContainerStyle={{ padding: spacing.page, gap: spacing.sm }}
         >
           <StatusPanel
+            inset={false}
             title={
               restoring || (identity && checking)
                 ? "Checking account"

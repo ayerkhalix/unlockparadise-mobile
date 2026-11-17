@@ -3,8 +3,11 @@ import { Text, View, useWindowDimensions } from "react-native";
 import { router, useLocalSearchParams } from "expo-router";
 import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import Animated, {
+  cancelAnimation,
+  ReduceMotion,
   useAnimatedStyle,
   useSharedValue,
+  withSpring,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
@@ -15,6 +18,13 @@ import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
 import { usePlaceDetail, usePublicSummary } from "./queries";
 import { spacing, typography, useAppTheme } from "@/theme";
+
+const resetSpring = {
+  stiffness: 300,
+  damping: 30,
+  overshootClamping: true,
+  reduceMotion: ReduceMotion.System,
+};
 
 function ZoomPhoto({
   source,
@@ -32,6 +42,7 @@ function ZoomPhoto({
   protectedMedia: boolean;
 }) {
   const Photo = protectedMedia ? ProtectedPhoto : PublicPhoto;
+  const { colors } = useAppTheme();
   const [frameHeight, setFrameHeight] = useState(height);
   const scale = useSharedValue(1);
   const initialScale = useSharedValue(1);
@@ -39,9 +50,20 @@ function ZoomPhoto({
   const y = useSharedValue(0);
   const startX = useSharedValue(0);
   const startY = useSharedValue(0);
+  const initialX = useSharedValue(0);
+  const initialY = useSharedValue(0);
+  const anchorX = useSharedValue(0);
+  const anchorY = useSharedValue(0);
   const pinch = Gesture.Pinch()
-    .onStart(() => {
+    .onStart((event) => {
+      cancelAnimation(scale);
+      cancelAnimation(x);
+      cancelAnimation(y);
       initialScale.set(scale.get());
+      initialX.set(x.get());
+      initialY.set(y.get());
+      anchorX.set(event.focalX - width / 2);
+      anchorY.set(event.focalY - frameHeight / 2);
     })
     .onUpdate((event) => {
       const nextScale = Math.max(
@@ -51,14 +73,21 @@ function ZoomPhoto({
       scale.set(nextScale);
       const boundX = (width * (nextScale - 1)) / 2;
       const boundY = (frameHeight * (nextScale - 1)) / 2;
-      x.set(Math.max(-boundX, Math.min(boundX, x.get())));
-      y.set(Math.max(-boundY, Math.min(boundY, y.get())));
+      const ratio = nextScale / initialScale.get();
+      const nextX =
+        event.focalX - width / 2 - (anchorX.get() - initialX.get()) * ratio;
+      const nextY =
+        event.focalY -
+        frameHeight / 2 -
+        (anchorY.get() - initialY.get()) * ratio;
+      x.set(Math.max(-boundX, Math.min(boundX, nextX)));
+      y.set(Math.max(-boundY, Math.min(boundY, nextY)));
     })
     .onEnd(() => {
       if (scale.get() < 1.05) {
-        scale.set(1);
-        x.set(0);
-        y.set(0);
+        scale.set(withSpring(1, resetSpring));
+        x.set(withSpring(0, resetSpring));
+        y.set(withSpring(0, resetSpring));
       }
     });
   const pan = Gesture.Pan()
@@ -79,12 +108,14 @@ function ZoomPhoto({
       );
     })
     .onEnd((event) => {
+      const travel = event.translationX + event.velocityX * 0.08;
       if (
         scale.get() <= 1 &&
-        Math.abs(event.translationX) > 64 &&
+        Math.abs(travel) > 64 &&
+        Math.abs(event.translationX) > 16 &&
         Math.abs(event.translationX) > Math.abs(event.translationY)
       )
-        scheduleOnRN(onSwipe, event.translationX < 0 ? 1 : -1);
+        scheduleOnRN(onSwipe, travel < 0 ? 1 : -1);
     });
   const transform = useAnimatedStyle(() => ({
     transform: [
@@ -109,6 +140,7 @@ function ZoomPhoto({
               width={width * 2}
               aspectRatio={width / frameHeight}
               fit="contain"
+              style={{ backgroundColor: colors.background }}
             />
           </Animated.View>
         </View>
@@ -125,16 +157,16 @@ function ZoomPhoto({
           label="Zoom in"
           variant="quiet"
           onPress={() => {
-            scale.set((value) => Math.min(4, value + 0.5));
+            scale.set(withSpring(Math.min(4, scale.get() + 0.5), resetSpring));
           }}
         />
         <Action
           label="Fit photo"
           variant="quiet"
           onPress={() => {
-            scale.set(1);
-            x.set(0);
-            y.set(0);
+            scale.set(withSpring(1, resetSpring));
+            x.set(withSpring(0, resetSpring));
+            y.set(withSpring(0, resetSpring));
           }}
         />
       </View>

@@ -32,6 +32,11 @@ export function ProfileFoundation() {
     gap: spacing.md,
   } as const;
   const heading = { ...typography.label, color: colors.muted };
+  const separator = {
+    height: StyleSheet.hairlineWidth,
+    backgroundColor: colors.line,
+    marginHorizontal: spacing.md,
+  };
 
   return (
     <ScrollView
@@ -73,13 +78,7 @@ export function ProfileFoundation() {
               testID="appearance-toggle"
             />
           </View>
-          <View
-            style={{
-              height: StyleSheet.hairlineWidth,
-              backgroundColor: colors.line,
-              marginHorizontal: spacing.md,
-            }}
-          />
+          <View style={separator} />
           <Pressable
             accessibilityRole="button"
             accessibilityState={{ selected: preference === "system" }}
@@ -99,44 +98,48 @@ export function ProfileFoundation() {
         <Text accessibilityRole="header" style={heading}>
           Support
         </Text>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/help")}
-          style={({ pressed }) => [group, row, { opacity: pressed ? 0.65 : 1 }]}
-        >
-          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
-            Help
-          </Text>
-          <Icon name="chevron" size={16} color={colors.muted} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          onPress={() => router.push("/merchandise")}
-          style={({ pressed }) => [group, row, { opacity: pressed ? 0.65 : 1 }]}
-        >
-          <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
-            Merchandise
-          </Text>
-          <Icon name="chevron" size={16} color={colors.muted} />
-        </Pressable>
-        <Pressable
-          accessibilityRole="link"
-          accessibilityLabel="Email support at Unlock Paradise"
-          onPress={() => {
-            setEmailError(false);
-            void Linking.openURL("mailto:support@unlockparadise.ph").catch(() =>
-              setEmailError(true),
-            );
-          }}
-          style={({ pressed }) => [group, row, { opacity: pressed ? 0.65 : 1 }]}
-        >
-          <Text
-            selectable
-            style={{ ...typography.body, color: colors.accent, flex: 1 }}
+        <View style={group}>
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/help")}
+            style={({ pressed }) => [row, { opacity: pressed ? 0.65 : 1 }]}
           >
-            support@unlockparadise.ph
-          </Text>
-        </Pressable>
+            <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
+              Help
+            </Text>
+            <Icon name="chevron" size={16} color={colors.muted} />
+          </Pressable>
+          <View style={separator} />
+          <Pressable
+            accessibilityRole="button"
+            onPress={() => router.push("/merchandise")}
+            style={({ pressed }) => [row, { opacity: pressed ? 0.65 : 1 }]}
+          >
+            <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
+              Merchandise
+            </Text>
+            <Icon name="chevron" size={16} color={colors.muted} />
+          </Pressable>
+          <View style={separator} />
+          <Pressable
+            accessibilityRole="link"
+            accessibilityLabel="Email support at Unlock Paradise"
+            onPress={() => {
+              setEmailError(false);
+              void Linking.openURL("mailto:support@unlockparadise.ph").catch(
+                () => setEmailError(true),
+              );
+            }}
+            style={({ pressed }) => [row, { opacity: pressed ? 0.65 : 1 }]}
+          >
+            <Text
+              selectable
+              style={{ ...typography.body, color: colors.accent, flex: 1 }}
+            >
+              support@unlockparadise.ph
+            </Text>
+          </Pressable>
+        </View>
         {emailError && (
           <Text
             accessibilityRole="alert"

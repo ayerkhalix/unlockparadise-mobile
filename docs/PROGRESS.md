@@ -1,6 +1,6 @@
 # Mobile implementation progress
 
-Active scope is S8 release preparation. A signed standalone Android staging beta is available for physical-device testing. MASTER_PROMPT.md remains the full specification.
+Active scope is the Apple-inspired finish after S8 release preparation. A locally signed Android staging build is available for physical-device testing. MASTER_PROMPT.md remains the full specification.
 
 | Slice | Implementation | Verification / next step |
 | --- | --- | --- |
@@ -15,6 +15,7 @@ Active scope is S8 release preparation. A signed standalone Android staging beta
 | S6 — Complete planner and Planner tips | Native library and trip forms, day management, stop reorder and move, area-scoped discovery and search, selected-day Mapbox route, local PDF export, and Planner tips | Real staging planner writes and website readback passed. Android exercised the library, add flow, and live route. See VERIFICATION.md for the remaining device matrix. |
 | S7 — Secondary parity and billing boundary | Native reviews, support and legal navigation, merchandise handoff, and membership status implemented | Staging review operations verified. Self-service deletion requires a backend lifecycle. Store purchases require store configuration and entitlement fulfillment. |
 | S8 — Release candidate | Internal preview. EAS environments, CI, production configuration check, Android permission exclusions, release guide, and a locally signed Android staging APK | The Android staging APK passed emulator smoke tests. Physical device checks and the iOS beta remain pending. See RELEASE.md and VERIFICATION.md. |
+| Additional finish | Refined action hierarchy, Map categories and previews, native gallery motion, planner stops and controls, welcome, Saved, Profile, and account screens | Android release-mode screen and journey evidence is in VERIFICATION.md. Review decisions and source guidance are in DECISIONS.md. |
 
 ## Resume instructions
 

@@ -139,6 +139,20 @@ function OwnedPicker({ owner, id }: { owner: string; id: string }) {
     place.data.data.place_areas.map(({ areas }) => areas.name),
   );
   const areaSlugs = place.data.data.place_areas.map(({ areas }) => areas.slug);
+  if (!areaSlugs.length)
+    return (
+      <View style={{ gap: spacing.sm }}>
+        <StatusPanel
+          title="Destination area unavailable"
+          message="Open an itinerary and use Add destination to find this place."
+        />
+        <Action
+          label="Open Trips"
+          style={{ alignSelf: "flex-start", marginHorizontal: spacing.page }}
+          onPress={() => router.navigate("/trips")}
+        />
+      </View>
+    );
   const rows = [
     ...new Map(
       library.data?.pages.flatMap((page) =>

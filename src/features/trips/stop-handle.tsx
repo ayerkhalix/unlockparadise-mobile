@@ -2,7 +2,9 @@ import { Gesture, GestureDetector } from "react-native-gesture-handler";
 import { scheduleOnRN } from "react-native-worklets";
 import {
   ReduceMotion,
-  withTiming,
+  cancelAnimation,
+  useSharedValue,
+  withSpring,
   type SharedValue,
 } from "react-native-reanimated";
 import { Pressable } from "react-native";
@@ -24,22 +26,29 @@ export function StopHandle({
   translation: SharedValue<number>;
 }) {
   const { colors } = useAppTheme();
+  const dragOrigin = useSharedValue(0);
   const pan = Gesture.Pan()
     .enabled(!disabled && Boolean(onDrag))
     .activateAfterLongPress(320)
     .onStart(() => {
+      cancelAnimation(translation);
+      dragOrigin.set(translation.get());
       scheduleOnRN(confirmStructure);
     })
     .onUpdate((event) => {
-      translation.set(Math.min(220, Math.max(-220, event.translationY)));
+      translation.set(
+        Math.min(220, Math.max(-220, dragOrigin.get() + event.translationY)),
+      );
     })
     .onEnd((event, success) => {
       if (onDrag && success) scheduleOnRN(onDrag, event.translationY);
     })
     .onFinalize(() => {
       translation.set(
-        withTiming(0, {
-          duration: 160,
+        withSpring(0, {
+          stiffness: 320,
+          damping: 32,
+          overshootClamping: true,
           reduceMotion: ReduceMotion.System,
         }),
       );
@@ -54,12 +63,13 @@ export function StopHandle({
         }
         disabled={disabled}
         onPress={onPress}
-        style={{
+        style={({ pressed }) => ({
           minWidth: 48,
           minHeight: 48,
           alignItems: "center",
           justifyContent: "center",
-        }}
+          opacity: pressed ? 0.65 : 1,
+        })}
       >
         <Icon name="more" size={18} color={colors.muted} />
       </Pressable>

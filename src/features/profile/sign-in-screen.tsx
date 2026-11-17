@@ -32,6 +32,7 @@ export function SignInScreen() {
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [message, setMessage] = useState("");
+  const [focusedField, setFocusedField] = useState<"email" | "password">();
   const finish = () => {
     if (navigation.isFocused()) {
       if (router.canGoBack()) router.back();
@@ -106,6 +107,8 @@ export function SignInScreen() {
   return (
     <ScrollView
       keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
       contentInsetAdjustmentBehavior="automatic"
       contentContainerStyle={{ padding: spacing.page, gap: spacing.md }}
     >
@@ -151,7 +154,12 @@ export function SignInScreen() {
               maxLength={254}
               editable={!busy}
               onSubmitEditing={() => passwordInput.current?.focus()}
-              style={inputStyle}
+              onFocus={() => setFocusedField("email")}
+              onBlur={() => setFocusedField(undefined)}
+              style={[
+                inputStyle,
+                focusedField === "email" && { borderColor: colors.accent },
+              ]}
             />
           </View>
           <View style={{ gap: spacing.xs }}>
@@ -172,7 +180,12 @@ export function SignInScreen() {
               maxLength={200}
               editable={!busy}
               onSubmitEditing={() => void signIn("email")}
-              style={inputStyle}
+              onFocus={() => setFocusedField("password")}
+              onBlur={() => setFocusedField(undefined)}
+              style={[
+                inputStyle,
+                focusedField === "password" && { borderColor: colors.accent },
+              ]}
             />
           </View>
           {!!message && (

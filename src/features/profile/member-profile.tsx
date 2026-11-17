@@ -122,12 +122,14 @@ export function MemberProfile() {
         <Action
           label="Membership details"
           variant="secondary"
+          align="leading"
           trailingIcon="chevron"
           onPress={() => router.push("/membership-details")}
         />
         <Action
           label="Account settings"
           variant="secondary"
+          align="leading"
           trailingIcon="chevron"
           onPress={() => router.push("/account-settings")}
         />
