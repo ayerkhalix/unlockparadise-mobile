@@ -17,6 +17,12 @@
         "foregroundImage": "./assets/brand/mark.png",
         "backgroundColor": "#081823"
       },
+      "blockedPermissions": [
+        "android.permission.CAMERA",
+        "android.permission.RECORD_AUDIO",
+        "android.permission.READ_EXTERNAL_STORAGE",
+        "android.permission.WRITE_EXTERNAL_STORAGE"
+      ],
       "predictiveBackGestureEnabled": true
     },
     "web": {

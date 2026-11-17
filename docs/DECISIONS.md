@@ -110,3 +110,9 @@ The review API does not currently include other authors' approved avatar IDs. Th
 Reports enter the established contact intake with the review reference. Hiding authors is local to the account on that device. Account Settings provides a support contact for deletion requests. Self-service requires an authenticated shared endpoint and lifecycle for record cleanup, required retention, and session revocation. These capabilities are prerequisites for a release verification pass.
 
 The merchandise entry opens the retailer's existing public pages in the default browser, preserving its collection photography, sizing, care, bag, and ordering status. Membership details use the existing entitlement API. Native payments require configured store products, agreed one-time access terms, and a verified server mechanism for purchase, restore, expiry, and revocation. [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) · [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111)
+
+## S8 release preparation
+
+The preview and production builds select separate EAS environments. The production build hook rejects the staging API and verifies the shape of the public credentials. The GitHub checks use the existing runtime and lockfile, generate Expo Router types, and export all three platforms.
+
+The system photo picker is the only profile photo entry point. Expo configuration removes camera, microphone, and broad external storage permissions from the Android manifest. The debug manifest still includes development tools. The store archive has its own permission and privacy-manifest inspection in [RELEASE.md](RELEASE.md).

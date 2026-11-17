@@ -4,7 +4,7 @@ Native iOS/Android app for Unlock Paradise, built with Expo SDK 58, React Native
 
 ## Current checkpoint
 
-Map supports area browsing, search, native destination previews, and a fitted gallery. Native email sign-in uses the shared account and entitlement system. Explorer+ members can use Bucketlist, Portfolio, and the initial trip planner. Profile includes name and photo editing, traveler preferences, and identity privacy.
+This repository is an internal preview. Map supports area browsing, search, native destination previews, and a fitted gallery. Native sign-in opens shared guides and reviews. Explorer+ members can use Bucketlist, Portfolio, and a trip planner with day routes and itinerary export. Profile includes photo editing, traveler preferences, and membership status.
 
 The guest API exposes public area coordinates, cards, and photos. Sign-in is required for full guides and exact destination coordinates. The public web preview shares the bundled welcome tour. First-time users can skip or complete it, and Profile → Help offers replay and Map tips. See [docs/VERIFICATION.md](docs/VERIFICATION.md) for verification and outstanding device coverage.
 
@@ -47,6 +47,8 @@ npx expo start --dev-client --localhost
 ```
 
 `eas.json` includes development, iOS simulator development, preview, and production profiles. Cloud builds require the owner's existing EAS account/project and public environment configuration; none is fabricated or provisioned here. Use `npx eas-cli@latest build --profile development --platform android` after that setup. Apple signing/store registration and production URL association remain external setup steps.
+
+See [release preparation](docs/RELEASE.md) for build environments, device verification, privacy information, and store prerequisites.
 
 ## Checks
 

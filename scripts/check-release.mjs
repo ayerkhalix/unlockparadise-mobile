@@ -13,7 +13,7 @@ for (const file of files) {
   if (!existsSync(file)) continue; // A staged/working-tree deletion is not a release input.
   if (/^(\.env(?!\.example)|artifacts\/|\.expo\/|node_modules\/)/.test(file))
     bad.push(file);
-  if (/\.(?:ts|tsx|js|mjs|json|md)$/.test(file)) {
+  if (/\.(?:ts|tsx|js|mjs|json|md|ya?ml)$/.test(file)) {
     const text = readFileSync(file, "utf8");
     if (
       /sb_secret_[A-Za-z0-9_-]{16,}|sk_live_[A-Za-z0-9]{12,}|postgres(?:ql)?:\/\/[^\s]+:[^\s]+@|eyJ[A-Za-z0-9_-]{30,}\.[A-Za-z0-9_-]{30,}\./.test(
