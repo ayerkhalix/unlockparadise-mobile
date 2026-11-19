@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Traveler badge refinement — 19 November 2026
+
+- Typecheck, lint, formatting, 40 tests, the read-only staging check, and Android, iOS, and web production exports passed. The six bundled font subsets cover every character in the current traveler title catalog.
+- The signed APK updated the Explorer+ demo session on the Android 16 emulator. Profile showed The Wildcard with all six motifs. Both collection tabs displayed traveler scenery before and after switching. The preferences preview rendered coast, river, mountain, culture, food, coffee, and a coast-and-river combination. The draft was discarded and the emulator returned to the stored Wildcard profile.
+- Screenshots, a river motion recording, and the signed APK are under ignored `artifacts/traveler-badges/`. Runtime checks in this pass used Android. iOS runtime and physical-device performance remain pending.
+
 ## Four-reference redesign — 19 November 2026
 
 - Typecheck, lint, 39 tests, formatting, release scan, and Android, iOS, and web production exports passed. The read-only staging check returned four areas and eight categories. Anonymous and invalid-token profile reads both returned 401.

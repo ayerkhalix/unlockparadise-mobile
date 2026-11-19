@@ -1,7 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { nearestSheetStop, sheetStops } from "../src/components/sheet-geometry";
-import { resolveTravelerTheme } from "../src/lib/traveler-theme";
+import { interestKeys } from "../src/lib/api/traveler";
+import {
+  resolveTravelerBadge,
+  resolveTravelerTheme,
+} from "../src/lib/traveler-theme";
 
 test("sheet detents stay ordered within the measured viewport", () => {
   for (const height of [320, 640, 880, 1100]) {
@@ -30,4 +34,25 @@ test("traveler scenery is stable for the same interests and neutral when absent"
   assert.equal(resolveTravelerTheme(["coffee"]), "cafe");
   assert.equal(resolveTravelerTheme(["food", "coffee"]), "cafe");
   assert.equal(resolveTravelerTheme(["culture"]), "culture");
+});
+
+test("traveler badges keep true interest mixes and reserve Wildcard for all six", () => {
+  assert.deepEqual(resolveTravelerBadge([...interestKeys].reverse()), {
+    kind: "wildcard",
+    title: "The Wildcard",
+    motifs: interestKeys,
+  });
+  assert.deepEqual(resolveTravelerBadge(["waterfall", "beach", "river"]), {
+    kind: "beach",
+    title: "Coast & Stream Chaser",
+    motifs: ["beach", "river"],
+  });
+  assert.deepEqual(resolveTravelerBadge(["nature"]), {
+    kind: "river",
+    title: "Wild Terrain Adventurer",
+    motifs: ["river", "mountain"],
+  });
+  assert.equal(resolveTravelerBadge(["food"]).kind, "food");
+  assert.equal(resolveTravelerBadge(["coffee"]).kind, "coffee");
+  assert.equal(resolveTravelerBadge(["unknown"]).kind, "neutral");
 });

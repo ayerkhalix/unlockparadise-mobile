@@ -12,32 +12,26 @@ import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { BrandHeader } from "@/components/brand-header";
 import { RoundAction } from "@/components/round-action";
-import { Icon, type IconName } from "@/components/icon";
+import { Icon } from "@/components/icon";
 import { StatusPanel } from "@/components/status-panel";
 import { ProfileAvatar } from "./avatar";
 import { ProfileCollection } from "./profile-collection";
 import { TravelerScenery } from "./traveler-scenery";
+import { TravelerIdentityBadge } from "./traveler-identity-badge";
 import { useCollection } from "@/features/saved/collection-queries";
-import { interestLabels, travelerTitle } from "@/lib/api/traveler";
+import { interestLabels } from "@/lib/api/traveler";
 import { resolveTravelerTheme, travelerThemes } from "@/lib/traveler-theme";
 import { useAccount } from "@/lib/query/provider";
 import { brand, radius, spacing, typography, useAppTheme } from "@/theme";
+import { travelerMotifIcons } from "@/theme/traveler-badges";
 import { useProfileWrite, useTraveler } from "./profile-queries";
-
-const symbols: Record<string, IconName> = {
-  beach: "beach",
-  river: "river",
-  mountain: "hike",
-  culture: "pin",
-  food: "food",
-  coffee: "coffee",
-};
 
 export function MemberProfile() {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const pageWidth = Math.min(width, 720);
+  const stackCollectionTabs = width < 480 && fontScale >= 1.7;
   const { profile, premium } = useAccount();
   const traveler = useTraveler();
   const bucket = useCollection("bucketlist", premium);
@@ -119,9 +113,7 @@ export function MemberProfile() {
               <EditorialTitle size="title" accessibilityRole="header">
                 {profile?.data.display_name}
               </EditorialTitle>
-              <EditorialTitle size="card" color={colors.accent}>
-                {travelerTitle(likes)}
-              </EditorialTitle>
+              <TravelerIdentityBadge interests={likes} />
               <View
                 style={{
                   flexDirection: "row",
@@ -180,7 +172,7 @@ export function MemberProfile() {
                   }}
                 >
                   <Icon
-                    name={symbols[key] ?? "compass"}
+                    name={travelerMotifIcons[key]}
                     size={14}
                     color={colors.accent}
                   />
@@ -346,45 +338,65 @@ export function MemberProfile() {
           <View
             accessibilityRole="tablist"
             style={{
-              flexDirection: "row",
+              flexDirection: stackCollectionTabs ? "column" : "row",
               padding: spacing.xs,
-              backgroundColor: colors.raised,
+              gap: spacing.xs,
+              backgroundColor: colors.background,
+              borderWidth: 1,
+              borderColor: colors.line,
               borderRadius: radius.pill,
             }}
           >
-            {(["bucketlist", "portfolio"] as const).map((option) => (
-              <Pressable
-                key={option}
-                accessibilityRole="tab"
-                accessibilityLabel={
-                  option === "bucketlist" ? "Bucketlist" : "Portfolio"
-                }
-                accessibilityState={{ selected: kind === option }}
-                onPress={() => {
-                  setKind(option);
-                  setChoosingFeature(false);
-                }}
-                style={({ pressed }) => ({
-                  flex: 1,
-                  minHeight: 48,
-                  alignItems: "center",
-                  justifyContent: "center",
-                  backgroundColor:
-                    kind === option ? colors.action : "transparent",
-                  borderRadius: radius.pill,
-                  opacity: pressed ? 0.75 : 1,
-                })}
-              >
-                <Text
-                  style={{
-                    ...typography.label,
-                    color: kind === option ? colors.onAction : colors.text,
+            {(["bucketlist", "portfolio"] as const).map((option) => {
+              const selected = kind === option;
+              const label =
+                option === "bucketlist" ? "Bucketlist" : "Portfolio";
+              const surface = selected ? colors.raised : colors.surface;
+              return (
+                <Pressable
+                  key={option}
+                  accessibilityRole="tab"
+                  accessibilityLabel={label}
+                  accessibilityState={{ selected }}
+                  onPress={() => {
+                    setKind(option);
+                    setChoosingFeature(false);
                   }}
+                  style={({ pressed }) => ({
+                    flex: stackCollectionTabs ? undefined : 1,
+                    minHeight: 48,
+                    paddingHorizontal: spacing.sm,
+                    paddingVertical: spacing.xs,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    backgroundColor: surface,
+                    borderWidth: 1,
+                    borderColor: selected ? colors.accent : colors.line,
+                    borderRadius: radius.pill,
+                    overflow: "hidden",
+                    opacity: pressed ? 0.75 : 1,
+                  })}
                 >
-                  {option === "bucketlist" ? "Bucketlist" : "Portfolio"}
-                </Text>
-              </Pressable>
-            ))}
+                  <TravelerScenery
+                    theme={theme}
+                    variant="collection-tab"
+                    surface={surface}
+                  />
+                  <Text
+                    style={{
+                      ...typography.label,
+                      color: colors.text,
+                      fontWeight: selected
+                        ? "700"
+                        : typography.label.fontWeight,
+                      textAlign: "center",
+                    }}
+                  >
+                    {label}
+                  </Text>
+                </Pressable>
+              );
+            })}
           </View>
           <View
             style={{

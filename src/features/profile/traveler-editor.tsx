@@ -3,7 +3,6 @@ import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Alert, Pressable, ScrollView, Text, View } from "react-native";
 import { Action } from "@/components/action";
-import { EditorialTitle } from "@/components/editorial-title";
 import { StatusPanel } from "@/components/status-panel";
 import { ApiError } from "@/lib/api/client";
 import { api, useAccount } from "@/lib/query/provider";
@@ -15,12 +14,12 @@ import {
   paceLabels,
   saveTraveler,
   styleLabels,
-  travelerTitle,
   type TravelAnswers,
   type TravelPreference,
 } from "@/lib/api/traveler";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { travelerKey, useTraveler } from "./profile-queries";
+import { TravelerIdentityBadge } from "./traveler-identity-badge";
 
 function Choices<K extends string>({
   title,
@@ -137,9 +136,7 @@ function TravelerForm({
     <ScrollView
       contentContainerStyle={{ padding: spacing.page, gap: spacing.lg }}
     >
-      <EditorialTitle size="display" accessibilityRole="header">
-        {travelerTitle(draft.interests)}
-      </EditorialTitle>
+      <TravelerIdentityBadge interests={draft.interests} heading />
       <Choices
         title="Interests"
         options={interestLabels}

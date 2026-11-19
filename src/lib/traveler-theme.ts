@@ -1,4 +1,20 @@
-import { interestKeys } from "./api/traveler";
+import {
+  interestKeys,
+  orderedTravelerInterests,
+  travelerTitle,
+  type TravelerInterest,
+} from "./api/traveler";
+
+export type TravelerBadgeKind = TravelerInterest | "wildcard" | "neutral";
+
+export function resolveTravelerBadge(interests: readonly string[]) {
+  const motifs = orderedTravelerInterests(interests);
+  const kind: TravelerBadgeKind =
+    motifs.length === interestKeys.length
+      ? "wildcard"
+      : (motifs[0] ?? "neutral");
+  return { title: travelerTitle(motifs), kind, motifs };
+}
 
 export type TravelerTheme =
   "beach" | "river" | "mountain" | "culture" | "cafe" | "neutral";
@@ -8,8 +24,7 @@ export type TravelerTheme =
 export function resolveTravelerTheme(
   interests: readonly string[] | undefined,
 ): TravelerTheme {
-  const selected = new Set(interests);
-  const first = interestKeys.find((key) => selected.has(key));
+  const [first] = orderedTravelerInterests(interests ?? []);
   if (first === "food" || first === "coffee") return "cafe";
   return first ?? "neutral";
 }

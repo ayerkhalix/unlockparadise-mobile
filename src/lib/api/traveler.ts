@@ -11,9 +11,8 @@ export const interestLabels = {
   food: "Food",
   coffee: "Coffee",
 } as const;
-export const interestKeys = Object.keys(
-  interestLabels,
-) as (keyof typeof interestLabels)[];
+export type TravelerInterest = keyof typeof interestLabels;
+export const interestKeys = Object.keys(interestLabels) as TravelerInterest[];
 const interest = z.enum(interestKeys);
 export const paceLabels = {
   slow: "Slow & Easy",
@@ -65,7 +64,7 @@ export const emptyTravelAnswers: TravelAnswers = {
   public_badges: false,
 };
 
-export function travelerTitle(selected: readonly string[]) {
+export function orderedTravelerInterests(selected: readonly string[]) {
   const keys = new Set(
     selected.flatMap((key) =>
       key === "island"
@@ -77,8 +76,13 @@ export function travelerTitle(selected: readonly string[]) {
             : [key],
     ),
   );
+  return interestKeys.filter((key) => keys.has(key));
+}
+
+export function travelerTitle(selected: readonly string[]) {
+  const keys = orderedTravelerInterests(selected);
   const mask = interestKeys.reduce(
-    (sum, key, index) => (keys.has(key) ? sum | (1 << index) : sum),
+    (sum, key, index) => (keys.includes(key) ? sum | (1 << index) : sum),
     0,
   );
   return names[String(mask) as keyof typeof names] ?? "Explorer";
