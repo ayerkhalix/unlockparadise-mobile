@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Traveler motion graphics — 19 November 2026
+
+- Typecheck, lint, formatting, 40 tests, the release scan, the read-only staging check, and Android, iOS, and web production exports passed. The Android release contains all 17 traveler SVG resources.
+- Android 16 rendered the six single-interest badges, the Explorer and Wildcard scenes, and the Coast & Stream preview. Bucketlist and Portfolio showed the same artwork and retained their selection controls. Changes in waterfall frames were measurable with motion enabled. The same area stayed still with Reduce Motion enabled. The draft was discarded and the original Android motion setting was restored.
+- The APK signature and ZIP alignment passed. The signed APK, screenshots, and waterfall recording are under ignored `artifacts/vector-badges/`. iOS verification covered export only.
+
 ## Web typography parity — 19 November 2026
 
 - Typecheck, lint, formatting, 40 tests, the release scan, read-only staging verification, and Android, iOS, and web production exports passed. The eight TrueType faces cover every character used in the current traveler titles.

@@ -1,9 +1,5 @@
 # Traveler scenery
 
-The bundled `palawan-scenes.png` atlas was generated for Unlock Paradise with OpenAI ImageGen on 19 November 2026. The PNG stores the original generation prompt in a text metadata field. It is decorative artwork for profile and collection surfaces.
+The eight SVG scenes in `scenes/` are drawn from vector paths. They are bundled with the app and share a 288 × 128 transparent canvas. They illustrate traveler interests. Destination photography comes from the catalog.
 
-The six scenes show shorelines, rivers, mountains, local waterfronts, food and coffee, and a neutral island horizon. Selection follows the existing travel interest bit order through `resolveTravelerTheme`. Food and coffee share a scene. Missing preferences use the neutral scene. No artwork is generated or fetched while the app runs.
-
-The eight badge scenes in `badges/` come from one original ImageGen atlas created for this app. The atlas was generated as a 1536 × 1024 image with two columns and four rows. The rows contain coast and waterfall, mountain and village, food and coffee, then Wildcard and neutral. Each JPEG is an exact 768 × 256 crop compressed for local use. These scenes are decorative illustrations. They do not identify catalog destinations.
-
-The scenic badges use the web nameplate typefaces from `assets/typography/`.
+`scenes/motion/` holds separate SVG layers for surf, falling water, pool ripples, mountain haze, lantern light, curling heat, and rising steam. Match the base scene's view box when adjusting a layer. `TravelerVectorScene` animates the layer's position and opacity for two cycles in the focused badge. Profile collection controls and panels use the still scenes. The badges use the web nameplate typefaces from `assets/typography/`.

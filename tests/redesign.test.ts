@@ -31,9 +31,10 @@ test("traveler scenery is stable for the same interests and neutral when absent"
   assert.equal(resolveTravelerTheme(["unknown"]), "neutral");
   assert.equal(resolveTravelerTheme(["mountain", "beach"]), "beach");
   assert.equal(resolveTravelerTheme(["beach", "mountain"]), "beach");
-  assert.equal(resolveTravelerTheme(["coffee"]), "cafe");
-  assert.equal(resolveTravelerTheme(["food", "coffee"]), "cafe");
+  assert.equal(resolveTravelerTheme(["coffee"]), "coffee");
+  assert.equal(resolveTravelerTheme(["food", "coffee"]), "food");
   assert.equal(resolveTravelerTheme(["culture"]), "culture");
+  assert.equal(resolveTravelerTheme([...interestKeys].reverse()), "wildcard");
 });
 
 test("traveler badges keep true interest mixes and reserve Wildcard for all six", () => {

@@ -376,11 +376,7 @@ export function MemberProfile() {
                     opacity: pressed ? 0.75 : 1,
                   })}
                 >
-                  <TravelerScenery
-                    theme={theme}
-                    variant="collection-tab"
-                    surface={surface}
-                  />
+                  <TravelerScenery theme={theme} variant="collection-tab" />
                   <Text
                     style={{
                       ...(selected ? typography.labelStrong : typography.label),

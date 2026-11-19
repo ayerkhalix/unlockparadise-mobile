@@ -1,15 +1,10 @@
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { Image } from "expo-image";
 import { useIsFocused } from "expo-router";
-import Animated from "react-native-reanimated";
+import { TravelerVectorScene } from "./traveler-vector-scene";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { resolveTravelerBadge } from "@/lib/traveler-theme";
 import { spacing, useAppTheme } from "@/theme";
-import {
-  badgeFrame,
-  travelerBadgeEffects,
-  travelerBadgeStyles,
-} from "@/theme/traveler-badges";
+import { badgeFrame, travelerBadgeStyles } from "@/theme/traveler-badges";
 import { travelerTypefaces } from "@/theme/typefaces";
 
 export function TravelerIdentityBadge({
@@ -54,32 +49,11 @@ export function TravelerIdentityBadge({
         importantForAccessibility="no-hide-descendants"
         style={StyleSheet.absoluteFill}
       >
-        <Image
-          source={design.image}
-          contentFit="cover"
-          contentPosition={{ left: "100%", top: design.y }}
-          transition={animate ? 120 : 0}
-          style={StyleSheet.absoluteFill}
+        <TravelerVectorScene
+          kind={kind}
+          animate={animate}
+          style={styles.artwork}
         />
-        {animate &&
-          travelerBadgeEffects[kind].map((effect, index) => (
-            <Animated.View
-              key={`${kind}:${index}`}
-              style={[
-                effect.region,
-                {
-                  position: "absolute",
-                  opacity: 0,
-                  experimental_backgroundImage: effect.gradient,
-                  animationName: effect.keyframes,
-                  animationDuration: effect.duration,
-                  animationDelay: index * 220,
-                  animationTimingFunction: "ease-in-out",
-                  animationIterationCount: 2,
-                },
-              ]}
-            />
-          ))}
         <View
           style={[
             StyleSheet.absoluteFill,
@@ -125,3 +99,13 @@ export function TravelerIdentityBadge({
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  artwork: {
+    position: "absolute",
+    top: 0,
+    right: 0,
+    bottom: 0,
+    width: "62%",
+  },
+});
