@@ -113,7 +113,6 @@ export function MemberProfile() {
               <EditorialTitle size="title" accessibilityRole="header">
                 {profile?.data.display_name}
               </EditorialTitle>
-              <TravelerIdentityBadge interests={likes} />
               <View
                 style={{
                   flexDirection: "row",
@@ -150,6 +149,7 @@ export function MemberProfile() {
               </View>
             </View>
           </View>
+          <TravelerIdentityBadge interests={likes} />
           {!!likes.length && (
             <View
               style={{

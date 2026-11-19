@@ -6,85 +6,98 @@ import type { TravelerBadgeKind } from "@/lib/traveler-theme";
 
 export const travelerBadgeFonts = {
   TravelerRiver: require("../../assets/traveler/fonts/River.ttf"),
-  TravelerMountain: require("../../assets/traveler/fonts/Mountain.ttf"),
   TravelerCulture: require("../../assets/traveler/fonts/Culture.ttf"),
   TravelerFood: require("../../assets/traveler/fonts/Food.ttf"),
-  TravelerCoffee: require("../../assets/traveler/fonts/Coffee.ttf"),
-  TravelerWildcard: require("../../assets/traveler/fonts/Wildcard.ttf"),
 };
 
+export const badgeFrame = {
+  width: 440,
+  minHeight: 62,
+  radius: 36,
+  ink: "#fff9ee",
+  scrim:
+    "linear-gradient(90deg, rgba(4,17,22,0.49) 0%, rgba(4,17,22,0.30) 57%, rgba(4,17,22,0) 100%)",
+  strongScrim:
+    "linear-gradient(90deg, rgba(4,17,22,0.72) 0%, rgba(4,17,22,0.60) 63%, rgba(4,17,22,0.34) 100%)",
+} as const;
+
 type BadgeStyle = {
-  // Ink, paper, and trim in each appearance.
-  light: readonly [string, string, string];
-  dark: readonly [string, string, string];
+  image: number;
+  y: `${number}%`;
+  night: string;
+  trim: string;
   font?: keyof typeof travelerBadgeFonts;
-  radius: number;
   size: number;
   tracking: number;
 };
 
 export const travelerBadgeStyles: Record<TravelerBadgeKind, BadgeStyle> = {
   beach: {
-    light: ["#11524d", "#e3f2e9", "#9bcbbb"],
-    dark: ["#b9eddb", "#143d39", "#437b70"],
-    radius: 15,
-    size: 18,
-    tracking: -0.4,
+    image: require("../../assets/traveler/badges/beach.jpg"),
+    y: "59%",
+    night: "#052b31",
+    trim: "#7be2dd",
+    size: 24,
+    tracking: -0.55,
   },
   river: {
-    light: ["#174763", "#e3f2f8", "#91becf"],
-    dark: ["#c1ecfc", "#142f43", "#416f8a"],
+    image: require("../../assets/traveler/badges/river.jpg"),
+    y: "53%",
+    night: "#071e2c",
+    trim: "#8bc9d8",
     font: "TravelerRiver",
-    radius: 13,
-    size: 17,
-    tracking: -0.4,
+    size: 22,
+    tracking: -0.65,
   },
   mountain: {
-    light: ["#35472a", "#e9eedd", "#a5b58a"],
-    dark: ["#dcebb6", "#303b29", "#6d7e53"],
-    font: "TravelerMountain",
-    radius: 6,
-    size: 22,
-    tracking: 0.45,
+    image: require("../../assets/traveler/badges/mountain.jpg"),
+    y: "53%",
+    night: "#12291e",
+    trim: "#bdcaa1",
+    size: 25,
+    tracking: -0.9,
   },
   culture: {
-    light: ["#6c312d", "#f7e7df", "#d5a098"],
-    dark: ["#f7c7b9", "#422d30", "#875f5a"],
+    image: require("../../assets/traveler/badges/culture.jpg"),
+    y: "51%",
+    night: "#27170f",
+    trim: "#ecbd8b",
     font: "TravelerCulture",
-    radius: 8,
-    size: 21,
-    tracking: 0,
+    size: 25,
+    tracking: -0.45,
   },
   food: {
-    light: ["#68431f", "#f7eddb", "#d8b881"],
-    dark: ["#f5d6a1", "#423523", "#927748"],
+    image: require("../../assets/traveler/badges/food.jpg"),
+    y: "59%",
+    night: "#2d190c",
+    trim: "#ecc583",
     font: "TravelerFood",
-    radius: 17,
-    size: 17,
-    tracking: -0.4,
+    size: 22,
+    tracking: -0.62,
   },
   coffee: {
-    light: ["#533a36", "#f1e8df", "#c9aea0"],
-    dark: ["#e9cec0", "#372b2b", "#826764"],
-    font: "TravelerCoffee",
-    radius: 9,
-    size: 15,
-    tracking: -0.55,
+    image: require("../../assets/traveler/badges/coffee.jpg"),
+    y: "61%",
+    night: "#2a190f",
+    trim: "#dcbca2",
+    size: 24,
+    tracking: -0.25,
   },
   wildcard: {
-    light: ["#33452e", "#eef0df", "#a7b493"],
-    dark: ["#f2e4b4", "#27352c", "#75866a"],
-    font: "TravelerWildcard",
-    radius: 12,
-    size: 18,
-    tracking: -0.55,
+    image: require("../../assets/traveler/badges/wildcard.jpg"),
+    y: "56%",
+    night: "#092a31",
+    trim: "#ebcf93",
+    size: 25,
+    tracking: 0.1,
   },
   neutral: {
-    light: ["#40596a", "#ecf2f4", "#c3d2da"],
-    dark: ["#c8dae3", "#213642", "#526b79"],
-    radius: 10,
-    size: 17,
-    tracking: 0,
+    image: require("../../assets/traveler/badges/neutral.jpg"),
+    y: "61%",
+    night: "#151e35",
+    trim: "#b7bad9",
+    size: 24,
+    tracking: -0.32,
   },
 };
 
@@ -97,57 +110,90 @@ export const travelerMotifIcons = {
   coffee: "coffee",
 } satisfies Record<TravelerInterest, IconName>;
 
-export const travelerMotifMotion = {
-  beach: {
-    duration: 2200,
-    frames: {
-      from: { transform: [{ rotate: "0deg" }] },
-      "32%": { transform: [{ rotate: "-11deg" }] },
-      "68%": { transform: [{ rotate: "8deg" }] },
-      to: { transform: [{ rotate: "0deg" }] },
+function drift(
+  x: number,
+  y: number,
+  peak: number,
+): CSSAnimationKeyframes<ViewStyle> {
+  return {
+    from: { opacity: 0, transform: [{ translateX: 0 }, { translateY: 0 }] },
+    "48%": { opacity: peak },
+    to: { opacity: 0, transform: [{ translateX: x }, { translateY: y }] },
+  };
+}
+
+type ScenicEffect = {
+  region: ViewStyle;
+  gradient: string;
+  duration: number;
+  keyframes: CSSAnimationKeyframes<ViewStyle>;
+};
+
+const surf: ScenicEffect = {
+  region: { left: "52%", right: "4%", top: "59%", height: "27%" },
+  gradient:
+    "linear-gradient(168deg, transparent 29%, rgba(153,249,255,0.4) 48%, transparent 68%)",
+  duration: 2450,
+  keyframes: drift(14, 8, 0.76),
+};
+const waterfall: ScenicEffect = {
+  region: { left: "75%", right: "8%", top: "0%", height: "66%" },
+  gradient:
+    "linear-gradient(112deg, transparent 27%, rgba(204,247,255,0.54) 47%, transparent 68%)",
+  duration: 1580,
+  keyframes: drift(-5, 20, 0.82),
+};
+const steam: ScenicEffect = {
+  region: { left: "69%", right: "9%", top: "18%", height: "43%" },
+  gradient:
+    "linear-gradient(105deg, transparent 32%, rgba(255,235,206,0.31) 49%, transparent 70%)",
+  duration: 2700,
+  keyframes: drift(5, -19, 0.88),
+};
+const lantern: ScenicEffect = {
+  region: { left: "66%", right: "8%", top: "8%", height: "52%" },
+  gradient:
+    "linear-gradient(115deg, transparent 30%, rgba(255,182,102,0.30) 49%, transparent 64%)",
+  duration: 2250,
+  keyframes: drift(3, 0, 0.81),
+};
+
+export const travelerBadgeEffects: Record<
+  TravelerBadgeKind,
+  readonly ScenicEffect[]
+> = {
+  beach: [surf],
+  river: [
+    waterfall,
+    { ...surf, duration: 2300, keyframes: drift(11, 2, 0.47) },
+  ],
+  mountain: [
+    {
+      region: { left: "47%", right: "4%", top: "31%", height: "30%" },
+      gradient:
+        "linear-gradient(175deg, transparent 22%, rgba(225,212,170,0.29) 51%, transparent 77%)",
+      duration: 3400,
+      keyframes: drift(19, -4, 0.78),
     },
-  },
-  river: {
-    duration: 1600,
-    frames: {
-      from: { transform: [{ translateX: -15 }] },
-      to: { transform: [{ translateX: 0 }] },
+  ],
+  culture: [lantern],
+  food: [
+    {
+      ...steam,
+      region: { left: "68%", right: "4%", top: "23%", height: "44%" },
     },
-  },
-  mountain: {
-    duration: 1750,
-    frames: {
-      from: { transform: [{ translateY: 0 }] },
-      "42%": { transform: [{ translateY: -4 }] },
-      to: { transform: [{ translateY: 0 }] },
+  ],
+  coffee: [steam],
+  wildcard: [
+    { ...surf, duration: 2700 },
+    {
+      ...waterfall,
+      region: { left: "69%", right: "17%", top: "18%", height: "44%" },
     },
-  },
-  culture: {
-    duration: 1200,
-    frames: {
-      from: { opacity: 1, transform: [{ scale: 1 }] },
-      "34%": { opacity: 0.62, transform: [{ scale: 0.82 }] },
-      "58%": { opacity: 1, transform: [{ scale: 1.08 }] },
-      to: { opacity: 1, transform: [{ scale: 1 }] },
+    {
+      ...lantern,
+      region: { left: "82%", right: "2%", top: "37%", height: "36%" },
     },
-  },
-  food: {
-    duration: 1900,
-    frames: {
-      from: { transform: [{ rotate: "0deg" }] },
-      "48%": { transform: [{ rotate: "17deg" }] },
-      to: { transform: [{ rotate: "0deg" }] },
-    },
-  },
-  coffee: {
-    duration: 1700,
-    frames: {
-      from: { opacity: 0.32, transform: [{ translateY: 2 }] },
-      "45%": { opacity: 1 },
-      to: { opacity: 0.32, transform: [{ translateY: -3 }] },
-    },
-  },
-} satisfies Record<
-  TravelerInterest,
-  { duration: number; frames: CSSAnimationKeyframes<ViewStyle> }
->;
+  ],
+  neutral: [],
+};

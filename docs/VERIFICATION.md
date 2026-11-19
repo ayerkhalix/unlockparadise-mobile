@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Scenic traveler badges — 19 November 2026
+
+- Typecheck, lint, formatting, 40 tests, the release scan, the read-only staging check, and the Android, iOS, and web exports passed. Android release packaging, signature verification, and ZIP alignment passed.
+- The signed APK rendered all six scenic badges, Coast & Stream Chaser, and the saved Wildcard on the Android 16 emulator. Bucketlist and Portfolio retained their illustrated backgrounds and changed selection normally. The preferences draft was discarded after capturing the badge previews and waterfall animation.
+- The signed APK, screenshots, and motion recording are under ignored `artifacts/scenic-badges/`. iOS verification covered export only.
+
 ## Traveler badge refinement — 19 November 2026
 
 - Typecheck, lint, formatting, 40 tests, the read-only staging check, and Android, iOS, and web production exports passed. The six bundled font subsets cover every character in the current traveler title catalog.
