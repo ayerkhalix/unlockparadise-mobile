@@ -8,7 +8,7 @@ import {
 } from "react-native";
 import { Icon, type IconName } from "@/components/icon";
 import type { MapMetadata } from "@/lib/api/contracts";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 const categoryIcons: Record<string, IconName> = {
   beaches: "beach",
@@ -31,7 +31,7 @@ export function CategoryDock({
   selected: string;
   onSelect: (slug: string) => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
   const tileWidth = Math.max(
     65 * Math.min(fontScale, 2),
@@ -98,9 +98,7 @@ export function CategoryDock({
             <Text
               numberOfLines={1}
               style={{
-                fontSize: 13,
-                lineHeight: 18,
-                fontWeight: active ? "700" : "500",
+                ...(active ? typography.captionStrong : typography.caption),
                 color: active ? colors.accent : colors.muted,
               }}
             >
@@ -122,7 +120,7 @@ export function AreaPicker({
   selected: string;
   onSelect: (slug: string) => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <ScrollView
       style={{ flexShrink: 1 }}

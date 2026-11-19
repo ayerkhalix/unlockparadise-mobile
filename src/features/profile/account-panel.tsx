@@ -8,14 +8,14 @@ import { membershipsSchema } from "@/lib/api/account";
 import { openAccountWebsite } from "@/lib/auth/actions";
 import { supabase } from "@/lib/auth/supabase";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 export function AccountPanel({
   membershipOnly = false,
 }: {
   membershipOnly?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const {
     identity,
     restoring,

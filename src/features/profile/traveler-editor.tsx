@@ -17,7 +17,7 @@ import {
   type TravelAnswers,
   type TravelPreference,
 } from "@/lib/api/traveler";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { travelerKey, useTraveler } from "./profile-queries";
 import { TravelerIdentityBadge } from "./traveler-identity-badge";
 
@@ -32,7 +32,7 @@ function Choices<K extends string>({
   selected: readonly K[];
   onChoose: (key: K) => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <View style={{ gap: spacing.sm }}>
       <Text
@@ -127,7 +127,7 @@ function TravelerForm({
   base: TravelPreference | null;
   current: TravelPreference | null;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const [draft, setDraft] = useState<TravelAnswers>(base ?? emptyTravelAnswers);
   const [version, setVersion] = useState(base?.version ?? 0);
   const { write, busy, error } = useTravelerWrite();

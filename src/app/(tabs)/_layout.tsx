@@ -3,7 +3,7 @@ import { isLiquidGlassAvailable } from "expo-glass-effect";
 import { DynamicColorIOS, Platform } from "react-native";
 import { palette, useAppTheme } from "@/theme";
 export default function TabsLayout() {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const systemGlass = Platform.OS === "ios" && isLiquidGlassAvailable();
   const tint = systemGlass
     ? DynamicColorIOS({
@@ -19,8 +19,8 @@ export default function TabsLayout() {
       tintColor={tint}
       iconColor={{ default: inactive, selected: tint }}
       labelStyle={{
-        default: { color: inactive },
-        selected: { color: tint },
+        default: { color: inactive, fontFamily: typography.caption.fontFamily },
+        selected: { color: tint, fontFamily: typography.caption.fontFamily },
       }}
       labelVisibilityMode="labeled"
       backgroundColor={colors.surface}

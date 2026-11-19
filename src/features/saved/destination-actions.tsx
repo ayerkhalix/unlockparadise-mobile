@@ -2,7 +2,7 @@ import { Alert, Text, View } from "react-native";
 import { useState } from "react";
 import { Action } from "@/components/action";
 import type { CollectionOperation } from "@/lib/api/collections";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 import { useCollection, useCollectionAction } from "./collection-queries";
 
 export function DestinationCollectionActions({
@@ -14,7 +14,7 @@ export function DestinationCollectionActions({
   verifiedGuide: boolean;
   compact?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const bucket = useCollection("bucketlist");
   const portfolio = useCollection("portfolio", verifiedGuide);
   const action = useCollectionAction();

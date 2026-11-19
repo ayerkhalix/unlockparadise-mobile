@@ -11,14 +11,7 @@ import Animated, {
 } from "react-native-reanimated";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
-import {
-  brand,
-  radius,
-  spacing,
-  tutorialMotion,
-  typography,
-  useAppTheme,
-} from "@/theme";
+import { brand, radius, spacing, tutorialMotion, useAppTheme } from "@/theme";
 
 const islandPhoto = require("../../../assets/welcome/palawan-islands.webp");
 const outline = require("../../../assets/brand/palawan.svg");
@@ -49,7 +42,7 @@ export function WelcomeArt({
   focused: boolean;
   reduceMotion?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const progress = useSharedValue(0);
   const played = useRef(false);
   useEffect(() => {

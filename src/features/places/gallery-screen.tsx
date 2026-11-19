@@ -17,7 +17,7 @@ import { StatusPanel } from "@/components/status-panel";
 import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
 import { usePlaceDetail, usePublicSummary } from "./queries";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 
 const resetSpring = {
   stiffness: 300,
@@ -207,7 +207,7 @@ export function GalleryScreen() {
   );
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const index = Math.min(page, Math.max(0, photos.length - 1));
   const next = (direction: number) =>
     setPage((value) =>

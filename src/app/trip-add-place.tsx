@@ -16,7 +16,7 @@ import {
   tripKey,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "@/features/trips/access";
 import {
   includesStop,
@@ -36,7 +36,7 @@ function ChooseDay({
   place: string;
   areaSlugs: string[];
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const trip = useQuery({
     queryKey: tripKey(owner, tripId),
     queryFn: ({ signal }) => getTrip(api, owner, tripId, signal),
@@ -96,7 +96,7 @@ function ChooseDay({
 }
 
 function OwnedPicker({ owner, id }: { owner: string; id: string }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const [selected, select] = useState<string>();
   const place = useQuery({

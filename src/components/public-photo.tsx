@@ -13,7 +13,7 @@ import { preparedWidth, publicImageUrl } from "@/lib/media/public-image";
 import { protectedImageLocation } from "@/lib/media/protected-image";
 import { api, useAccount } from "@/lib/query/provider";
 import { useQuery } from "@tanstack/react-query";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 
 type PhotoProps = {
   source?: string;
@@ -109,7 +109,7 @@ function PhotoFrame({
   cachePolicy: "none" | "memory" | "memory-disk";
   loading?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const [failed, setFailed] = useState<string | null>(null);
   return (
     <View

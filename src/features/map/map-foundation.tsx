@@ -49,14 +49,7 @@ import {
   useMapCatalog,
   usePlaces,
 } from "@/features/places/queries";
-import {
-  brand,
-  floating,
-  radius,
-  spacing,
-  typography,
-  useAppTheme,
-} from "@/theme";
+import { brand, floating, radius, spacing, useAppTheme } from "@/theme";
 import type { PublicPlace } from "@/lib/api/places";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { nextTutorialStep } from "@/lib/tutorial/controller";
@@ -75,7 +68,7 @@ const supportsGlass =
   isLiquidGlassAvailable();
 
 export function MapFoundation() {
-  const { colors, scheme } = useAppTheme();
+  const { colors, scheme, typography } = useAppTheme();
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -668,8 +661,7 @@ export function MapFoundation() {
           <Icon name="pin" color={colors.accent} size={17} />
           <Text
             style={{
-              ...typography.body,
-              fontWeight: "600",
+              ...typography.bodyEmphasis,
               color: colors.text,
               flex: 1,
             }}

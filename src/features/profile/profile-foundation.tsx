@@ -8,10 +8,10 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { AccountPanel } from "./account-panel";
 import { MemberProfile } from "./member-profile";
 import { TravelerScenery } from "./traveler-scenery";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 export function ProfileFoundation() {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { verifiedOwner, identity } = useAccount();
   const insets = useSafeAreaInsets();
   if (verifiedOwner) return <MemberProfile key={verifiedOwner} />;

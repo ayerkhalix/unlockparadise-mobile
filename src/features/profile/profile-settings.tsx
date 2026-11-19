@@ -15,10 +15,11 @@ import { Icon } from "@/components/icon";
 import { AccountPanel } from "./account-panel";
 import { Action } from "@/components/action";
 import { useAccount } from "@/lib/query/provider";
-import { useAppTheme, spacing, typography, radius } from "@/theme";
+import { useAppTheme, spacing, radius } from "@/theme";
 
 export function ProfileSettings() {
-  const { colors, scheme, preference, setPreference } = useAppTheme();
+  const { colors, scheme, preference, setPreference, typography } =
+    useAppTheme();
   const insets = useSafeAreaInsets();
   const { identity, verifiedOwner } = useAccount();
   const [emailError, setEmailError] = useState(false);

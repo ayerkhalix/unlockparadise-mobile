@@ -4,7 +4,7 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { TripPhoto } from "@/features/trips/trip-photo";
 import type { CollectionEntry } from "@/lib/api/collections";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 export function CollectionCard({
   item,
@@ -23,7 +23,7 @@ export function CollectionCard({
   busy?: boolean;
   compact?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
   const inline =
     !compact && !!(onRemove || onFeature) && width >= 390 && fontScale < 1.35;

@@ -1,6 +1,6 @@
 import { ActivityIndicator, Text, View } from "react-native";
 import { Action } from "./action";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 
 export function StatusPanel({
   title,
@@ -15,7 +15,7 @@ export function StatusPanel({
   onRetry?: () => void;
   inset?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <View
       accessibilityLiveRegion="polite"

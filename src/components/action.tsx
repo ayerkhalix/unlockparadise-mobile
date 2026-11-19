@@ -6,7 +6,7 @@ import {
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { useAppTheme, spacing, radius, typography } from "@/theme";
+import { useAppTheme, spacing, radius } from "@/theme";
 import { Icon, type IconName } from "./icon";
 export function Action({
   label,
@@ -29,7 +29,7 @@ export function Action({
   align?: "center" | "leading";
   displayLabel?: string;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const ink = variant === "primary" ? colors.onAction : colors.accent;
   const filled = variant === "primary";
   const outlined = variant === "secondary";

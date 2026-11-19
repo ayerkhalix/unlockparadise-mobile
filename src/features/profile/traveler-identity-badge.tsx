@@ -1,5 +1,4 @@
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
-import { useFonts } from "expo-font";
 import { Image } from "expo-image";
 import { useIsFocused } from "expo-router";
 import Animated from "react-native-reanimated";
@@ -9,9 +8,9 @@ import { spacing, useAppTheme } from "@/theme";
 import {
   badgeFrame,
   travelerBadgeEffects,
-  travelerBadgeFonts,
   travelerBadgeStyles,
 } from "@/theme/traveler-badges";
+import { travelerTypefaces } from "@/theme/typefaces";
 
 export function TravelerIdentityBadge({
   interests,
@@ -20,11 +19,10 @@ export function TravelerIdentityBadge({
   interests: readonly string[];
   heading?: boolean;
 }) {
-  const { editorial, scheme } = useAppTheme();
+  const { fontsReady, scheme, typography } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const focused = useIsFocused();
   const { reduceMotion, screenReader } = useAccessibilityPreferences();
-  const [fontsReady] = useFonts(travelerBadgeFonts);
   const { kind, motifs, title } = resolveTravelerBadge(interests);
   const design = travelerBadgeStyles[kind];
   const accent =
@@ -106,13 +104,17 @@ export function TravelerIdentityBadge({
       </View>
       <Text
         accessibilityRole={heading ? "header" : undefined}
+        accessibilityLabel={title}
         style={{
+          ...(fontsReady && design.font
+            ? { fontFamily: travelerTypefaces[design.font] }
+            : typography.heading),
           color: badgeFrame.ink,
           maxWidth: wideTitle ? "100%" : "82%",
-          fontFamily: (fontsReady && design.font) || editorial,
           fontSize: design.size,
           lineHeight: Math.ceil(design.size * 1.2),
           letterSpacing: design.tracking,
+          textTransform: design.uppercase ? "uppercase" : "none",
           textShadowColor: "rgba(0,0,0,0.72)",
           textShadowOffset: { width: 0, height: 1 },
           textShadowRadius: 4,

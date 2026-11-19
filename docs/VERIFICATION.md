@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Web typography parity — 19 November 2026
+
+- Typecheck, lint, formatting, 40 tests, the release scan, read-only staging verification, and Android, iOS, and web production exports passed. The eight TrueType faces cover every character used in the current traveler titles.
+- The signed APK rendered the Quicksand wordmark, Outfit headings, and Open Sans copy on Android 16. The traveler preferences preview showed Satisfy, Cormorant Garamond, and Barlow Condensed in their web roles. Map, Trips, Profile, native settings, and the scenic badges remained accessible. Profile rendered at 1.6 text scale. The emulator's original setting and Explorer+ profile were restored, and the preferences draft was discarded.
+- APK, captures, and checksum are under ignored `artifacts/web-typefaces/`. The APK signature and ZIP alignment passed. iOS verification covered export only.
+
 ## Scenic traveler badges — 19 November 2026
 
 - Typecheck, lint, formatting, 40 tests, the release scan, the read-only staging check, and the Android, iOS, and web exports passed. Android release packaging, signature verification, and ZIP alignment passed.

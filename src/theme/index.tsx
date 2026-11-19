@@ -1,7 +1,12 @@
 import { createContext, use, useState, type PropsWithChildren } from "react";
-import { Platform, useColorScheme } from "react-native";
+import { useColorScheme } from "react-native";
 import { useFonts } from "expo-font";
 import Storage from "@/lib/startup/settings-storage";
+import {
+  platformTypography,
+  webTypefaceAssets,
+  webTypography,
+} from "./typefaces";
 
 export const spacing = {
   xs: 4,
@@ -11,13 +16,6 @@ export const spacing = {
   lg: 24,
   xl: 32,
   xxl: 48,
-} as const;
-export const typography = {
-  title: { fontSize: 28, fontWeight: "700" as const, lineHeight: 34 },
-  section: { fontSize: 21, fontWeight: "600" as const, lineHeight: 28 },
-  body: { fontSize: 16, lineHeight: 24 },
-  label: { fontSize: 14, fontWeight: "600" as const, lineHeight: 20 },
-  caption: { fontSize: 13, lineHeight: 19 },
 } as const;
 export const radius = { control: 14, card: 16, sheet: 24, pill: 999 } as const;
 export const motion = {
@@ -83,7 +81,8 @@ const ThemeContext = createContext<{
   colors: typeof palette.light | typeof palette.dark;
   preference: Appearance;
   setPreference: (value: Appearance) => void;
-  editorial: string;
+  fontsReady: boolean;
+  typography: typeof webTypography;
 } | null>(null);
 
 export function AppThemeProvider({
@@ -91,9 +90,7 @@ export function AppThemeProvider({
   initialPreference = "system",
 }: PropsWithChildren<{ initialPreference?: Appearance }>) {
   const system = useColorScheme();
-  const [fontReady] = useFonts({
-    ParadiseSerif: require("../../assets/brand/SourceSerif4-Semibold.otf"),
-  });
+  const [fontsReady] = useFonts(webTypefaceAssets);
   const [preference, setPreferenceState] =
     useState<Appearance>(initialPreference);
   const setPreference = (value: Appearance) => {
@@ -113,11 +110,8 @@ export function AppThemeProvider({
         colors: palette[scheme],
         preference,
         setPreference,
-        editorial: fontReady
-          ? "ParadiseSerif"
-          : Platform.OS === "ios"
-            ? "Georgia"
-            : "serif",
+        fontsReady,
+        typography: fontsReady ? webTypography : platformTypography,
       }}
     >
       {children}

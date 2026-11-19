@@ -18,7 +18,7 @@ import {
   type CollectionEntry,
 } from "@/lib/api/collections";
 import { useAccount } from "@/lib/query/provider";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 import { CollectionCard } from "./collection-card";
 import { TravelerScenery } from "@/features/profile/traveler-scenery";
 import {
@@ -31,7 +31,7 @@ import { useCollection, useCollectionAction } from "./collection-queries";
 const labels = { bucketlist: "Bucketlist", portfolio: "Portfolio" };
 
 function CollectionList({ kind }: { kind: Collection }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { profile } = useAccount();
   const query = useCollection(kind);
   const { busy, error, change } = useCollectionAction();
@@ -166,7 +166,7 @@ function CollectionList({ kind }: { kind: Collection }) {
 }
 
 export function SavedScreen() {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const insets = useSafeAreaInsets();
   const params = useLocalSearchParams<{ collection?: string }>();
   const kind = params.collection === "portfolio" ? "portfolio" : "bucketlist";

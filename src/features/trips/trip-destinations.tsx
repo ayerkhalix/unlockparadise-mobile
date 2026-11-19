@@ -32,7 +32,7 @@ import {
   type Trip,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { confirmStructure } from "./trip-feedback";
 import { TripPhoto } from "./trip-photo";
@@ -135,7 +135,7 @@ function Catalog({
   initialDay?: string;
   explore: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");

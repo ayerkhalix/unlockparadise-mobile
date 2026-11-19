@@ -5,10 +5,10 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { mapGuide, mapTips } from "@/features/map/map-guide";
 import { plannerGuide } from "@/features/trips/planner-tips";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 export default function FeatureTips() {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { screenReader } = useAccessibilityPreferences();
   return (
     <ScrollView

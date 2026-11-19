@@ -15,7 +15,7 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { StatusPanel } from "@/components/status-panel";
 import { openAccountWebsite } from "@/lib/auth/actions";
 import { useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { ProfileAvatar } from "./avatar";
 import { AccountPanel } from "./account-panel";
 import {
@@ -26,7 +26,7 @@ import {
 import { useTravelerWrite } from "./traveler-editor";
 
 function AccountSettingsForm({ currentName }: { currentName: string }) {
-  const { colors, scheme } = useAppTheme();
+  const { colors, scheme, typography } = useAppTheme();
   const [name, setName] = useState(currentName);
   const [photo, setPhoto] = useState<ImagePickerAsset>();
   const [notice, setNotice] = useState("");

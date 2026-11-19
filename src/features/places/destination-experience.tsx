@@ -15,7 +15,7 @@ import { PublicPhoto, ProtectedPhoto } from "@/components/public-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { PhotoShade } from "@/components/photo-shade";
-import { brand, spacing, typography, useAppTheme } from "@/theme";
+import { brand, spacing, useAppTheme } from "@/theme";
 import { config } from "@/lib/api/config";
 
 export function DestinationExperience({
@@ -50,7 +50,7 @@ export function DestinationExperience({
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const sheet = useRef<SheetControl>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [section, setSection] = useState("Overview");

@@ -23,7 +23,7 @@ import { guideText } from "@/lib/media/guide-text";
 import { usePlaceDetail, usePublicSummary } from "./queries";
 import { DestinationExperience } from "./destination-experience";
 import { DestinationCollectionActions } from "@/features/saved/destination-actions";
-import { brand, radius, spacing, typography, useAppTheme } from "@/theme";
+import { brand, radius, spacing, useAppTheme } from "@/theme";
 
 export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   const params = useLocalSearchParams<{ id: string; planner?: string }>();
@@ -31,7 +31,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
     typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
       ? params.id
       : "";
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { identity, restoring, premium, verifiedOwner, checking, retry } =

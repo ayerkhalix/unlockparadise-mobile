@@ -3,11 +3,11 @@ import { Pressable, ScrollView, Text, View } from "react-native";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import type { TripStop } from "@/lib/api/trips";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { RouteMap } from "./route-map";
 
 export function TripRoute({ stops }: { stops: TripStop[] }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const points = stops.flatMap((stop, index) =>
     stop.place?.coordinates
       ? [{ number: index + 1, coordinates: stop.place.coordinates }]

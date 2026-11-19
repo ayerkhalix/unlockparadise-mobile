@@ -3,7 +3,7 @@ import { useState } from "react";
 import { Platform, Text, View } from "react-native";
 import { Action } from "@/components/action";
 import type { StopDraft } from "@/lib/api/trips";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 import { clockLabel, timeError } from "./model";
 
 type TimeField = "start_time" | "end_time";
@@ -33,7 +33,7 @@ export function TimeEditor({
   draft: StopDraft;
   onChange: (changes: Partial<StopDraft>) => void;
 }) {
-  const { colors, scheme } = useAppTheme();
+  const { colors, scheme, typography } = useAppTheme();
   const [field, setField] = useState<TimeField>();
   const error = timeError(draft.start_time, draft.end_time);
   return (

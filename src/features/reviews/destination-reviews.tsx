@@ -35,7 +35,7 @@ import { travelerBadgeTitle } from "@/lib/api/traveler";
 import { authStorage, getAccessToken, supabase } from "@/lib/auth/supabase";
 import { guideText } from "@/lib/media/guide-text";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { ReviewEditor } from "./review-editor";
 import { draftKey, hiddenAuthors, saveHiddenAuthors } from "./review-storage";
 
@@ -67,7 +67,7 @@ function ReviewCard({
   onMenu: () => void;
   onLike: () => void;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const [failed, setFailed] = useState(false);
   const name = review.author_name.trim() || "Explorer";
   const body = guideText(review.body);
@@ -220,7 +220,7 @@ function ReviewFeed({
   place: string;
   title: string;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { top, bottom } = useSafeAreaInsets();
   const { identity, premium, profile } = useAccount();
   const queryClient = useQueryClient();

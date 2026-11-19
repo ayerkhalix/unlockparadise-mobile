@@ -1,10 +1,10 @@
 import { ScrollView, Text } from "react-native";
 import { EditorialTitle } from "@/components/editorial-title";
 import { WebsiteAction } from "@/features/profile/website-action";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 
 export default function Merchandise() {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <ScrollView
       contentContainerStyle={{ padding: spacing.page, gap: spacing.md }}

@@ -3,12 +3,7 @@ import type { CSSAnimationKeyframes } from "react-native-reanimated";
 import type { IconName } from "@/components/icon";
 import type { TravelerInterest } from "@/lib/api/traveler";
 import type { TravelerBadgeKind } from "@/lib/traveler-theme";
-
-export const travelerBadgeFonts = {
-  TravelerRiver: require("../../assets/traveler/fonts/River.ttf"),
-  TravelerCulture: require("../../assets/traveler/fonts/Culture.ttf"),
-  TravelerFood: require("../../assets/traveler/fonts/Food.ttf"),
-};
+import { travelerTypefaces } from "./typefaces";
 
 export const badgeFrame = {
   width: 440,
@@ -26,7 +21,8 @@ type BadgeStyle = {
   y: `${number}%`;
   night: string;
   trim: string;
-  font?: keyof typeof travelerBadgeFonts;
+  font?: keyof typeof travelerTypefaces;
+  uppercase?: true;
   size: number;
   tracking: number;
 };
@@ -37,59 +33,65 @@ export const travelerBadgeStyles: Record<TravelerBadgeKind, BadgeStyle> = {
     y: "59%",
     night: "#052b31",
     trim: "#7be2dd",
+    font: "script",
     size: 24,
-    tracking: -0.55,
+    tracking: 0,
   },
   river: {
     image: require("../../assets/traveler/badges/river.jpg"),
     y: "53%",
     night: "#071e2c",
     trim: "#8bc9d8",
-    font: "TravelerRiver",
-    size: 22,
-    tracking: -0.65,
+    font: "script",
+    size: 24,
+    tracking: 0,
   },
   mountain: {
     image: require("../../assets/traveler/badges/mountain.jpg"),
     y: "53%",
     night: "#12291e",
     trim: "#bdcaa1",
+    font: "alpine",
+    uppercase: true,
     size: 25,
-    tracking: -0.9,
+    tracking: 1.1,
   },
   culture: {
     image: require("../../assets/traveler/badges/culture.jpg"),
     y: "51%",
     night: "#27170f",
     trim: "#ecbd8b",
-    font: "TravelerCulture",
+    font: "heritage",
     size: 25,
-    tracking: -0.45,
+    tracking: 0.3,
   },
   food: {
     image: require("../../assets/traveler/badges/food.jpg"),
     y: "59%",
     night: "#2d190c",
     trim: "#ecc583",
-    font: "TravelerFood",
-    size: 22,
-    tracking: -0.62,
+    font: "heritage",
+    size: 25,
+    tracking: 0,
   },
   coffee: {
     image: require("../../assets/traveler/badges/coffee.jpg"),
     y: "61%",
     night: "#2a190f",
     trim: "#dcbca2",
+    font: "script",
     size: 24,
-    tracking: -0.25,
+    tracking: 0,
   },
   wildcard: {
     image: require("../../assets/traveler/badges/wildcard.jpg"),
     y: "56%",
     night: "#092a31",
     trim: "#ebcf93",
+    font: "alpine",
+    uppercase: true,
     size: 25,
-    tracking: 0.1,
+    tracking: 1,
   },
   neutral: {
     image: require("../../assets/traveler/badges/neutral.jpg"),

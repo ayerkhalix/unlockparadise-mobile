@@ -7,7 +7,7 @@ import Animated, {
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import type { StopDraft, TripStop } from "@/lib/api/trips";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { visitTime } from "./model";
 import { TimeEditor } from "./time-editor";
 import { TripPhoto } from "./trip-photo";
@@ -38,7 +38,7 @@ export function StopCard({
     onDrag?: (distance: number) => void;
   };
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const title = stop.place?.title ?? "Destination unavailable";
   const detail = [stop.place?.category, stop.place?.area]
     .filter(Boolean)

@@ -13,7 +13,6 @@ import {
   radius,
   spacing,
   tutorialMotion,
-  typography,
   useAppTheme,
 } from "@/theme";
 import { mapTips, type MapTip } from "./map-guide";
@@ -37,7 +36,7 @@ export function MapTipCard({
   toolbar: number;
   dock: number;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const [size, setSize] = useState(0);
   const [measured, setMeasured] = useState<{
     target: TipRect;

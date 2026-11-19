@@ -28,7 +28,7 @@ import {
 } from "@/lib/api/trips";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { tripDates } from "./model";
 import { TripCover } from "./trip-cover";
@@ -68,7 +68,7 @@ function LibraryHeader() {
 }
 
 function TripRow({ trip, animate }: { trip: TripSummary; animate: boolean }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { width } = useWindowDimensions();
   const dates = tripDates(trip.start_date, trip.end_date);
   const count = `${trip.day_count} ${trip.day_count === 1 ? "day" : "days"} · ${trip.stop_count} ${trip.stop_count === 1 ? "stop" : "stops"}`;

@@ -4,7 +4,7 @@ import { PublicPhoto } from "@/components/public-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { publicPhotos, type PublicPlace } from "@/lib/api/places";
-import { brand, radius, spacing, typography } from "@/theme";
+import { brand, radius, spacing, useAppTheme } from "@/theme";
 
 export function PlaceCard({
   place,
@@ -19,6 +19,7 @@ export function PlaceCard({
   layout?: "feature" | "shelf" | "row";
   action?: ReactNode;
 }) {
+  const { typography } = useAppTheme();
   const photo = publicPhotos(place)[0];
   const area = place.place_areas[0]?.areas.name;
   const category = place.place_categories[0]?.categories.name;

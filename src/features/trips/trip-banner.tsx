@@ -4,11 +4,11 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { PhotoShade } from "@/components/photo-shade";
 import { TripPhoto } from "./trip-photo";
 import { tripDates } from "./model";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 export function TripBanner({ trip }: { trip: Trip }) {
   const { width } = useWindowDimensions();
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const image = trip.items.find((stop) => stop.place?.image)?.place?.image;
   return (
     <View

@@ -5,7 +5,7 @@ import { TripPhoto } from "@/features/trips/trip-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { PhotoShade } from "@/components/photo-shade";
 import { Icon } from "@/components/icon";
-import { brand, radius, spacing, typography, useAppTheme } from "@/theme";
+import { brand, radius, spacing, useAppTheme } from "@/theme";
 
 export function ProfileCollection({
   item,
@@ -16,7 +16,7 @@ export function ProfileCollection({
   grid?: boolean;
   featured?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { width } = useWindowDimensions();
   if (!item.place) return null;
   const place = item.place;

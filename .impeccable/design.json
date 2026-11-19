@@ -29,7 +29,7 @@
       "refersTo": "action-primary",
       "description": "Use for the action that advances the current task.",
       "html": "<button class=\"ds-primary\">Add destination</button>",
-      "css": ".ds-primary { min-height: 48px; padding: 8px 20px; border: 0; border-radius: 14px; background: #087472; color: #fff; font: 600 14px/20px system-ui; } .ds-primary:active { opacity: .82; } .ds-primary:focus-visible { outline: 2px solid #10263a; outline-offset: 2px; }"
+      "css": ".ds-primary { min-height: 48px; padding: 8px 20px; border: 0; border-radius: 14px; background: #087472; color: #fff; font: 600 14px/20px 'Open Sans', system-ui; } .ds-primary:active { opacity: .82; } .ds-primary:focus-visible { outline: 2px solid #10263a; outline-offset: 2px; }"
     },
     {
       "name": "Secondary action",
@@ -37,7 +37,7 @@
       "refersTo": "action-secondary",
       "description": "Use for an available alternative in the current view.",
       "html": "<button class=\"ds-secondary\">Open in Maps</button>",
-      "css": ".ds-secondary { min-height: 48px; padding: 8px 12px; border: 1px solid #d9e4e8; border-radius: 14px; background: #fff; color: #087472; font: 600 14px/20px system-ui; } .ds-secondary:active { background: #e3f3f0; } .ds-secondary:focus-visible { outline: 2px solid #087472; outline-offset: 2px; }"
+      "css": ".ds-secondary { min-height: 48px; padding: 8px 12px; border: 1px solid #d9e4e8; border-radius: 14px; background: #fff; color: #087472; font: 600 14px/20px 'Open Sans', system-ui; } .ds-secondary:active { background: #e3f3f0; } .ds-secondary:focus-visible { outline: 2px solid #087472; outline-offset: 2px; }"
     }
   ],
   "narrative": {

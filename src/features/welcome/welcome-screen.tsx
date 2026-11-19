@@ -22,7 +22,7 @@ import {
   type WelcomeAction,
 } from "@/lib/startup/welcome-state";
 import { useWelcome, welcomeStore } from "@/lib/startup/welcome-store";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { WelcomeArt } from "./welcome-art";
 
 const slides = [
@@ -50,7 +50,7 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
   const state = useWelcome();
   const [sample, setSample] = useState(emptyWelcome);
   const focused = useIsFocused();
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { height, width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { reduceMotion, screenReader } = useAccessibilityPreferences();

@@ -2,11 +2,11 @@ import { ScrollView, Text } from "react-native";
 import { AccountPanel } from "@/features/profile/account-panel";
 import { WebsiteAction } from "@/features/profile/website-action";
 import { useAccount } from "@/lib/query/provider";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 
 export default function MembershipDetails() {
   const { verifiedOwner } = useAccount();
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <ScrollView
       contentContainerStyle={{ padding: spacing.page, gap: spacing.md }}

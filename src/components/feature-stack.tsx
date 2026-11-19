@@ -7,7 +7,7 @@ export function FeatureStack({
   title: string;
   headerShown?: boolean;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <Stack
       screenOptions={{
@@ -16,7 +16,7 @@ export function FeatureStack({
         headerStyle: { backgroundColor: colors.background },
         headerTintColor: colors.text,
         headerShadowVisible: false,
-        headerTitleStyle: { fontWeight: "600" },
+        headerTitleStyle: typography.heading,
         contentStyle: { backgroundColor: colors.background },
       }}
     />

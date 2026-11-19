@@ -17,13 +17,14 @@ export function EditorialTitle({
   size?: keyof typeof sizes;
   color?: string;
 }) {
-  const { colors, editorial } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <Text
       {...props}
       style={[
         sizes[size],
-        { fontFamily: editorial, color: color ?? colors.text },
+        typography.heading,
+        { color: color ?? colors.text },
         style,
       ]}
     />

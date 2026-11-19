@@ -1,7 +1,7 @@
 import { router, useIsFocused } from "expo-router";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useAppTheme, spacing, typography, radius } from "@/theme";
+import { useAppTheme, spacing, radius } from "@/theme";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { PublicPhoto } from "@/components/public-photo";
@@ -17,7 +17,7 @@ export function PhaseScreen({
   description: string;
   icon?: "trips" | "saved";
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { identity, restoring, verifiedOwner, premium } = useAccount();
   const { width } = useWindowDimensions();
   const insets = useSafeAreaInsets();

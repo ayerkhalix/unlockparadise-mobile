@@ -33,7 +33,7 @@ import {
   type TripStop,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { PlannerHint, usePlannerHelp } from "./planner-tips";
 import { dayStops, overlappingStops, tripDayDate } from "./model";
@@ -59,7 +59,7 @@ function Choice({
   grow?: boolean;
   date?: string;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   return (
     <Pressable
       accessibilityRole="tab"
@@ -110,7 +110,7 @@ function Choice({
 function Planner({ owner, latest }: { owner: string; latest: Trip }) {
   const client = useQueryClient();
   const insets = useSafeAreaInsets();
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const [draft, setDraft] = useState<Draft>();
   const [dayId, selectDay] = useState(latest.itinerary_days[0].id);
   const [mode, setMode] = useState<ViewMode>("Itinerary");
@@ -602,8 +602,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
                 <Text
                   accessibilityRole="header"
                   style={{
-                    ...typography.body,
-                    fontWeight: "700",
+                    ...typography.bodyStrong,
                     color: colors.text,
                   }}
                 >

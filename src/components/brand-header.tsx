@@ -1,8 +1,7 @@
 import { Image } from "expo-image";
-import { View } from "react-native";
+import { Text, View } from "react-native";
 import type { ReactNode } from "react";
-import { EditorialTitle } from "./editorial-title";
-import { spacing } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 
 export function BrandHeader({
   actions,
@@ -11,6 +10,7 @@ export function BrandHeader({
   actions?: ReactNode;
   inverted?: boolean;
 }) {
+  const { colors, typography } = useAppTheme();
   return (
     <View
       style={{
@@ -25,13 +25,15 @@ export function BrandHeader({
         style={{ width: 34, height: 34, borderRadius: 11 }}
         accessible={false}
       />
-      <EditorialTitle
-        size="card"
-        color={inverted ? "#ffffff" : undefined}
-        style={{ flex: 1 }}
+      <Text
+        style={{
+          ...typography.wordmark,
+          color: inverted ? "#ffffff" : colors.text,
+          flex: 1,
+        }}
       >
         Unlock Paradise
-      </EditorialTitle>
+      </Text>
       {actions}
     </View>
   );

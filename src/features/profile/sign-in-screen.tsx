@@ -18,12 +18,12 @@ import {
 } from "@/lib/auth/actions";
 import { supabase } from "@/lib/auth/supabase";
 import { useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 const emailAddress = z.email().max(254);
 
 export function SignInScreen() {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { identity, restoring } = useAccount();
   const navigation = useNavigation();
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);

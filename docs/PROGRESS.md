@@ -19,6 +19,7 @@ Active scope is the Apple-inspired finish after S8 release preparation. A locall
 | Four-reference redesign | Implemented live Map discovery and destination sheets, a paged photo hero, photo-led Trips and its numbered itinerary timeline, and a personalized Profile with permanent Featured Place and dedicated settings. | Signed Android staging build and emulator evidence are recorded in VERIFICATION.md. iOS runtime and physical-device performance are pending. |
 | Traveler badge refinement | Profile and the preferences preview share themed type, colors, shapes, and motion. Mixed identities combine the motifs for their interests. Both Profile collection tabs show traveler scenery. | Signed Android staging build and emulator evidence are recorded in VERIFICATION.md. |
 | Scenic traveler badges | Wide illustrated labels follow the supplied GIF. They pair live serif titles with original scenes and brief motion inside the art. The Wildcard combines all six interests. | See the scenic badge entry in VERIFICATION.md for the signed Android build and preview captures. |
+| Web typography parity | Bundled the web app's six custom families for shared headings, body text, wordmark, and scenic title lettering. | See the web typography entry in VERIFICATION.md for build and device coverage. |
 
 ## Resume instructions
 

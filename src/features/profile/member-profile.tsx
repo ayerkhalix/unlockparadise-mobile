@@ -22,12 +22,12 @@ import { useCollection } from "@/features/saved/collection-queries";
 import { interestLabels } from "@/lib/api/traveler";
 import { resolveTravelerTheme, travelerThemes } from "@/lib/traveler-theme";
 import { useAccount } from "@/lib/query/provider";
-import { brand, radius, spacing, typography, useAppTheme } from "@/theme";
+import { brand, radius, spacing, useAppTheme } from "@/theme";
 import { travelerMotifIcons } from "@/theme/traveler-badges";
 import { useProfileWrite, useTraveler } from "./profile-queries";
 
 export function MemberProfile() {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
   const pageWidth = Math.min(width, 720);
@@ -131,8 +131,7 @@ export function MemberProfile() {
                 >
                   <Text
                     style={{
-                      ...typography.caption,
-                      fontWeight: "700",
+                      ...typography.captionStrong,
                       color: premium ? brand.goldInk : colors.accent,
                     }}
                   >
@@ -384,11 +383,8 @@ export function MemberProfile() {
                   />
                   <Text
                     style={{
-                      ...typography.label,
+                      ...(selected ? typography.labelStrong : typography.label),
                       color: colors.text,
-                      fontWeight: selected
-                        ? "700"
-                        : typography.label.fontWeight,
                       textAlign: "center",
                     }}
                   >

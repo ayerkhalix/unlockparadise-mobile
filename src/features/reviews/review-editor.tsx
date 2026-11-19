@@ -17,7 +17,7 @@ import { reviewHtml, saveReview, type Review } from "@/lib/api/reviews";
 import { authStorage } from "@/lib/auth/supabase";
 import { guideText } from "@/lib/media/guide-text";
 import { api } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { draftKey, loadDraft, type ReviewDraft } from "./review-storage";
 
 function initialDraft(review?: Review): ReviewDraft {
@@ -44,7 +44,7 @@ export function ReviewEditor({
   onClose,
   onSaved,
 }: Props) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const insets = useSafeAreaInsets();
   const key = draftKey(owner, place, review?.id);
   const [draft, setDraft] = useState<ReviewDraft>();

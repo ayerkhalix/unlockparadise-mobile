@@ -2,7 +2,7 @@ import { useState } from "react";
 import { Linking, Text, View } from "react-native";
 import { Action } from "@/components/action";
 import { config } from "@/lib/api/config";
-import { spacing, typography, useAppTheme } from "@/theme";
+import { spacing, useAppTheme } from "@/theme";
 
 type Destination =
   | "/about/"
@@ -24,7 +24,7 @@ export function WebsiteAction({
   label: string;
   destination: Destination;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const [error, setError] = useState(false);
   const subject =
     destination === "account-deletion-help"

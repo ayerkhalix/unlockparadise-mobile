@@ -9,7 +9,7 @@ import {
   nextTutorialStep,
   type TutorialGuide,
 } from "@/lib/tutorial/controller";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 
 type PlannerStep =
   "create" | "destination" | "day" | "reorder" | "edit" | "save";
@@ -131,7 +131,7 @@ export function PlannerHint({
   step?: (typeof plannerGuide.steps)[number];
   target: PlannerStep;
 }) {
-  const { colors } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   if (step?.key !== target) return null;
   return (
     <View

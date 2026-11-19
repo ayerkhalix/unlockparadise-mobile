@@ -30,7 +30,7 @@ import {
   type Trip,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, typography, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { tripDates } from "./model";
 
@@ -47,7 +47,7 @@ function dateValue(value: Date) {
 
 function Form({ owner, initial }: { owner: string; initial?: Trip }) {
   const client = useQueryClient();
-  const { colors, scheme } = useAppTheme();
+  const { colors, scheme, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const [baseline, setBaseline] = useState(initial);
   const [title, setTitle] = useState(initial?.title ?? "");

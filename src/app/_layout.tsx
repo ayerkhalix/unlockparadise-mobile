@@ -21,7 +21,7 @@ import { useWindowDimensions } from "react-native";
 export const unstable_settings = { anchor: "(tabs)" };
 
 function Navigation() {
-  const { colors, scheme } = useAppTheme();
+  const { colors, scheme, typography } = useAppTheme();
   const { fontScale, height } = useWindowDimensions();
   const path = usePathname();
   const { record, replay, pendingRoute } = useWelcome();
@@ -63,6 +63,7 @@ function Navigation() {
           contentStyle: { backgroundColor: colors.background },
           headerStyle: { backgroundColor: colors.background },
           headerTintColor: colors.text,
+          headerTitleStyle: typography.heading,
         }}
       >
         <Stack.Protected guard={needsWelcome}>

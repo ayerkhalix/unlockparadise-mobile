@@ -17,13 +17,14 @@ colors:
   night-action: "#80ded4"
   night-on-action: "#082733"
 typography:
-  display: { fontFamily: "Source Serif 4", fontSize: "32px", fontWeight: 600, lineHeight: "38px", letterSpacing: "-0.65px" }
-  title: { fontFamily: "Source Serif 4", fontSize: "26px", fontWeight: 600, lineHeight: "32px", letterSpacing: "-0.45px" }
-  section: { fontFamily: "Source Serif 4", fontSize: "22px", fontWeight: 600, lineHeight: "27px", letterSpacing: "-0.35px" }
-  card: { fontFamily: "Source Serif 4", fontSize: "18px", fontWeight: 600, lineHeight: "22px", letterSpacing: "-0.2px" }
-  body: { fontFamily: "system-ui", fontSize: "16px", lineHeight: "24px" }
-  label: { fontFamily: "system-ui", fontSize: "14px", fontWeight: 600, lineHeight: "20px" }
-  caption: { fontFamily: "system-ui", fontSize: "13px", lineHeight: "19px" }
+  display: { fontFamily: "Outfit", fontSize: "32px", fontWeight: 600, lineHeight: "38px", letterSpacing: "-0.65px" }
+  title: { fontFamily: "Outfit", fontSize: "26px", fontWeight: 600, lineHeight: "32px", letterSpacing: "-0.45px" }
+  section: { fontFamily: "Outfit", fontSize: "22px", fontWeight: 600, lineHeight: "27px", letterSpacing: "-0.35px" }
+  card: { fontFamily: "Outfit", fontSize: "18px", fontWeight: 600, lineHeight: "22px", letterSpacing: "-0.2px" }
+  body: { fontFamily: "Open Sans", fontSize: "16px", lineHeight: "24px" }
+  label: { fontFamily: "Open Sans", fontSize: "14px", fontWeight: 600, lineHeight: "20px" }
+  caption: { fontFamily: "Open Sans", fontSize: "13px", lineHeight: "19px" }
+  wordmark: { fontFamily: "Quicksand", fontSize: "19px", fontWeight: 500, lineHeight: "24px" }
 rounded: { control: "14px", card: "16px", sheet: "24px", pill: "999px" }
 spacing: { xs: "4px", sm: "8px", md: "12px", page: "20px", lg: "24px", xl: "32px", xxl: "48px" }
 components:
@@ -67,7 +68,7 @@ Destination information is always white with navy ink, including destination pre
 
 ## Typography
 
-`src/theme/index.tsx` owns appearance, color, radius, spacing, elevation, and the bundled editorial font. Native body and control text use the system face. `EditorialTitle` uses Adobe Source Serif 4 Semibold for screen titles, shelves, and destination names. The font loads from a bundled asset with a system serif fallback. Its upstream SIL Open Font License is in `assets/brand/SourceSerif4-LICENSE.md`. [Source Serif 4](https://github.com/adobe-fonts/source-serif)
+`src/theme/index.tsx` supplies appearance and shared tokens. `src/theme/typefaces.ts` maps the web app's fonts to mobile roles. Outfit Semibold draws headings, Open Sans draws body text and controls, and Quicksand Medium draws the wordmark. The app uses system text while the bundled fonts load and if loading fails. See `assets/typography/README.md` for the source assets and licenses.
 
 Sizes in the frontmatter describe native logical points and scale with system text settings.
 
@@ -99,6 +100,6 @@ React Native’s platform Switch owns appearance and respects the locally stored
 
 `resolveTravelerTheme` uses the website's interest bit order. The first selected interest wins ties, food and coffee share one scenery family, and absent preferences use neutral scenery. Six bundled illustrations supply profile accents, collection headers, statistics, and empty states. Decorative artwork is kept behind high-contrast labels and outside touch handling. It does not represent a saved or visited destination.
 
-`TravelerIdentityBadge` renders the same scene on Profile and in the preferences preview. A wide pill holds a light serif title on its dark side and the illustrated subject on the right. Source Serif 4 is the shared face. Wildwater, culture, and food use Lora Italic, Cormorant Garamond, and Fraunces. Bounded highlights suggest surf, falling water, mountain haze, lantern light, and steam. The Wildcard combines all six interests in one scene. Other combinations retain their established names and borrow the secondary interest's color at the edge. The title stays still. The artwork also stays still when the route loses focus or the system requests reduced motion.
+`TravelerIdentityBadge` renders the same scene on Profile and in the preferences preview. A wide pill holds the title on its dark side and the illustrated subject on the right. The web nameplate roles apply here too. Satisfy draws the coast, river, and coffee titles. Barlow Condensed Semibold draws mountain titles and The Wildcard in uppercase. Cormorant Garamond Semibold draws culture and food titles. The neutral label uses Outfit. Bounded highlights suggest surf, falling water, mountain haze, lantern light, and steam. The Wildcard combines all six interests in one scene. Other combinations retain their established names and borrow the secondary interest's color at the edge. The title stays still. The artwork also stays still when the route loses focus or the system requests reduced motion.
 
 The Bucketlist and Portfolio buttons each show the same scene drawn from the traveler’s interests. The selected button adds an accent outline and stronger text. At large text sizes on narrow phones the buttons stack so the labels can stay readable.
