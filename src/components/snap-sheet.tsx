@@ -16,7 +16,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { guideSurface, motion, radius, useAppTheme } from "@/theme";
+import { motion, radius, useAppTheme } from "@/theme";
 import { nearestSheetStop, sheetStops } from "./sheet-geometry";
 
 export type SheetControl = { snapTo: (index: number) => void };
@@ -34,7 +34,7 @@ export function SnapSheet({
   scroll = true,
   label,
   onChange,
-  white = false,
+  handleColor,
 }: {
   ref?: Ref<SheetControl>;
   height: number;
@@ -48,7 +48,7 @@ export function SnapSheet({
   scroll?: boolean;
   label: string;
   onChange?: (index: number) => void;
-  white?: boolean;
+  handleColor?: string;
 }) {
   const { colors } = useAppTheme();
   const stops = sheetStops(height, top, collapsed, middle);
@@ -116,7 +116,6 @@ export function SnapSheet({
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: position.get() }],
   }));
-  const paper = white ? guideSurface.paper : colors.surface;
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
@@ -127,7 +126,7 @@ export function SnapSheet({
             right: 0,
             top: 0,
             height: height - stops[0],
-            backgroundColor: paper,
+            backgroundColor: colors.surface,
             borderTopLeftRadius: radius.sheet,
             borderTopRightRadius: radius.sheet,
             overflow: "hidden",
@@ -167,7 +166,7 @@ export function SnapSheet({
                 width: 40,
                 height: 5,
                 borderRadius: 3,
-                backgroundColor: white ? guideSurface.muted : colors.line,
+                backgroundColor: handleColor ?? colors.line,
               }}
             />
           </Pressable>
@@ -198,7 +197,7 @@ export function SnapSheet({
             {
               borderTopLeftRadius: radius.sheet,
               borderTopRightRadius: radius.sheet,
-              borderColor: white ? guideSurface.line : colors.line,
+              borderColor: colors.line,
               borderTopWidth: StyleSheet.hairlineWidth,
             },
           ]}

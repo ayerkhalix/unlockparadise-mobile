@@ -76,14 +76,26 @@ export const brand = {
   goldInk: "#66450e",
 } as const;
 export const guideSurface = {
-  paper: brand.photoPanel,
-  ink: brand.photoInk,
-  muted: brand.photoMuted,
-  accent: palette.light.accent,
-  line: palette.light.line,
-  quiet: palette.light.background,
-  mint: palette.light.raised,
-  danger: palette.light.danger,
+  light: {
+    paper: palette.light.surface,
+    ink: palette.light.text,
+    muted: palette.light.muted,
+    accent: palette.light.accent,
+    line: palette.light.line,
+    quiet: palette.light.background,
+    raised: palette.light.raised,
+    danger: palette.light.danger,
+  },
+  dark: {
+    paper: palette.dark.surface,
+    ink: palette.dark.text,
+    muted: palette.dark.muted,
+    accent: palette.dark.accent,
+    line: palette.dark.line,
+    quiet: palette.dark.background,
+    raised: palette.dark.raised,
+    danger: palette.dark.danger,
+  },
 } as const;
 export type Appearance = "system" | "light" | "dark";
 const ThemeContext = createContext<{

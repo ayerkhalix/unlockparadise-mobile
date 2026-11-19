@@ -78,6 +78,13 @@ export const accountPlaceDetailSchema = z.object({
         hike_minutes: z.number().nonnegative().nullish().catch(null),
         boat_minutes: z.number().nonnegative().nullish().catch(null),
         departure_port: z.string().nullish().catch(null),
+        journey_start: z.string().nullish().catch(null),
+        road_minutes: z.number().nonnegative().nullish().catch(null),
+        boat_required: z.boolean().nullish().catch(null),
+        transport_minutes: z
+          .record(z.string(), z.number().nonnegative().nullable())
+          .optional()
+          .catch(undefined),
         travel_notes: z.string().nullish().catch(null),
         latitude: coordinate.min(-90).max(90).nullable(),
         longitude: coordinate.min(-180).max(180).nullable(),

@@ -8,12 +8,17 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { Image } from "expo-image";
-import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  LinearTransition,
+  ReduceMotion,
+} from "react-native-reanimated";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon, type IconName } from "@/components/icon";
 import type { PlaceDetail, PlaceSummary } from "@/lib/api/places";
 import {
   destinationGuide,
+  savedMapAction,
   type GuideCategory,
   type GuideFact,
   type VisitKind,
@@ -75,6 +80,9 @@ const visitIcons: Record<VisitKind, IconName> = {
   transport: "transport",
 };
 const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
+const introTransition = LinearTransition.duration(motion.reveal).reduceMotion(
+  ReduceMotion.System,
+);
 
 type OpenLink = (url: string) => void;
 
@@ -88,44 +96,44 @@ function GuideRow({
   item,
   icon,
   openLink,
+  displayText = item.text,
 }: {
   item: GuideLine & { label?: string };
   icon: IconName;
   openLink: OpenLink;
+  displayText?: string;
 }) {
-  const { typography } = useAppTheme();
+  const { typography, surface, styles } = useGuideStyles();
   const [link] = item.links;
   const singleLink = item.links.length === 1 ? link : undefined;
   const content = (
     <>
       <View accessible={false} style={styles.iconWell}>
-        <Icon name={icon} color={guideSurface.accent} size={17} />
+        <Icon name={icon} color={surface.accent} size={17} />
       </View>
       <View style={styles.rowText}>
         {item.label && (
-          <Text style={{ ...typography.label, color: guideSurface.ink }}>
+          <Text style={{ ...typography.label, color: surface.ink }}>
             {item.label}
           </Text>
         )}
         <Text
           style={{
             ...typography.body,
-            color: singleLink ? guideSurface.accent : guideSurface.muted,
+            color: singleLink ? surface.accent : surface.muted,
           }}
         >
-          {item.text}
+          {displayText}
         </Text>
       </View>
-      {singleLink && (
-        <Icon name="external" color={guideSurface.accent} size={17} />
-      )}
+      {singleLink && <Icon name="external" color={surface.accent} size={17} />}
     </>
   );
   return singleLink ? (
     <Pressable
       accessibilityRole="link"
       accessibilityLabel={
-        item.label ? `${item.label}, ${item.text}` : item.text
+        item.label ? `${item.label}, ${displayText}` : displayText
       }
       accessibilityHint="Opens the saved link"
       onPress={() => openLink(singleLink.url)}
@@ -146,7 +154,7 @@ function GuideRow({
           <Text style={[typography.label, styles.linkText]}>
             {reference.label}
           </Text>
-          <Icon name="external" size={16} color={guideSurface.accent} />
+          <Icon name="external" size={16} color={surface.accent} />
         </Pressable>
       ))}
     </View>
@@ -160,7 +168,7 @@ function GuideParagraphs({
   lines: GuideLine[];
   openLink: OpenLink;
 }) {
-  const { typography } = useAppTheme();
+  const { typography, surface, styles } = useGuideStyles();
   return (
     lines.length > 0 && (
       <View style={styles.paragraphs}>
@@ -171,7 +179,7 @@ function GuideParagraphs({
             <Text
               key={index}
               selectable
-              style={{ ...typography.body, color: guideSurface.muted }}
+              style={{ ...typography.body, color: surface.muted }}
             >
               {line.text}
             </Text>
@@ -182,6 +190,57 @@ function GuideParagraphs({
   );
 }
 
+function GuideIntro({
+  lines,
+  openLink,
+}: {
+  lines: GuideLine[];
+  openLink: OpenLink;
+}) {
+  const { typography, surface, styles } = useGuideStyles();
+  const { width, fontScale } = useWindowDimensions();
+  const [expanded, setExpanded] = useState(false);
+  if (!lines.length) return null;
+  const intro = lines
+    .slice(0, 2)
+    .map(({ text }) => text)
+    .join("\n\n");
+  const budget = Math.floor((width - 2 * spacing.page) / (8 * fontScale)) * 4;
+  const expandable =
+    lines.length > 2 ||
+    intro.length > budget ||
+    (lines.length === 2 && intro.length > budget * 0.65);
+  return (
+    <Animated.View layout={introTransition} style={styles.intro}>
+      {expandable && !expanded ? (
+        <Text
+          numberOfLines={4}
+          style={{ ...typography.body, color: surface.muted }}
+        >
+          {intro}
+        </Text>
+      ) : (
+        <GuideParagraphs lines={lines} openLink={openLink} />
+      )}
+      {expandable && (
+        <Pressable
+          accessibilityRole="button"
+          aria-expanded={expanded}
+          onPress={() => setExpanded((visible) => !visible)}
+          style={({ pressed }) => [styles.readMore, pressed && styles.pressed]}
+        >
+          <Text style={{ ...typography.label, color: surface.accent }}>
+            {expanded ? "Read less" : "Read more"}
+          </Text>
+          <View style={expanded && styles.flip}>
+            <Icon name="down" size={17} color={surface.accent} />
+          </View>
+        </Pressable>
+      )}
+    </Animated.View>
+  );
+}
+
 function QuickFacts({
   facts,
   openLink,
@@ -189,7 +248,7 @@ function QuickFacts({
   facts: GuideFact[];
   openLink: OpenLink;
 }) {
-  const { typography } = useAppTheme();
+  const { typography, surface, styles } = useGuideStyles();
   const { width, fontScale } = useWindowDimensions();
   const linked = facts.some((fact) => fact.links.length > 0);
   const columns =
@@ -222,16 +281,19 @@ function QuickFacts({
                 </View>
               );
             return (
-              <View key={factIndex} style={styles.fact}>
-                <Icon name={icon} color={guideSurface.accent} size={20} />
-                <Text
-                  style={{ ...typography.bodyStrong, color: guideSurface.ink }}
-                >
-                  {fact.text}
-                </Text>
-                <Text style={[typography.caption, styles.factLabel]}>
-                  {fact.label}
-                </Text>
+              <View
+                key={factIndex}
+                style={[styles.fact, row.length === 1 && styles.wideFact]}
+              >
+                <Icon name={icon} color={surface.accent} size={20} />
+                <View style={styles.factText}>
+                  <Text style={[typography.section, styles.factValue]}>
+                    {fact.text}
+                  </Text>
+                  <Text style={[typography.caption, styles.factLabel]}>
+                    {fact.label}
+                  </Text>
+                </View>
               </View>
             );
           })}
@@ -248,6 +310,7 @@ function Accent({
   source: number;
   location: "heading" | "highlights";
 }) {
+  const { scheme, styles } = useGuideStyles();
   return (
     <Image
       source={source}
@@ -257,10 +320,10 @@ function Accent({
       importantForAccessibility="no-hide-descendants"
       pointerEvents="none"
       style={[
-        styles.scene,
         location === "highlights"
           ? styles.highlightsScene
           : styles.headingScene,
+        { opacity: scheme === "dark" ? 0.74 : 0.54 },
       ]}
     />
   );
@@ -275,13 +338,15 @@ export function DestinationOverview({
   detail?: PlaceDetail["place_details"];
   category?: GuideCategory;
 }) {
-  const { typography } = useAppTheme();
+  const { typography, surface, styles } = useGuideStyles();
+  const { width, fontScale } = useWindowDimensions();
   const guide = useMemo(
     () => destinationGuide(place, detail, category),
     [place, detail, category],
   );
   const [linkError, setLinkError] = useState(false);
   const art = category ? scenery[category] : undefined;
+  const showArt = Boolean(art) && width >= 360 && fontScale < 1.45;
   const headingAccent = art && !guide.highlights.length;
   async function openLink(url: string) {
     setLinkError(false);
@@ -295,27 +360,41 @@ export function DestinationOverview({
   return (
     <View style={styles.overview}>
       <View style={styles.about}>
-        {headingAccent && <Accent source={art.art} location="heading" />}
-        <EditorialTitle
-          accessibilityRole="header"
-          size="section"
-          color={guideSurface.ink}
-        >
-          About {place.title}
-        </EditorialTitle>
-        <GuideParagraphs lines={guide.about} openLink={openLink} />
+        <View style={styles.aboutHeading}>
+          <EditorialTitle
+            accessibilityRole="header"
+            size="section"
+            color={surface.ink}
+            style={styles.title}
+          >
+            About {place.title}
+          </EditorialTitle>
+          {headingAccent && showArt && (
+            <Accent source={art.art} location="heading" />
+          )}
+        </View>
+        <GuideIntro key={place.id} lines={guide.about} openLink={openLink} />
       </View>
       {guide.socialLinks.length > 0 && (
-        <View style={styles.social}>
-          {guide.socialLinks.map((item, index) => (
-            <View key={index} style={index > 0 && styles.divider}>
-              <GuideRow
-                item={item}
-                icon={item.label === "Instagram" ? "photos" : "person"}
-                openLink={openLink}
-              />
-            </View>
-          ))}
+        <View style={styles.socialBlock}>
+          <EditorialTitle
+            size="card"
+            accessibilityRole="header"
+            color={surface.ink}
+          >
+            Connect with this place
+          </EditorialTitle>
+          <View style={styles.social}>
+            {guide.socialLinks.map((item, index) => (
+              <View key={index} style={index > 0 && styles.divider}>
+                <GuideRow
+                  item={item}
+                  icon={item.label === "Instagram" ? "camera" : "person"}
+                  openLink={openLink}
+                />
+              </View>
+            ))}
+          </View>
         </View>
       )}
       <QuickFacts facts={guide.facts} openLink={openLink} />
@@ -325,7 +404,7 @@ export function DestinationOverview({
             <EditorialTitle
               accessibilityRole="header"
               size="card"
-              color={guideSurface.ink}
+              color={surface.ink}
             >
               Before you go
             </EditorialTitle>
@@ -340,6 +419,7 @@ export function DestinationOverview({
                       ? transportIcon(item.text)
                       : visitIcons[item.kind]
                   }
+                  displayText={savedMapAction(item)}
                   openLink={openLink}
                 />
               </View>
@@ -359,15 +439,20 @@ export function DestinationOverview({
       ))}
       {guide.highlights.length > 0 && (
         <View style={styles.highlights}>
-          {art && <Accent source={art.art} location="highlights" />}
+          {art && showArt && <Accent source={art.art} location="highlights" />}
           <EditorialTitle
             size="card"
             accessibilityRole="header"
-            color={guideSurface.ink}
+            color={surface.ink}
           >
             At this destination
           </EditorialTitle>
-          <View style={styles.highlightList}>
+          <View
+            style={[
+              styles.highlightList,
+              art && showArt && styles.highlightSpacing,
+            ]}
+          >
             {guide.highlights.map((item, index) =>
               item.links.length > 0 ? (
                 <GuideRow
@@ -380,7 +465,7 @@ export function DestinationOverview({
                 <View key={index} style={styles.highlight}>
                   <Icon
                     name={art?.icon ?? "star"}
-                    color={guideSurface.accent}
+                    color={surface.accent}
                     size={17}
                   />
                   <Text style={[typography.body, styles.highlightText]}>
@@ -395,7 +480,7 @@ export function DestinationOverview({
       {linkError && (
         <Text
           accessibilityRole="alert"
-          style={{ ...typography.body, color: guideSurface.danger }}
+          style={{ ...typography.body, color: surface.danger }}
         >
           This link couldn’t open. Try again when a browser or maps app is
           available.
@@ -405,88 +490,130 @@ export function DestinationOverview({
   );
 }
 
-const styles = StyleSheet.create({
-  overview: { gap: spacing.lg },
-  about: { gap: spacing.sm, justifyContent: "center", overflow: "hidden" },
-  paragraphs: { gap: spacing.sm },
-  factGrid: { gap: spacing.sm },
-  factRow: { flexDirection: "row", alignItems: "stretch", gap: spacing.sm },
-  fact: {
-    flex: 1,
-    minWidth: 0,
-    backgroundColor: guideSurface.quiet,
-    borderColor: guideSurface.line,
-    borderWidth: 1,
-    borderRadius: radius.control,
-    padding: spacing.md,
-    gap: spacing.xs,
-  },
-  factLabel: { color: guideSurface.muted, marginTop: "auto" },
-  visit: {
-    backgroundColor: guideSurface.paper,
-    borderColor: guideSurface.line,
-    borderWidth: 1,
-    borderRadius: radius.card,
-    overflow: "hidden",
-  },
-  visitHeader: {
-    backgroundColor: guideSurface.mint,
-    paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
-  },
-  visitContent: { paddingHorizontal: spacing.md },
-  divider: {
-    borderTopColor: guideSurface.line,
-    borderTopWidth: StyleSheet.hairlineWidth,
-  },
-  row: {
-    minHeight: 48,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-    paddingVertical: spacing.sm,
-  },
-  rowText: { flex: 1, minWidth: 0 },
-  iconWell: {
-    backgroundColor: guideSurface.mint,
-    padding: spacing.sm,
-    borderRadius: radius.pill,
-    alignSelf: "center",
-  },
-  social: {
-    borderWidth: 1,
-    borderColor: guideSurface.line,
-    borderRadius: radius.control,
-    paddingHorizontal: spacing.md,
-  },
-  pressed: { opacity: 0.64 },
-  linkLine: {
-    minHeight: 44,
-    paddingHorizontal: spacing.sm,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: spacing.sm,
-  },
-  linkText: { flex: 1, color: guideSurface.accent },
-  notes: { paddingVertical: spacing.md },
-  highlights: {
-    backgroundColor: guideSurface.quiet,
-    borderRadius: radius.card,
-    overflow: "hidden",
-    padding: spacing.md,
-    gap: spacing.sm,
-  },
-  highlightList: { gap: spacing.xs },
-  highlight: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
-  highlightText: { flex: 1, color: guideSurface.ink },
-  scene: {
-    position: "absolute",
-    right: 0,
-    bottom: 0,
-    height: "100%",
-    width: "48%",
-    maxWidth: 185,
-  },
-  highlightsScene: { opacity: 0.26 },
-  headingScene: { opacity: 0.26, width: "36%", maxWidth: 130 },
-});
+function makeStyles(surface: (typeof guideSurface)[keyof typeof guideSurface]) {
+  return StyleSheet.create({
+    overview: { gap: spacing.page },
+    about: { gap: spacing.sm, justifyContent: "center", overflow: "hidden" },
+    aboutHeading: {
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    title: { flex: 1, minWidth: 0 },
+    intro: { gap: spacing.xs },
+    readMore: {
+      minHeight: 44,
+      alignSelf: "flex-start",
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.xs,
+    },
+    flip: { transform: [{ rotate: "180deg" }] },
+    paragraphs: { gap: spacing.sm },
+    factGrid: { gap: spacing.sm },
+    factRow: { flexDirection: "row", alignItems: "stretch", gap: spacing.sm },
+    fact: {
+      flex: 1,
+      minWidth: 0,
+      backgroundColor: surface.quiet,
+      borderColor: surface.line,
+      borderWidth: 1,
+      borderRadius: radius.control,
+      padding: spacing.md,
+      gap: spacing.xs,
+    },
+    wideFact: { flexDirection: "row", alignItems: "center", gap: spacing.md },
+    factText: { flexGrow: 1, flexShrink: 1, minWidth: 0, gap: spacing.xs },
+    factValue: {
+      color: surface.ink,
+      fontSize: 18,
+      lineHeight: 23,
+      fontVariant: ["tabular-nums"],
+    },
+    factLabel: { color: surface.muted, marginTop: "auto" },
+    visit: {
+      backgroundColor: surface.paper,
+      borderColor: surface.line,
+      borderWidth: 1,
+      borderRadius: radius.card,
+      overflow: "hidden",
+    },
+    visitHeader: {
+      backgroundColor: surface.raised,
+      paddingHorizontal: spacing.md,
+      paddingVertical: spacing.sm,
+    },
+    visitContent: { paddingHorizontal: spacing.md },
+    divider: {
+      borderTopColor: surface.line,
+      borderTopWidth: StyleSheet.hairlineWidth,
+    },
+    row: {
+      minHeight: 48,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+      paddingVertical: spacing.sm,
+    },
+    rowText: { flex: 1, minWidth: 0 },
+    iconWell: {
+      backgroundColor: surface.raised,
+      padding: spacing.sm,
+      borderRadius: radius.pill,
+      alignSelf: "center",
+    },
+    socialBlock: { gap: spacing.sm },
+    social: {
+      backgroundColor: surface.quiet,
+      borderWidth: 1,
+      borderColor: surface.line,
+      borderRadius: radius.control,
+      paddingHorizontal: spacing.md,
+    },
+    pressed: { opacity: 0.64 },
+    linkLine: {
+      minHeight: 44,
+      paddingHorizontal: spacing.sm,
+      flexDirection: "row",
+      alignItems: "center",
+      gap: spacing.sm,
+    },
+    linkText: { flex: 1, color: surface.accent },
+    notes: { paddingVertical: spacing.md },
+    highlights: {
+      backgroundColor: surface.quiet,
+      borderRadius: radius.card,
+      overflow: "hidden",
+      padding: spacing.md,
+      gap: spacing.sm,
+    },
+    highlightList: { gap: spacing.xs },
+    highlightSpacing: { paddingRight: 92 },
+    highlight: { flexDirection: "row", alignItems: "center", gap: spacing.sm },
+    highlightText: { flex: 1, color: surface.ink },
+    highlightsScene: {
+      position: "absolute",
+      right: 0,
+      bottom: 0,
+      height: "100%",
+      width: "48%",
+      maxWidth: 185,
+    },
+    headingScene: { width: 110, height: 49, flexShrink: 0 },
+  });
+}
+
+const themedStyles = {
+  light: makeStyles(guideSurface.light),
+  dark: makeStyles(guideSurface.dark),
+};
+
+function useGuideStyles() {
+  const { scheme, typography } = useAppTheme();
+  return {
+    scheme,
+    typography,
+    surface: guideSurface[scheme],
+    styles: themedStyles[scheme],
+  };
+}

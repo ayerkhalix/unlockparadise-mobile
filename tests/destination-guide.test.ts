@@ -4,6 +4,7 @@ import { accountPlaceDetailSchema } from "../src/lib/api/places";
 import {
   destinationGuide,
   guideCategory,
+  savedMapAction,
 } from "../src/lib/media/destination-guide";
 import { guideLines } from "../src/lib/media/guide-text";
 
@@ -126,5 +127,39 @@ test("empty fields stay empty and long unrecognized guide copy survives", () => 
   assert.deepEqual(
     destinationGuide(long, long.place_details).about.map(({ text }) => text),
     paragraphs,
+  );
+});
+
+test("only real, saved map links get a clearer access action", () => {
+  const item = {
+    kind: "access",
+    label: "Access point",
+    text: "Click Here",
+  } as const;
+  assert.equal(savedMapAction({ ...item, links: [] }), undefined);
+  assert.equal(
+    savedMapAction({
+      ...item,
+      links: [{ label: "Click Here", url: "https://maps.app.goo.gl/example" }],
+    }),
+    "View access point",
+  );
+  assert.equal(
+    savedMapAction({
+      ...item,
+      links: [
+        { label: "Click Here", url: "https://maps.app.goo.gl.example.org/" },
+      ],
+    }),
+    undefined,
+  );
+  assert.equal(
+    savedMapAction({
+      ...item,
+      kind: "boarding",
+      text: "Real wharf",
+      links: [{ label: "Real wharf", url: "https://maps.app.goo.gl/example" }],
+    }),
+    undefined,
   );
 });

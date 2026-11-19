@@ -51,7 +51,8 @@ export function DestinationExperience({
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
-  const { colors, typography } = useAppTheme();
+  const { colors, scheme, typography } = useAppTheme();
+  const surface = guideSurface[scheme];
   const sheet = useRef<SheetControl>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [section, setSection] = useState("Overview");
@@ -252,7 +253,7 @@ export function DestinationExperience({
         middle={available * 0.58}
         initial={height < 650 || fontScale >= 1.4 ? 1 : 2}
         label="Destination information sheet"
-        white
+        handleColor={surface.muted}
         header={
           <View
             style={{
@@ -261,7 +262,7 @@ export function DestinationExperience({
               paddingHorizontal: spacing.page,
               columnGap: spacing.md,
               borderBottomWidth: 1,
-              borderColor: guideSurface.line,
+              borderColor: surface.line,
             }}
           >
             {tabs.map((tab) => (
@@ -281,7 +282,7 @@ export function DestinationExperience({
                   justifyContent: "center",
                   borderBottomWidth: 2,
                   borderBottomColor:
-                    activeSection === tab ? guideSurface.accent : "transparent",
+                    activeSection === tab ? surface.accent : "transparent",
                   flexShrink: 1,
                 }}
               >
@@ -289,9 +290,7 @@ export function DestinationExperience({
                   style={{
                     ...typography.label,
                     color:
-                      activeSection === tab
-                        ? guideSurface.accent
-                        : guideSurface.muted,
+                      activeSection === tab ? surface.accent : surface.muted,
                   }}
                 >
                   {tab}

@@ -30,6 +30,7 @@ const names = {
   food: { ios: "fork.knife", android: "restaurant" },
   river: { ios: "water.waves", android: "waves" },
   photos: { ios: "photo.on.rectangle", android: "photo_library" },
+  camera: { ios: "camera", android: "photo_camera" },
   clock: { ios: "clock", android: "schedule" },
   transport: { ios: "car", android: "directions_car" },
   difficulty: { ios: "chart.bar.xaxis", android: "signal_cellular_alt" },

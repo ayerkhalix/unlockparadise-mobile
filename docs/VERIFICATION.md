@@ -1,5 +1,14 @@
 # Verification ledger
 
+## Destination guide polish and web admin audit — 19 November 2026
+
+- Inspected the live staging Admin Studio draft editor and its display settings. Description accepts formatted text and source links. Journey, transport, access points, highlights, crowd levels, cover and gallery have dedicated controls. The audit and six screenshots are in ignored `artifacts/destination-polish/admin-audit/`.
+- Captured all eight representative Overviews using the Android 16 Explorer+ session and the published staging guides. The screenshots show the authored practical notes and omit absent descriptions. The gallery, sheet drag, directions, and Reviews returned to the same destination. Cowrie Island's Getting there view showed its saved starting point, departure location, and boat requirement. Android handled the saved map, Facebook, and Instagram links.
+- A local browser fixture exercised the long-description disclosure, its accessibility state, source link, and a plain access note in both appearances. The sampled staging guides had no long introductions. The fixture was kept out of the app's routes and the backend.
+- Inspected light and dark captures and verified a one-column fact layout at 1.6× text with Reduce Motion on Android.
+- Typecheck, lint, formatting, 46 tests, the read-only staging check, the release scan, and Android, iOS, and web exports passed. iOS verification covered export only.
+- The signed Android release APK supports arm64-v8a and x86_64 and passed alignment. The APK, checksum, and Overview captures are in ignored `artifacts/destination-polish/`.
+
 ## Category-adaptive destination Overview — 19 November 2026
 
 - Verified the eight representative guides against the staging response. Checks cover category order, published wording versus structured fallbacks, empty and long descriptions, safe saved links, and different facts that share the same value.

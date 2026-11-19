@@ -111,6 +111,28 @@ function meaningful(value?: string | null) {
   return /^(?:[-–—]+|n\/?a|not available)$/i.test(text) ? "" : text;
 }
 
+export function savedMapAction(item: GuideVisit) {
+  if (
+    item.links.length !== 1 ||
+    !/^(?:click here|here|on maps below)$/i.test(item.text)
+  )
+    return;
+  if (
+    !/^https?:\/\/(?:maps\.app\.goo\.gl\/|maps\.(?:google\.com|apple\.com)\/|(?:www\.)?google\.com\/maps(?:[/?]|$)|goo\.gl\/maps\/)/i.test(
+      item.links[0].url,
+    )
+  )
+    return;
+  switch (item.kind) {
+    case "access":
+      return "View access point";
+    case "jumpOff":
+      return "View jump-off point";
+    case "boarding":
+      return "View boarding location";
+  }
+}
+
 function identityKey(line: GuideLine) {
   return `${line.text.toLowerCase()}|${line.links.map((link) => link.url).join("|")}`;
 }
@@ -156,7 +178,7 @@ export function destinationGuide(
     : guideLines(detail?.content);
   let practical = false;
   for (const line of content) {
-    const text = line.text.replace(/^(?:[•*]|[-–—]\s)\s*/, "");
+    const text = meaningful(line.text.replace(/^(?:[•*]|[-–—]\s)\s*/, ""));
     if (!text) continue;
     if (/^must knows?\s*[;:!.]?$/i.test(text) && !line.links.length) {
       practical = true;
@@ -245,7 +267,10 @@ export function destinationGuide(
       if (name) record("access", { text: name, links: [] });
     }
   }
-  if (!about.length) about.push(...guideLines(detail?.excerpt));
+  if (!about.length)
+    about.push(
+      ...guideLines(detail?.excerpt).filter(({ text }) => meaningful(text)),
+    );
   notes.push(...guideLines(detail?.travel_notes));
 
   const order = [...new Set([...preferred, ...factKeys])];

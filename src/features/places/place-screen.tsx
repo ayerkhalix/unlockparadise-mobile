@@ -32,7 +32,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
     typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
       ? params.id
       : "";
-  const { colors, typography } = useAppTheme();
+  const { colors, scheme, typography } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { identity, restoring, premium, verifiedOwner, checking, retry } =
@@ -244,8 +244,9 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       </ScrollView>
     );
   }
-  const bodyStyle = { ...typography.body, color: brand.photoInk };
-  const supportingStyle = { ...typography.body, color: brand.photoMuted };
+  const surface = guideSurface[scheme];
+  const bodyStyle = { ...typography.body, color: surface.ink };
+  const supportingStyle = { ...typography.body, color: surface.muted };
   const readReviews = guide
     ? () =>
         router.push({
@@ -257,7 +258,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
     <View style={{ gap: spacing.md }}>
       <EditorialTitle
         accessibilityRole="header"
-        color={brand.photoInk}
+        color={surface.ink}
         size="section"
       >
         About this destination
@@ -310,22 +311,72 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       )}
     </View>
   );
-  const directions = guide?.place_details && (
+  const visitorInfo = guide?.place_details;
+  const minutes = (value: number | null | undefined) =>
+    value == null ? undefined : `${value} min`;
+  const savedModes = (["Motorcycle", "Car", "4x4", "Boat"] as const).map(
+    (mode) =>
+      [
+        `${mode} access`,
+        minutes(visitorInfo?.transport_minutes?.[mode]),
+      ] as const,
+  );
+  const hasJourney =
+    visitorInfo?.boat_required ||
+    visitorInfo?.departure_port?.trim() ||
+    visitorInfo?.road_minutes != null ||
+    visitorInfo?.boat_minutes != null ||
+    savedModes.some(([, value]) => value);
+  const journey = (
+    [
+      [
+        "Starting point",
+        visitorInfo?.starting_point ||
+          (hasJourney ? visitorInfo?.journey_start : undefined),
+      ],
+      ["Road to port", minutes(visitorInfo?.road_minutes)],
+      ["Departure or access point", visitorInfo?.departure_port],
+      ["Boat ride", minutes(visitorInfo?.boat_minutes)],
+      ["Boat access", visitorInfo?.boat_required ? "Required" : undefined],
+      ...savedModes,
+    ] as const
+  ).filter(([, value]) => value?.trim());
+  const directions = visitorInfo && (
     <>
-      <EditorialTitle size="section" color={brand.photoInk}>
+      <EditorialTitle size="section" color={surface.ink}>
         Getting there
       </EditorialTitle>
-      {!!guide.place_details.starting_point && (
-        <Text selectable style={supportingStyle}>
-          {guide.place_details.starting_point}
-        </Text>
+      {journey.length > 0 && (
+        <View
+          style={{
+            backgroundColor: surface.quiet,
+            borderColor: surface.line,
+            borderWidth: 1,
+            borderRadius: radius.card,
+            padding: spacing.md,
+            gap: spacing.md,
+          }}
+        >
+          {journey.map(([label, value]) => (
+            <View key={label} style={{ gap: spacing.xs }}>
+              <Text style={{ ...typography.label, color: surface.ink }}>
+                {label}
+              </Text>
+              <Text selectable style={supportingStyle}>
+                {value}
+              </Text>
+            </View>
+          ))}
+        </View>
       )}
-      {guide.place_details.access_points.map((point, index) => (
+      {visitorInfo.access_points.map((point, index) => (
         <View key={index} style={{ gap: spacing.sm }}>
           <Text style={bodyStyle}>{point.name}</Text>
-          <Text selectable style={supportingStyle}>
-            {point.directions}
-          </Text>
+          {!!point.directions.trim() && (
+            <Text selectable style={supportingStyle}>
+              {point.directions}
+            </Text>
+          )}
           <Action
             label={`${point.type}: Open in Maps`}
             variant="secondary"
@@ -344,21 +395,20 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       {!!mapsError && (
         <Text
           accessibilityRole="alert"
-          style={{ ...typography.body, color: guideSurface.danger }}
+          style={{ ...typography.body, color: surface.danger }}
         >
           {mapsError}
         </Text>
       )}
     </>
   );
-  const visitorInfo = guide?.place_details;
   const tips =
     visitorInfo &&
     guideText(visitorInfo.description) &&
     visitorInfo.content &&
     visitorInfo.description !== visitorInfo.content ? (
       <>
-        <EditorialTitle size="section" color={brand.photoInk}>
+        <EditorialTitle size="section" color={surface.ink}>
           Visitor information
         </EditorialTitle>
         <Text selectable style={bodyStyle}>
