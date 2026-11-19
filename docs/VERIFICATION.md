@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Explorer+ destination names — 19 November 2026
+
+- The website and mobile use the same staged `browse_places` projection. An Explorer+ bearer returned all 24 protected titles on the tested Puerto Princesa Beaches page. Explorer and anonymous reads retained generic titles and excluded the protected test record from title search.
+- Android 16 showed real Explorer+ names in the Map shelf, full list, preview sheet, and title search. The emulator stayed signed in on the named discovery results. The signed APK and captures are under ignored `artifacts/member-discovery/`.
+- Typecheck, lint, formatting, 41 tests, the release scan, read-only staging checks, and Android, iOS, and web exports passed. Android packaging, signature, and alignment passed. iOS verification covered export only.
+
 ## Traveler motion graphics — 19 November 2026
 
 - Typecheck, lint, formatting, 40 tests, the release scan, the read-only staging check, and Android, iOS, and web production exports passed. The Android release contains all 17 traveler SVG resources.

@@ -2,6 +2,7 @@ import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
   publicPlaceSchema,
+  memberPlacesSchema,
   publicPhotos,
   placesPath,
   placeDetailSchema,
@@ -31,6 +32,26 @@ test("guide text preserves readable paragraphs without executing rich HTML", () 
   assert.match(result, /• Bring water\n• Take a boat 🚤/);
   assert.doesNotMatch(result, /alert|color:red|<\/?[a-z]/i);
   assert.doesNotThrow(() => guideText("&#99999999;"));
+});
+
+test("member catalog titles survive decoding and are stripped from public summaries", () => {
+  const [place] = memberPlacesSchema.parse({
+    data: [
+      {
+        id,
+        slug: "member-place",
+        title: "Member place",
+        vip_content: true,
+        place_media: [photo],
+        place_details: { latitude: 9, longitude: 118 },
+      },
+    ],
+  }).data;
+  assert.equal(place.title, "Member place");
+  assert.equal("place_details" in place, false);
+  assert.deepEqual(place.place_media, []);
+  assert.match(publicPhotos(place)[0].source, /^\/api\/previews\//);
+  assert.equal(publicPlaceSchema.parse(place).title, "Explorer+ destination");
 });
 
 test("public reader strips accidentally broadened premium fields before cache/UI", () => {

@@ -5,7 +5,7 @@ Source inspected: the existing website's current API handlers, auth/session help
 | Capability | Shared entry point / rule | Native status |
 | --- | --- | --- |
 | Public map areas/categories | GET /api/v1/maps/; actual public area coordinates/counts | S1 native Mapbox area selection and list fallback |
-| Taxonomy and places | /api/v1/areas/, categories/, places/; published curated projection | S1 public browse/search/cards; guest guides/coordinates remain restricted pending S2 |
+| Taxonomy and places | /api/v1/areas/, categories/, places/; published curated projection | Guests and Explorer use the public summaries. Verified Explorer+ uses the authenticated catalog for browse and search titles. The guide endpoint controls detailed content and coordinates. |
 | Premium teasers | Generic names/opaque IDs; approved cover preview; only editorial Featured title exception | S1 opaque preview sheet; no protected names, details, coordinates or galleries |
 | Account/session | Existing Supabase Auth; bearer verified by /api/v1/me/ and viewer_access | S2 native email sign-in and sign-out, secure session refresh, and account-scoped cache. Registration, confirmation, and recovery use the website. |
 | Bucketlist / Portfolio | GET and POST /api/v1/bucketlist/ and /api/v1/portfolio/; owner plus active Explorer+ | S5 uses the shared operations. A visit moves a saved destination to Portfolio. |

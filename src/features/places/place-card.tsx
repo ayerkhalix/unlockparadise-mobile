@@ -3,17 +3,19 @@ import type { ReactNode } from "react";
 import { PublicPhoto } from "@/components/public-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
-import { publicPhotos, type PublicPlace } from "@/lib/api/places";
+import { publicPhotos, type PlaceSummary } from "@/lib/api/places";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
 
 export function PlaceCard({
   place,
+  locked,
   width,
   onPress,
   layout = "feature",
   action,
 }: {
-  place: PublicPlace;
+  place: PlaceSummary;
+  locked: boolean;
   width: number;
   onPress: () => void;
   layout?: "feature" | "shelf" | "row";
@@ -30,12 +32,12 @@ export function PlaceCard({
     (layout === "shelf" && area
       ? area
       : [area, category].filter(Boolean).join(" · ")) ||
-    (place.vip_content ? "Public preview" : "Palawan");
+    (locked ? "Public preview" : "Palawan");
   return (
     <View style={{ width }}>
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel={`${place.title}. ${place.vip_content ? "View Explorer+ preview" : "View destination"}`}
+        accessibilityLabel={`${place.title}. ${locked ? "View Explorer+ preview" : "View destination"}`}
         onPress={onPress}
         style={({ pressed }) => ({
           width,
@@ -72,7 +74,11 @@ export function PlaceCard({
                 gap: spacing.xs,
               }}
             >
-              <Icon name="lock" size={13} color={brand.goldInk} />
+              <Icon
+                name={locked ? "lock" : "starFilled"}
+                size={13}
+                color={brand.goldInk}
+              />
               {layout !== "shelf" && (
                 <Text style={{ ...typography.caption, color: brand.goldInk }}>
                   Explorer+

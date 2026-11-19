@@ -126,6 +126,7 @@ function AccountProvider({
         queryKey[0] === "account" &&
         queryKey[1] === owner &&
         (queryKey[2] === "premium-place" ||
+          queryKey[2] === "premium-discovery" ||
           queryKey[2] === "private-media" ||
           queryKey[2] === "trips" ||
           queryKey[2] === "collections" ||

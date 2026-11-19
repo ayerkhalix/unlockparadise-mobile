@@ -16,7 +16,7 @@ import { Action } from "@/components/action";
 import { StatusPanel } from "@/components/status-panel";
 import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
-import { usePlaceDetail, usePublicSummary } from "./queries";
+import { usePlaceDetail, usePlaceSummary } from "./queries";
 import { spacing, useAppTheme } from "@/theme";
 
 const resetSpring = {
@@ -184,15 +184,15 @@ export function GalleryScreen() {
       ? params.id
       : "";
   const { verifiedOwner, premium } = useAccount();
-  const summary = usePublicSummary(id);
-  const detail = usePlaceDetail(id, Boolean(summary.data?.vip_content));
+  const summary = usePlaceSummary(id);
+  const detail = usePlaceDetail(id, Boolean(summary?.vip_content));
   const guide =
     verifiedOwner && !detail.isError ? detail.data?.data : undefined;
   const protectedMedia = Boolean(guide && (!guide.vip_content || premium));
   const place = protectedMedia
     ? guide
-    : summary.data?.vip_content === false
-      ? summary.data
+    : summary?.vip_content === false
+      ? summary
       : undefined;
   const photos =
     guide && protectedMedia

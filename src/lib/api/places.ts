@@ -35,23 +35,39 @@ const summarySchema = z.object({
   preview_version: z.string().optional(),
 });
 
-// S1 is an anonymous reader. Never retain premium payloads even if a server
-// accidentally broadens its guest projection. Authenticated content belongs to S2.
+export type PlaceSummary = z.infer<typeof summarySchema>;
+
+function restrictPremiumSummary(place: PlaceSummary): PlaceSummary {
+  return {
+    ...place,
+    slug: place.id,
+    title: "Explorer+ destination",
+    travel_minutes: null,
+    accessibility: [],
+    assets: [],
+    place_media: [],
+  };
+}
+
 export const publicPlaceSchema = summarySchema.transform((place) =>
+  place.vip_content ? restrictPremiumSummary(place) : place,
+);
+export const placesSchema = z.object({ data: z.array(publicPlaceSchema) });
+
+// The verified catalog supplies the title. The preview endpoint checks whether
+// an opaque cover is available for this place.
+const memberPlaceSummarySchema = summarySchema.transform((place) =>
   place.vip_content
     ? {
-        ...place,
-        slug: place.id,
-        title: "Explorer+ destination",
-        travel_minutes: null,
-        accessibility: [],
-        assets: [],
-        place_media: [],
+        ...restrictPremiumSummary(place),
+        title: place.title,
+        preview_id: place.id,
       }
     : place,
 );
-export const placesSchema = z.object({ data: z.array(publicPlaceSchema) });
-export type PublicPlace = z.infer<typeof publicPlaceSchema>;
+export const memberPlacesSchema = z.object({
+  data: z.array(memberPlaceSummarySchema),
+});
 export const accountPlaceDetailSchema = z.object({
   data: summarySchema.extend({
     place_details: z
@@ -103,7 +119,7 @@ export function placesPath(
 }
 export function publicPhotos(
   place: Pick<
-    PublicPlace,
+    PlaceSummary,
     "id" | "vip_content" | "preview_id" | "preview_version" | "place_media"
   >,
 ) {
@@ -120,7 +136,7 @@ export function publicPhotos(
   return mediaPhotos(place);
 }
 
-export function mediaPhotos(place: Pick<PublicPlace, "place_media">) {
+export function mediaPhotos(place: Pick<PlaceSummary, "place_media">) {
   const seen = new Set<string>();
   return [...place.place_media]
     .sort(

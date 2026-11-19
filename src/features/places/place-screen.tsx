@@ -20,7 +20,7 @@ import { ApiError } from "@/lib/api/client";
 import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
 import { guideText } from "@/lib/media/guide-text";
-import { usePlaceDetail, usePublicSummary } from "./queries";
+import { usePlaceDetail, usePlaceSummary } from "./queries";
 import { DestinationExperience } from "./destination-experience";
 import { DestinationCollectionActions } from "@/features/saved/destination-actions";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
@@ -36,17 +36,13 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   const insets = useSafeAreaInsets();
   const { identity, restoring, premium, verifiedOwner, checking, retry } =
     useAccount();
-  const summary = usePublicSummary(id);
-  const detail = usePlaceDetail(
-    id,
-    Boolean(summary.data?.vip_content),
-    preview,
-  );
+  const summary = usePlaceSummary(id);
+  const detail = usePlaceDetail(id, Boolean(summary?.vip_content), preview);
   const guide =
     !preview && verifiedOwner && !detail.isError
       ? detail.data?.data
       : undefined;
-  const place = guide || summary.data;
+  const place = guide || summary;
   const locked = Boolean(place?.vip_content && !guide);
   const photos = guide ? mediaPhotos(guide) : place ? publicPhotos(place) : [];
   const signInAction = !identity && !restoring && (
@@ -74,10 +70,10 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   const missing =
     !id || (detail.error instanceof ApiError && detail.error.status === 404);
   const unavailable = restricted || missing;
-  const areaName = (summary.data ?? place)?.place_areas
+  const areaName = (summary ?? place)?.place_areas
     .map((row) => row.areas.name)
     .join(" · ");
-  const categoryName = (summary.data ?? place)?.place_categories
+  const categoryName = (summary ?? place)?.place_categories
     .map((row) => row.categories.name)
     .join(" · ");
   const placeContext = [categoryName, areaName].filter(Boolean).join(" · ");

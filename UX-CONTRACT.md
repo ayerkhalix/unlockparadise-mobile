@@ -25,6 +25,7 @@
 
 - Sign-in is available from Profile, Trips, Saved, and the destination access gate. The sign-in modal returns to its source after authentication. Website registration and recovery use the system browser and their existing confirmation and validation.
 - The shared `/api/v1/me/` response owns verified identity and Explorer+ access. An account change cancels and removes the previous account’s queries. Protected views recheck on foregrounding and during active use. Offline or failed verification removes access to protected content.
+- Verified Explorer+ users browse and search the signed-in catalog. The map shelf, result list, and preview sheet display its destination names. Browse covers use the existing public preview service and guides use the existing account media flow. Member names stay in the active account cache. The public summaries supply the fallback after losing access.
 - The development OAuth callback must match the stored nonce and PKCE flow, expire within ten minutes, and be consumed once. Only an account result route enters Expo Router. Raw callback values stay out of navigation state.
 
 ## S3 planner kernel

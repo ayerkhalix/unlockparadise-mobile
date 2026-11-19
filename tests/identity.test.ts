@@ -46,13 +46,17 @@ test("the owner-scoped API retries a 401 only once with the recovered token", as
 test("same-owner SDK events retain private data and account switching removes it", () => {
   const client = new QueryClient();
   const guide = ["account", owner, "premium-place", "id"];
+  const discovery = ["account", owner, "premium-discovery", "summary", "id"];
   const publicBrowse = ["public", "places"];
   client.setQueryData(guide, { title: "Private guide" });
+  client.setQueryData(discovery, { title: "Member place" });
   client.setQueryData(publicBrowse, ["Public preview"]);
   handleSessionCache(client, "SIGNED_IN", owner, owner);
   assert.deepEqual(client.getQueryData(guide), { title: "Private guide" });
+  assert.deepEqual(client.getQueryData(discovery), { title: "Member place" });
   handleSessionCache(client, "SIGNED_IN", owner, other);
   assert.equal(client.getQueryData(guide), undefined);
+  assert.equal(client.getQueryData(discovery), undefined);
   assert.deepEqual(client.getQueryData(publicBrowse), ["Public preview"]);
   client.clear();
 });

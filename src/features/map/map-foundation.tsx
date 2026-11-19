@@ -45,12 +45,12 @@ import { AreaPicker, CategoryDock } from "./discovery-controls";
 import { MapCanvas } from "./map-canvas";
 import { PlaceCard } from "@/features/places/place-card";
 import {
-  publicPlaceKey,
+  rememberPlaceSummary,
   useMapCatalog,
   usePlaces,
 } from "@/features/places/queries";
 import { brand, floating, radius, spacing, useAppTheme } from "@/theme";
-import type { PublicPlace } from "@/lib/api/places";
+import type { PlaceSummary } from "@/lib/api/places";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { nextTutorialStep } from "@/lib/tutorial/controller";
 import { visibleTarget, type TipRect } from "@/lib/tutorial/placement";
@@ -119,7 +119,9 @@ export function MapFoundation() {
   const expected = area
     ? catalog.data?.availability[area]?.[category]
     : catalog.data?.categoryCounts?.[category];
-  const places = usePlaces(area, category, search, expected);
+  const { premium, verifiedOwner } = useAccount();
+  const discoveryOwner = premium ? verifiedOwner : undefined;
+  const places = usePlaces(area, category, search, expected, discoveryOwner);
   const awaitingSearch = input.trim() !== search;
   const results = awaitingSearch
     ? []
@@ -131,7 +133,6 @@ export function MapFoundation() {
         ).values(),
       ];
   const showResults = Boolean(category || input.trim());
-  const { premium } = useAccount();
   const savedPlaces = useCollection("bucketlist", showResults && focused);
   const savedActions = useCollectionAction();
   const savedIds =
@@ -291,15 +292,15 @@ export function MapFoundation() {
     Keyboard.dismiss();
   }, []);
   const openPlace = useCallback(
-    (place: PublicPlace) => {
+    (place: PlaceSummary) => {
       Keyboard.dismiss();
-      client.setQueryData(publicPlaceKey(place.id), place);
+      rememberPlaceSummary(client, place, discoveryOwner);
       router.navigate({
         pathname: "/place-preview/[id]",
         params: { id: place.id },
       });
     },
-    [client],
+    [client, discoveryOwner],
   );
   async function locate() {
     if (locating) return;
@@ -556,6 +557,7 @@ export function MapFoundation() {
           renderItem={({ item }) => (
             <PlaceCard
               place={item}
+              locked={item.vip_content && !premium}
               width={searching ? width - 2 * spacing.page : cardWidth}
               layout={searching ? "row" : shelf ? "shelf" : "feature"}
               onPress={() => openPlace(item)}

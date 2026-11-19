@@ -21,6 +21,7 @@ Active scope is the Apple-inspired finish after S8 release preparation. A locall
 | Scenic traveler badges | Wide illustrated labels follow the supplied GIF. They pair live serif titles with original scenes and brief motion inside the art. The Wildcard combines all six interests. | See the scenic badge entry in VERIFICATION.md for the signed Android build and preview captures. |
 | Web typography parity | Bundled the web app's six custom families for shared headings, body text, wordmark, and scenic title lettering. | See the web typography entry in VERIFICATION.md for build and device coverage. |
 | Traveler motion graphics | Replaced generated traveler badge and Profile art with eight SVG scenes. Separate vector layers animate scene details in the focused badge. Both collection tabs use the same still scene. | See the traveler motion graphics entry in VERIFICATION.md for build and device coverage. |
+| Explorer+ destination names | Map shelf, discovery list, search, and preview use the staging catalog's member titles for verified Explorer+ users. Guest and Explorer use the public catalog. | Staging role checks and Android discovery checks passed. See VERIFICATION.md. |
 
 ## Resume instructions
 

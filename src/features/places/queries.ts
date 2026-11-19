@@ -1,17 +1,35 @@
-import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
+import {
+  type QueryClient,
+  useInfiniteQuery,
+  useQuery,
+} from "@tanstack/react-query";
 import { api, useAccount } from "@/lib/query/provider";
 import { mapMetadataSchema } from "@/lib/api/contracts";
 import {
   PAGE_SIZE,
+  memberPlacesSchema,
   placesPath,
   placesSchema,
   placeDetailSchema,
   accountPlaceDetailSchema,
-  type PublicPlace,
+  publicPlaceSchema,
+  type PlaceSummary,
 } from "@/lib/api/places";
 
-export const publicPlaceKey = (id: string) =>
-  ["public", "place-summary", id] as const;
+const publicPlaceKey = (id: string) => ["public", "place-summary", id] as const;
+const memberPlaceKey = (id: string, owner?: string) =>
+  ["account", owner, "premium-discovery", "summary", id] as const;
+
+export function rememberPlaceSummary(
+  client: QueryClient,
+  place: PlaceSummary,
+  owner?: string,
+) {
+  client.setQueryData(publicPlaceKey(place.id), publicPlaceSchema.parse(place));
+  if (owner && place.vip_content)
+    client.setQueryData(memberPlaceKey(place.id, owner), place);
+}
+
 export function useMapCatalog() {
   return useQuery({
     queryKey: ["public", "map-metadata"],
@@ -24,15 +42,28 @@ export function usePlaces(
   category: string,
   search: string,
   expected?: number,
+  owner?: string,
 ) {
   return useInfiniteQuery({
-    queryKey: ["public", "places", area, category, search],
+    queryKey: owner
+      ? [
+          "account",
+          owner,
+          "premium-discovery",
+          "places",
+          area,
+          category,
+          search,
+        ]
+      : ["public", "places", area, category, search],
     enabled: Boolean(category || search.trim()),
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
-      api.get(placesPath(area, category, search, pageParam), placesSchema, {
-        signal,
-      }),
+      api.get(
+        placesPath(area, category, search, pageParam),
+        owner ? memberPlacesSchema : placesSchema,
+        { signal, ...(owner ? { auth: "required", owner } : {}) },
+      ),
     getNextPageParam: (last, pages, offset) => {
       const loaded = new Set(
         pages.flatMap((page) => page.data.map((place) => place.id)),
@@ -50,15 +81,23 @@ export function usePlaces(
     },
   });
 }
-export function usePublicSummary(id: string) {
-  return useQuery<PublicPlace | null>({
+export function usePlaceSummary(id: string) {
+  const { premium, verifiedOwner } = useAccount();
+  const owner = premium ? verifiedOwner : undefined;
+  // A browse response owns the summary. A deep link can load a guide directly.
+  const publicSummary = useQuery<PlaceSummary | null>({
     queryKey: publicPlaceKey(id),
-    // A browse response owns this summary. The API has no by-ID summary endpoint;
-    // never refetch an ID as a name search and erase the retained card on resume.
     queryFn: async () => null,
     enabled: false,
     staleTime: Infinity,
   });
+  const memberSummary = useQuery<PlaceSummary | null>({
+    queryKey: memberPlaceKey(id, owner),
+    queryFn: async () => null,
+    enabled: false,
+    staleTime: Infinity,
+  });
+  return (owner && memberSummary.data) || publicSummary.data;
 }
 export function usePlaceDetail(id: string, locked: boolean, disabled = false) {
   const { verifiedOwner: owner, premium } = useAccount();
