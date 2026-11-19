@@ -13,8 +13,13 @@ import {
   placeDetailSchema,
   accountPlaceDetailSchema,
   publicPlaceSchema,
+  type PlaceDetail,
   type PlaceSummary,
 } from "@/lib/api/places";
+import {
+  guideCategory,
+  type GuideCategory,
+} from "@/lib/media/destination-guide";
 
 const publicPlaceKey = (id: string) => ["public", "place-summary", id] as const;
 const memberPlaceKey = (id: string, owner?: string) =>
@@ -99,6 +104,53 @@ export function usePlaceSummary(id: string) {
   });
   return (owner && memberSummary.data) || publicSummary.data;
 }
+
+export function useGuideCategory(
+  guide?: PlaceDetail,
+  summary?: PlaceSummary | null,
+) {
+  const { verifiedOwner: owner, premium } = useAccount();
+  const known =
+    guideCategory(guide?.place_categories) ??
+    guideCategory(summary?.place_categories);
+  const lookup = useQuery<GuideCategory | null>({
+    queryKey: [
+      "account",
+      owner,
+      guide?.vip_content ? "premium-place" : "place",
+      guide?.id,
+      "category",
+    ],
+    enabled: Boolean(
+      guide && owner && !known && (!guide.vip_content || premium),
+    ),
+    queryFn: async ({ signal }) => {
+      if (!guide || !owner) return null;
+      // The detail route can omit taxonomy on an ID-only deep link.
+      const result = await api.get(
+        placesPath("", "", guide.title),
+        placesSchema,
+        {
+          auth: "required",
+          owner,
+          signal,
+        },
+      );
+      return (
+        guideCategory(
+          result.data.find(({ id }) => id === guide.id)?.place_categories,
+        ) ?? null
+      );
+    },
+  });
+  return (
+    known ??
+    (guide && owner && (!guide.vip_content || premium)
+      ? (lookup.data ?? undefined)
+      : undefined)
+  );
+}
+
 export function usePlaceDetail(id: string, locked: boolean, disabled = false) {
   const { verifiedOwner: owner, premium } = useAccount();
   return useQuery({

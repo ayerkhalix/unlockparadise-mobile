@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Category-adaptive destination Overview — 19 November 2026
+
+- Verified the eight representative guides against the staging response. Checks cover category order, published wording versus structured fallbacks, empty and long descriptions, safe saved links, and different facts that share the same value.
+- Android 16 rendered Mt. Magarwak, Cowrie Island, Bayog Beach, Bonton Falls, Calampinay River Lagoon, Taraw Cave, The Beach Shack, and Café Athena. Verified the expanded sheet in both appearances and scannable stacked facts at 1.6× text with Reduce Motion enabled. The gallery, drag, directions, and Reviews returned to the same guide. Android handled the saved maps, Facebook, and Instagram links.
+- Typecheck, lint, formatting, 45 tests, the read-only staging check, release scan, and Android, iOS, and web exports passed. APK signing and alignment passed. The signed APK and Android captures are in ignored `artifacts/category-overview/`. iOS verification covered export only.
+
 ## Explorer+ destination names — 19 November 2026
 
 - The website and mobile use the same staged `browse_places` projection. An Explorer+ bearer returned all 24 protected titles on the tested Puerto Princesa Beaches page. Explorer and anonymous reads retained generic titles and excluded the protected test record from title search.

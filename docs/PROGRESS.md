@@ -22,6 +22,7 @@ Active scope is the Apple-inspired finish after S8 release preparation. A locall
 | Web typography parity | Bundled the web app's six custom families for shared headings, body text, wordmark, and scenic title lettering. | See the web typography entry in VERIFICATION.md for build and device coverage. |
 | Traveler motion graphics | Replaced generated traveler badge and Profile art with eight SVG scenes. Separate vector layers animate scene details in the focused badge. Both collection tabs use the same still scene. | See the traveler motion graphics entry in VERIFICATION.md for build and device coverage. |
 | Explorer+ destination names | Map shelf, discovery list, search, and preview use the staging catalog's member titles for verified Explorer+ users. Guest and Explorer use the public catalog. | Staging role checks and Android discovery checks passed. See VERIFICATION.md. |
+| Category-adaptive destination Overview | Overview reads the published guide, orders quick facts by category, groups practical notes, and opens published external links. Destination photography and navigation stay with the existing gallery and sheet. | See the category-adaptive Overview entry in VERIFICATION.md. |
 
 ## Resume instructions
 

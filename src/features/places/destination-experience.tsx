@@ -9,14 +9,17 @@ import {
 } from "react-native";
 import { router, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { SnapSheet, type SheetControl } from "@/components/snap-sheet";
 import { PublicPhoto, ProtectedPhoto } from "@/components/public-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { PhotoShade } from "@/components/photo-shade";
-import { brand, spacing, useAppTheme } from "@/theme";
+import { brand, guideSurface, motion, spacing, useAppTheme } from "@/theme";
 import { config } from "@/lib/api/config";
+
+const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
 
 export function DestinationExperience({
   id,
@@ -31,7 +34,6 @@ export function DestinationExperience({
   tips,
   reviews,
   actions,
-  travel,
 }: {
   id: string;
   title: string;
@@ -45,7 +47,6 @@ export function DestinationExperience({
   tips?: ReactNode;
   reviews?: () => void;
   actions?: ReactNode;
-  travel?: number | null;
 }) {
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
@@ -65,6 +66,11 @@ export function DestinationExperience({
     ...(tips ? ["Tips"] : []),
     ...(reviews ? ["Reviews"] : []),
   ];
+  const activeSection = tabs.includes(section) ? section : "Overview";
+  const showSection = (tab: string) => {
+    setSection(tab);
+    sheet.current?.snapTo(0);
+  };
   const openPhotos = () => {
     if (!locked && photos.length)
       router.push({
@@ -206,11 +212,6 @@ export function DestinationExperience({
               {context}
             </Text>
           )}
-          {!locked && travel != null && (
-            <Text style={{ ...typography.caption, color: "#ffffff" }}>
-              {travel} min travel
-            </Text>
-          )}
           {shareError && (
             <Text
               accessibilityRole="alert"
@@ -256,38 +257,41 @@ export function DestinationExperience({
           <View
             style={{
               flexDirection: "row",
+              flexWrap: "wrap",
               paddingHorizontal: spacing.page,
-              gap: spacing.md,
+              columnGap: spacing.md,
               borderBottomWidth: 1,
-              borderColor: "#e0e8e6",
+              borderColor: guideSurface.line,
             }}
           >
             {tabs.map((tab) => (
               <Pressable
                 key={tab}
                 accessibilityRole="tab"
-                accessibilityState={{ selected: section === tab }}
+                accessibilityState={{ selected: activeSection === tab }}
                 onPress={() => {
                   if (tab === "Reviews") {
                     reviews?.();
                     return;
                   }
-                  setSection(tab);
-                  sheet.current?.snapTo(0);
+                  showSection(tab);
                 }}
                 style={{
                   minHeight: 48,
                   justifyContent: "center",
                   borderBottomWidth: 2,
                   borderBottomColor:
-                    section === tab ? brand.photoInk : "transparent",
+                    activeSection === tab ? guideSurface.accent : "transparent",
                   flexShrink: 1,
                 }}
               >
                 <Text
                   style={{
                     ...typography.label,
-                    color: section === tab ? "#087472" : brand.photoMuted,
+                    color:
+                      activeSection === tab
+                        ? guideSurface.accent
+                        : guideSurface.muted,
                   }}
                 >
                   {tab}
@@ -297,13 +301,17 @@ export function DestinationExperience({
           </View>
         }
       >
-        <View style={{ padding: spacing.page, gap: spacing.lg }}>
-          {section === "Getting there"
+        <Animated.View
+          key={activeSection}
+          entering={fadeIn}
+          style={{ padding: spacing.page, gap: spacing.lg }}
+        >
+          {activeSection === "Getting there"
             ? directions
-            : section === "Tips"
+            : activeSection === "Tips"
               ? tips
               : overview}
-        </View>
+        </Animated.View>
       </SnapSheet>
       {!!actions && (
         <View

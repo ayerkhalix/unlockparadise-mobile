@@ -75,6 +75,16 @@ export const brand = {
   goldWash: "#f8e2b5",
   goldInk: "#66450e",
 } as const;
+export const guideSurface = {
+  paper: brand.photoPanel,
+  ink: brand.photoInk,
+  muted: brand.photoMuted,
+  accent: palette.light.accent,
+  line: palette.light.line,
+  quiet: palette.light.background,
+  mint: palette.light.raised,
+  danger: palette.light.danger,
+} as const;
 export type Appearance = "system" | "light" | "dark";
 const ThemeContext = createContext<{
   scheme: "light" | "dark";

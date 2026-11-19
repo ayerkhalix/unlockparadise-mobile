@@ -16,7 +16,7 @@ import Animated, {
   withSpring,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
-import { motion, radius, useAppTheme } from "@/theme";
+import { guideSurface, motion, radius, useAppTheme } from "@/theme";
 import { nearestSheetStop, sheetStops } from "./sheet-geometry";
 
 export type SheetControl = { snapTo: (index: number) => void };
@@ -116,7 +116,7 @@ export function SnapSheet({
   const style = useAnimatedStyle(() => ({
     transform: [{ translateY: position.get() }],
   }));
-  const paper = white ? "#ffffff" : colors.surface;
+  const paper = white ? guideSurface.paper : colors.surface;
   return (
     <GestureDetector gesture={pan}>
       <Animated.View
@@ -167,7 +167,7 @@ export function SnapSheet({
                 width: 40,
                 height: 5,
                 borderRadius: 3,
-                backgroundColor: colors.line,
+                backgroundColor: white ? guideSurface.muted : colors.line,
               }}
             />
           </Pressable>
@@ -198,7 +198,7 @@ export function SnapSheet({
             {
               borderTopLeftRadius: radius.sheet,
               borderTopRightRadius: radius.sheet,
-              borderColor: colors.line,
+              borderColor: white ? guideSurface.line : colors.line,
               borderTopWidth: StyleSheet.hairlineWidth,
             },
           ]}

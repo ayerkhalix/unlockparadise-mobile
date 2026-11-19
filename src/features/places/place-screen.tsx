@@ -20,10 +20,11 @@ import { ApiError } from "@/lib/api/client";
 import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
 import { guideText } from "@/lib/media/guide-text";
-import { usePlaceDetail, usePlaceSummary } from "./queries";
+import { useGuideCategory, usePlaceDetail, usePlaceSummary } from "./queries";
+import { DestinationOverview } from "./destination-overview";
 import { DestinationExperience } from "./destination-experience";
 import { DestinationCollectionActions } from "@/features/saved/destination-actions";
-import { brand, radius, spacing, useAppTheme } from "@/theme";
+import { brand, guideSurface, radius, spacing, useAppTheme } from "@/theme";
 
 export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   const params = useLocalSearchParams<{ id: string; planner?: string }>();
@@ -42,6 +43,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
     !preview && verifiedOwner && !detail.isError
       ? detail.data?.data
       : undefined;
+  const category = useGuideCategory(guide, summary);
   const place = guide || summary;
   const locked = Boolean(place?.vip_content && !guide);
   const photos = guide ? mediaPhotos(guide) : place ? publicPhotos(place) : [];
@@ -244,9 +246,6 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   }
   const bodyStyle = { ...typography.body, color: brand.photoInk };
   const supportingStyle = { ...typography.body, color: brand.photoMuted };
-  const description = guideText(
-    guide?.place_details?.description || guide?.place_details?.content,
-  );
   const readReviews = guide
     ? () =>
         router.push({
@@ -254,128 +253,62 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
           params: { id: guide.id },
         })
     : undefined;
-  const overview = (
-    <>
-      <EditorialTitle color={brand.photoInk} size="section">
-        About {locked ? "this destination" : place.title}
+  const overview = locked ? (
+    <View style={{ gap: spacing.md }}>
+      <EditorialTitle
+        accessibilityRole="header"
+        color={brand.photoInk}
+        size="section"
+      >
+        About this destination
       </EditorialTitle>
-      {locked ? (
+      <Text style={supportingStyle}>
+        Explorer+ opens this destination’s name, guide, photos and location.
+      </Text>
+      {signInAction}
+      {premium && (
+        <Action
+          label="Retry guide"
+          variant="secondary"
+          busy={detail.isFetching}
+          onPress={() => void detail.refetch()}
+        />
+      )}
+    </View>
+  ) : (
+    <View style={{ gap: spacing.lg }}>
+      <DestinationOverview
+        place={place}
+        detail={guide?.place_details}
+        category={category}
+      />
+      {!guide && (
         <View style={{ gap: spacing.md }}>
-          <Text style={supportingStyle}>
-            Explorer+ opens this destination’s name, guide, photos and location.
+          <Text style={bodyStyle}>
+            {!identity && !restoring
+              ? "Sign in to read the full guide"
+              : !verifiedOwner
+                ? "Check your account to read the guide"
+                : detail.isPaused
+                  ? "Guide unavailable offline"
+                  : detail.isFetching
+                    ? "Loading the guide…"
+                    : "Guide unavailable"}
           </Text>
           {signInAction}
-          {premium && (
+          {!!identity && !verifiedOwner && (
+            <Action label="Check account access" onPress={() => void retry()} />
+          )}
+          {detail.isError && !unavailable && (
             <Action
               label="Retry guide"
               variant="secondary"
-              busy={detail.isFetching}
               onPress={() => void detail.refetch()}
             />
           )}
         </View>
-      ) : (
-        <>
-          {!!description && (
-            <Text selectable style={bodyStyle}>
-              {description}
-            </Text>
-          )}
-          {!guide && (
-            <View style={{ gap: spacing.md }}>
-              <Text style={bodyStyle}>
-                {!identity && !restoring
-                  ? "Sign in to read the full guide"
-                  : !verifiedOwner
-                    ? "Check your account to read the guide"
-                    : detail.isPaused
-                      ? "Guide unavailable offline"
-                      : detail.isFetching
-                        ? "Loading the guide…"
-                        : "Guide unavailable"}
-              </Text>
-              {signInAction}
-              {!!identity && !verifiedOwner && (
-                <Action
-                  label="Check account access"
-                  onPress={() => void retry()}
-                />
-              )}
-              {detail.isError && !unavailable && (
-                <Action
-                  label="Retry guide"
-                  variant="secondary"
-                  busy={detail.isFetching}
-                  onPress={() => void detail.refetch()}
-                />
-              )}
-            </View>
-          )}
-          {(place.travel_minutes != null || !!place.accessibility.length) && (
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: spacing.md,
-              }}
-            >
-              {place.travel_minutes != null && (
-                <View
-                  style={{
-                    borderWidth: 1,
-                    borderColor: "#d9e4e8",
-                    borderRadius: radius.card,
-                    padding: spacing.md,
-                    gap: spacing.sm,
-                    minWidth: 128,
-                  }}
-                >
-                  <Icon name="clock" color={brand.photoMuted} size={21} />
-                  <Text style={bodyStyle}>
-                    {place.travel_minutes} min travel
-                  </Text>
-                </View>
-              )}
-              {!!place.accessibility.length && (
-                <View
-                  style={{
-                    borderWidth: 1,
-                    borderColor: "#d9e4e8",
-                    borderRadius: radius.card,
-                    padding: spacing.md,
-                    gap: spacing.sm,
-                    flex: 1,
-                    minWidth: 140,
-                  }}
-                >
-                  <Icon name="compass" color={brand.photoMuted} size={21} />
-                  <Text style={bodyStyle}>
-                    {place.accessibility.join(" · ")}
-                  </Text>
-                </View>
-              )}
-            </View>
-          )}
-          {!!place.assets.length && (
-            <View style={{ gap: spacing.sm }}>
-              <EditorialTitle size="section" color={brand.photoInk}>
-                At this destination
-              </EditorialTitle>
-              <Text style={supportingStyle}>{place.assets.join(" · ")}</Text>
-            </View>
-          )}
-          {readReviews && (
-            <Action
-              label="Read destination reviews"
-              variant="secondary"
-              align="leading"
-              trailingIcon="chevron"
-              onPress={readReviews}
-            />
-          )}
-        </>
       )}
-    </>
+    </View>
   );
   const directions = guide?.place_details && (
     <>
@@ -411,23 +344,25 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       {!!mapsError && (
         <Text
           accessibilityRole="alert"
-          style={{ ...typography.body, color: colors.danger }}
+          style={{ ...typography.body, color: guideSurface.danger }}
         >
           {mapsError}
         </Text>
       )}
     </>
   );
+  const visitorInfo = guide?.place_details;
   const tips =
-    guide?.place_details?.description &&
-    guide.place_details.content &&
-    guide.place_details.description !== guide.place_details.content ? (
+    visitorInfo &&
+    guideText(visitorInfo.description) &&
+    visitorInfo.content &&
+    visitorInfo.description !== visitorInfo.content ? (
       <>
         <EditorialTitle size="section" color={brand.photoInk}>
           Visitor information
         </EditorialTitle>
         <Text selectable style={bodyStyle}>
-          {guideText(guide.place_details.content)}
+          {guideText(visitorInfo.content)}
         </Text>
       </>
     ) : undefined;
@@ -440,7 +375,6 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       accountMedia={!!guide}
       fromNonPremiumGuide={guide?.vip_content === false}
       locked={locked}
-      travel={place.travel_minutes}
       overview={overview}
       directions={directions}
       tips={tips}
