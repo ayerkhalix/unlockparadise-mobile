@@ -4,6 +4,7 @@ import { Platform, useWindowDimensions } from "react-native";
 import { useAppTheme } from "@/theme";
 const names = {
   search: { ios: "magnifyingglass", android: "search" },
+  settings: { ios: "gearshape", android: "settings" },
   close: { ios: "xmark", android: "close" },
   location: { ios: "location", android: "my_location" },
   map: { ios: "map", android: "map" },

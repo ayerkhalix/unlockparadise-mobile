@@ -2,7 +2,6 @@ import {
   ScrollView,
   Text,
   View,
-  Pressable,
   useWindowDimensions,
   Linking,
   Platform,
@@ -13,7 +12,7 @@ import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { Icon } from "@/components/icon";
-import { ProtectedPhoto, PublicPhoto } from "@/components/public-photo";
+import { PublicPhoto } from "@/components/public-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { StatusPanel } from "@/components/status-panel";
@@ -22,6 +21,7 @@ import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
 import { guideText } from "@/lib/media/guide-text";
 import { usePlaceDetail, usePublicSummary } from "./queries";
+import { DestinationExperience } from "./destination-experience";
 import { DestinationCollectionActions } from "@/features/saved/destination-actions";
 import { brand, radius, spacing, typography, useAppTheme } from "@/theme";
 
@@ -32,7 +32,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       ? params.id
       : "";
   const { colors } = useAppTheme();
-  const { width } = useWindowDimensions();
+  const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { identity, restoring, premium, verifiedOwner, checking, retry } =
     useAccount();
@@ -48,14 +48,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       : undefined;
   const place = guide || summary.data;
   const locked = Boolean(place?.vip_content && !guide);
-  const protectedPhotos = Boolean(guide?.vip_content);
-  const photos =
-    guide && protectedPhotos
-      ? mediaPhotos(guide)
-      : place
-        ? publicPhotos(place)
-        : [];
-  const DestinationPhoto = protectedPhotos ? ProtectedPhoto : PublicPhoto;
+  const photos = guide ? mediaPhotos(guide) : place ? publicPhotos(place) : [];
   const signInAction = !identity && !restoring && (
     <Action
       label="Sign in"
@@ -204,386 +197,293 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       </ScrollView>
     );
   }
-  return (
-    <ScrollView
-      contentInsetAdjustmentBehavior="automatic"
-      contentContainerStyle={{
-        paddingTop: spacing.md,
-        paddingBottom: spacing.xxl + insets.bottom,
-      }}
-    >
-      {preview && (
-        <View style={{ alignItems: "flex-end", paddingHorizontal: spacing.md }}>
-          <Action
-            label="Close preview"
-            variant="quiet"
-            onPress={() => router.back()}
-          />
-        </View>
-      )}
-      {!place ? (
-        <>
-          <StatusPanel
-            title={
-              missing
-                ? "Destination not found"
-                : preview
-                  ? "Preview unavailable"
-                  : !identity && !restoring
-                    ? "Sign in to view this destination"
-                    : unavailable
-                      ? "Destination guide unavailable"
-                      : summary.isError || detail.isError
-                        ? "Destination couldn’t load"
-                        : restoring || checking || detail.isFetching
-                          ? "Loading destination…"
-                          : "Destination guide unavailable"
-            }
-            message={
-              missing
-                ? "This destination link is no longer available. Return to the map to find another place."
+
+  if (!place) {
+    return (
+      <ScrollView
+        contentInsetAdjustmentBehavior="automatic"
+        contentContainerStyle={{
+          paddingTop: insets.top + spacing.page,
+          padding: spacing.page,
+          gap: spacing.md,
+        }}
+      >
+        <Action
+          label="Back to exploring"
+          variant="quiet"
+          onPress={() =>
+            router.canGoBack() ? router.back() : router.replace("/")
+          }
+        />
+        <StatusPanel
+          inset={false}
+          title={
+            missing
+              ? "Destination not found"
+              : !identity && !restoring
+                ? "Sign in to view this destination"
                 : unavailable
-                  ? "This guide may require an account or Explorer+ access. Return to the map to keep exploring."
-                  : identity && !verifiedOwner && !checking
-                    ? "Check your account access in Profile."
-                    : undefined
-            }
-            loading={restoring || checking || detail.isFetching}
-            onRetry={
-              summary.isError || (detail.isError && !unavailable)
-                ? () => {
-                    if (!preview) void detail.refetch();
-                  }
+                  ? "Destination guide unavailable"
+                  : detail.isError
+                    ? "Destination couldn’t load"
+                    : "Loading destination…"
+          }
+          message={
+            missing
+              ? "This destination link is no longer available."
+              : unavailable
+                ? "This guide may require an account or Explorer+ access."
                 : undefined
-            }
-          />
-          {!preview && !missing && (
-            <View style={{ paddingHorizontal: spacing.page }}>
-              {signInAction}
-            </View>
+          }
+          loading={restoring || checking || detail.isFetching}
+          onRetry={
+            detail.isError && !unavailable
+              ? () => void detail.refetch()
+              : undefined
+          }
+        />
+        {!missing && signInAction}
+      </ScrollView>
+    );
+  }
+  const bodyStyle = { ...typography.body, color: brand.photoInk };
+  const supportingStyle = { ...typography.body, color: brand.photoMuted };
+  const description = guideText(
+    guide?.place_details?.description || guide?.place_details?.content,
+  );
+  const readReviews = guide
+    ? () =>
+        router.push({
+          pathname: "/place-reviews/[id]",
+          params: { id: guide.id },
+        })
+    : undefined;
+  const overview = (
+    <>
+      <EditorialTitle color={brand.photoInk} size="section">
+        About {locked ? "this destination" : place.title}
+      </EditorialTitle>
+      {locked ? (
+        <View style={{ gap: spacing.md }}>
+          <Text style={supportingStyle}>
+            Explorer+ opens this destination’s name, guide, photos and location.
+          </Text>
+          {signInAction}
+          {premium && (
+            <Action
+              label="Retry guide"
+              variant="secondary"
+              busy={detail.isFetching}
+              onPress={() => void detail.refetch()}
+            />
           )}
-        </>
+        </View>
       ) : (
         <>
-          <View
-            style={{
-              marginHorizontal: spacing.md,
-              borderRadius: radius.card,
-              backgroundColor: brand.photoPanel,
-              overflow: "hidden",
-            }}
-          >
-            <Pressable
-              disabled={!photos.length || locked}
-              accessibilityRole={
-                !locked && photos.length ? "button" : undefined
-              }
-              accessibilityLabel={
-                !locked && photos.length
-                  ? `Open ${place.title} photo gallery`
-                  : undefined
-              }
-              onPress={() =>
-                router.push({
-                  pathname: "/gallery/[id]",
-                  params: { id: place.id },
-                })
-              }
-            >
-              <DestinationPhoto
-                {...photos[0]}
-                label={locked ? "Explorer+ destination preview" : place.title}
-                width={width - 2 * spacing.md}
-                aspectRatio={1.65}
-              />
-              {!locked && photos.length > 0 && (
-                <View
-                  pointerEvents="none"
-                  style={{
-                    position: "absolute",
-                    right: spacing.md,
-                    bottom: spacing.md,
-                    width: 42,
-                    height: 42,
-                    borderRadius: radius.pill,
-                    backgroundColor: brand.photoPanel,
-                    alignItems: "center",
-                    justifyContent: "center",
-                  }}
-                >
-                  <Icon name="photos" size={20} color={brand.photoInk} />
-                </View>
+          {!!description && (
+            <Text selectable style={bodyStyle}>
+              {description}
+            </Text>
+          )}
+          {!guide && (
+            <View style={{ gap: spacing.md }}>
+              <Text style={bodyStyle}>
+                {!identity && !restoring
+                  ? "Sign in to read the full guide"
+                  : !verifiedOwner
+                    ? "Check your account to read the guide"
+                    : detail.isPaused
+                      ? "Guide unavailable offline"
+                      : detail.isFetching
+                        ? "Loading the guide…"
+                        : "Guide unavailable"}
+              </Text>
+              {signInAction}
+              {!!identity && !verifiedOwner && (
+                <Action
+                  label="Check account access"
+                  onPress={() => void retry()}
+                />
               )}
-            </Pressable>
+              {detail.isError && !unavailable && (
+                <Action
+                  label="Retry guide"
+                  variant="secondary"
+                  busy={detail.isFetching}
+                  onPress={() => void detail.refetch()}
+                />
+              )}
+            </View>
+          )}
+          {(place.travel_minutes != null || !!place.accessibility.length) && (
             <View
               style={{
-                padding: spacing.page,
-                backgroundColor: brand.photoPanel,
-                gap: spacing.sm,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: spacing.md,
               }}
             >
-              <EditorialTitle
-                selectable
-                accessibilityRole="header"
-                size="display"
-                color={brand.photoInk}
-              >
-                {place.title}
-              </EditorialTitle>
-              {!!placeContext && (
-                <Text
-                  style={{ ...typography.caption, color: brand.photoMuted }}
+              {place.travel_minutes != null && (
+                <View
+                  style={{
+                    borderWidth: 1,
+                    borderColor: "#d9e4e8",
+                    borderRadius: radius.card,
+                    padding: spacing.md,
+                    gap: spacing.sm,
+                    minWidth: 128,
+                  }}
                 >
-                  {placeContext}
-                </Text>
+                  <Icon name="clock" color={brand.photoMuted} size={21} />
+                  <Text style={bodyStyle}>
+                    {place.travel_minutes} min travel
+                  </Text>
+                </View>
               )}
-              {!locked && place.travel_minutes !== null && (
-                <Text style={{ ...typography.body, color: brand.photoMuted }}>
-                  {place.travel_minutes} min travel time
-                </Text>
+              {!!place.accessibility.length && (
+                <View
+                  style={{
+                    borderWidth: 1,
+                    borderColor: "#d9e4e8",
+                    borderRadius: radius.card,
+                    padding: spacing.md,
+                    gap: spacing.sm,
+                    flex: 1,
+                    minWidth: 140,
+                  }}
+                >
+                  <Icon name="compass" color={brand.photoMuted} size={21} />
+                  <Text style={bodyStyle}>
+                    {place.accessibility.join(" · ")}
+                  </Text>
+                </View>
+              )}
+            </View>
+          )}
+          {!!place.assets.length && (
+            <View style={{ gap: spacing.sm }}>
+              <EditorialTitle size="section" color={brand.photoInk}>
+                At this destination
+              </EditorialTitle>
+              <Text style={supportingStyle}>{place.assets.join(" · ")}</Text>
+            </View>
+          )}
+          {readReviews && (
+            <Action
+              label="Read destination reviews"
+              variant="secondary"
+              align="leading"
+              trailingIcon="chevron"
+              onPress={readReviews}
+            />
+          )}
+        </>
+      )}
+    </>
+  );
+  const directions = guide?.place_details && (
+    <>
+      <EditorialTitle size="section" color={brand.photoInk}>
+        Getting there
+      </EditorialTitle>
+      {!!guide.place_details.starting_point && (
+        <Text selectable style={supportingStyle}>
+          {guide.place_details.starting_point}
+        </Text>
+      )}
+      {guide.place_details.access_points.map((point, index) => (
+        <View key={index} style={{ gap: spacing.sm }}>
+          <Text style={bodyStyle}>{point.name}</Text>
+          <Text selectable style={supportingStyle}>
+            {point.directions}
+          </Text>
+          <Action
+            label={`${point.type}: Open in Maps`}
+            variant="secondary"
+            trailingIcon="pin"
+            onPress={() => void openMaps(point.latitude, point.longitude)}
+          />
+        </View>
+      ))}
+      {typeof latitude === "number" && typeof longitude === "number" && (
+        <Action
+          label="Destination: Open in Maps"
+          trailingIcon="pin"
+          onPress={() => void openMaps(latitude, longitude)}
+        />
+      )}
+      {!!mapsError && (
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typography.body, color: colors.danger }}
+        >
+          {mapsError}
+        </Text>
+      )}
+    </>
+  );
+  const tips =
+    guide?.place_details?.description &&
+    guide.place_details.content &&
+    guide.place_details.description !== guide.place_details.content ? (
+      <>
+        <EditorialTitle size="section" color={brand.photoInk}>
+          Visitor information
+        </EditorialTitle>
+        <Text selectable style={bodyStyle}>
+          {guideText(guide.place_details.content)}
+        </Text>
+      </>
+    ) : undefined;
+  return (
+    <DestinationExperience
+      id={place.id}
+      title={place.title}
+      context={placeContext}
+      photos={photos}
+      accountMedia={!!guide}
+      fromNonPremiumGuide={guide?.vip_content === false}
+      locked={locked}
+      travel={place.travel_minutes}
+      overview={overview}
+      directions={directions}
+      tips={tips}
+      reviews={readReviews}
+      actions={
+        premium && verifiedOwner && !locked ? (
+          <View style={{ gap: spacing.sm }}>
+            <View
+              style={{
+                flexDirection:
+                  fontScale >= 1.4 || width < 360 ? "column" : "row",
+                gap: spacing.sm,
+                alignItems: "stretch",
+              }}
+            >
+              <DestinationCollectionActions
+                key={verifiedOwner + place.id}
+                id={place.id}
+                verifiedGuide={!!guide}
+                compact
+              />
+              {!!guide && params.planner !== "1" && (
+                <Action
+                  label="Add to itinerary"
+                  displayLabel="Add to trip"
+                  trailingIcon="trips"
+                  style={{ flex: 1 }}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/trip-add-place",
+                      params: { id: place.id },
+                    })
+                  }
+                />
               )}
             </View>
           </View>
-          <View style={{ padding: spacing.page, gap: spacing.lg }}>
-            {locked ? (
-              <View style={{ gap: spacing.md }}>
-                <Icon name="lock" color={colors.gold} />
-                <Text
-                  accessibilityRole="header"
-                  style={{ ...typography.section, color: colors.text }}
-                >
-                  Explorer+ destination
-                </Text>
-                <Text style={{ ...typography.body, color: colors.muted }}>
-                  Explorer+ opens this destination’s name, guide, photos and
-                  location.
-                </Text>
-                {signInAction}
-                {premium && (
-                  <Action
-                    label="Retry guide"
-                    variant="secondary"
-                    busy={detail.isFetching}
-                    onPress={() => void detail.refetch()}
-                  />
-                )}
-              </View>
-            ) : (
-              <>
-                {premium && verifiedOwner && (
-                  <DestinationCollectionActions
-                    key={verifiedOwner + place.id}
-                    id={place.id}
-                    verifiedGuide={!!guide}
-                  />
-                )}
-                {!!guide &&
-                  premium &&
-                  verifiedOwner &&
-                  params.planner !== "1" && (
-                    <Action
-                      label="Add to itinerary"
-                      align="leading"
-                      trailingIcon="add"
-                      onPress={() =>
-                        router.push({
-                          pathname: "/trip-add-place",
-                          params: { id: place.id },
-                        })
-                      }
-                    />
-                  )}
-                {!!place.accessibility.length && (
-                  <View style={{ gap: spacing.sm }}>
-                    <Text
-                      accessibilityRole="header"
-                      style={{ ...typography.label, color: colors.muted }}
-                    >
-                      Accessible by
-                    </Text>
-                    <Text
-                      selectable
-                      style={{ ...typography.body, color: colors.text }}
-                    >
-                      {place.accessibility.join(" · ")}
-                    </Text>
-                  </View>
-                )}
-                {!!place.assets.length && (
-                  <View style={{ gap: spacing.sm }}>
-                    <Text
-                      accessibilityRole="header"
-                      style={{ ...typography.section, color: colors.text }}
-                    >
-                      At this destination
-                    </Text>
-                    <Text
-                      selectable
-                      style={{ ...typography.body, color: colors.text }}
-                    >
-                      {place.assets.join(" · ")}
-                    </Text>
-                  </View>
-                )}
-                <>
-                  {guide?.place_details ? (
-                    <View style={{ gap: spacing.md }}>
-                      {!!guideText(
-                        guide.place_details.description ||
-                          guide.place_details.content,
-                      ) && (
-                        <Text
-                          selectable
-                          style={{ ...typography.body, color: colors.text }}
-                        >
-                          {guideText(
-                            guide.place_details.description ||
-                              guide.place_details.content,
-                          )}
-                        </Text>
-                      )}
-                      <Text
-                        accessibilityRole="header"
-                        style={{ ...typography.section, color: colors.text }}
-                      >
-                        Getting there
-                      </Text>
-                      {guide.place_details.starting_point && (
-                        <Text
-                          selectable
-                          style={{ ...typography.body, color: colors.muted }}
-                        >
-                          {guide.place_details.starting_point}
-                        </Text>
-                      )}
-                      {guide.place_details.access_points.map((point, index) => (
-                        <View key={index} style={{ gap: spacing.sm }}>
-                          <Text
-                            style={{
-                              ...typography.body,
-                              color: colors.text,
-                            }}
-                          >
-                            {point.name}
-                          </Text>
-                          <Text
-                            style={{
-                              ...typography.body,
-                              color: colors.muted,
-                            }}
-                          >
-                            {point.directions}
-                          </Text>
-                          <Action
-                            label={`${point.type}: Open in Maps`}
-                            variant="secondary"
-                            onPress={() =>
-                              void openMaps(point.latitude, point.longitude)
-                            }
-                          />
-                        </View>
-                      ))}
-                      {typeof latitude === "number" &&
-                        typeof longitude === "number" && (
-                          <Action
-                            label="Destination: Open in Maps"
-                            variant="secondary"
-                            onPress={() => void openMaps(latitude, longitude)}
-                          />
-                        )}
-                      {!!mapsError && (
-                        <Text
-                          accessibilityRole="alert"
-                          style={{ ...typography.body, color: colors.danger }}
-                        >
-                          {mapsError}
-                        </Text>
-                      )}
-                    </View>
-                  ) : (
-                    <View
-                      style={{
-                        gap: spacing.sm,
-                        backgroundColor: colors.raised,
-                        padding: spacing.page,
-                        borderRadius: radius.card,
-                      }}
-                    >
-                      <Text
-                        accessibilityRole="header"
-                        style={{ ...typography.label, color: colors.text }}
-                      >
-                        {!identity && !restoring
-                          ? "Sign in to read the full guide"
-                          : !verifiedOwner
-                            ? restoring || checking
-                              ? "Checking your account…"
-                              : "Account access couldn’t be verified"
-                            : detail.isPending
-                              ? detail.isPaused
-                                ? "Guide unavailable offline"
-                                : "Loading the guide…"
-                              : missing
-                                ? "Guide no longer available"
-                                : restricted
-                                  ? "Guide access unavailable"
-                                  : "Guide couldn’t load"}
-                      </Text>
-                      <Text style={{ ...typography.body, color: colors.muted }}>
-                        {missing
-                          ? "The guide may have moved. Return to the map to find another destination."
-                          : restricted
-                            ? "This account can’t open the full guide."
-                            : "Your public destination information stays available here."}
-                      </Text>
-                      {signInAction}
-                      {identity && !verifiedOwner && !checking && (
-                        <Action
-                          label="Check account access"
-                          variant="secondary"
-                          onPress={() => void retry()}
-                        />
-                      )}
-                      {detail.isError && !unavailable && (
-                        <Action
-                          label="Retry guide"
-                          variant="secondary"
-                          onPress={() => void detail.refetch()}
-                          busy={detail.isFetching}
-                        />
-                      )}
-                    </View>
-                  )}
-                  {!!guide && (
-                    <Action
-                      label="Read destination reviews"
-                      variant="secondary"
-                      trailingIcon="chevron"
-                      onPress={() =>
-                        router.push({
-                          pathname: "/place-reviews/[id]",
-                          params: { id: guide.id },
-                        })
-                      }
-                    />
-                  )}
-                </>
-              </>
-            )}
-          </View>
-        </>
-      )}
-      {!preview && (
-        <View style={{ paddingHorizontal: spacing.page }}>
-          <Action
-            label="Back to exploring"
-            variant="secondary"
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace("/")
-            }
-          />
-        </View>
-      )}
-    </ScrollView>
+        ) : undefined
+      }
+    />
   );
 }

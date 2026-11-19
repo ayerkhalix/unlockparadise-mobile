@@ -16,6 +16,7 @@ Active scope is the Apple-inspired finish after S8 release preparation. A locall
 | S7 — Secondary parity and billing boundary | Native reviews, support and legal navigation, merchandise handoff, and membership status implemented | Staging review operations verified. Self-service deletion requires a backend lifecycle. Store purchases require store configuration and entitlement fulfillment. |
 | S8 — Release candidate | Internal preview. EAS environments, CI, production configuration check, Android permission exclusions, release guide, and a locally signed Android staging APK | The Android staging APK passed emulator smoke tests. Physical device checks and the iOS beta remain pending. See RELEASE.md and VERIFICATION.md. |
 | Additional finish | Refined action hierarchy, Map categories and previews, native gallery motion, planner stops and controls, welcome, Saved, Profile, and account screens | Android release-mode screen and journey evidence is in VERIFICATION.md. Review decisions and source guidance are in DECISIONS.md. |
+| Four-reference redesign | Implemented live Map discovery and destination sheets, a paged photo hero, photo-led Trips and its numbered itinerary timeline, and a personalized Profile with permanent Featured Place and dedicated settings. | Signed Android staging build and emulator evidence are recorded in VERIFICATION.md. iOS runtime and physical-device performance are pending. |
 
 ## Resume instructions
 

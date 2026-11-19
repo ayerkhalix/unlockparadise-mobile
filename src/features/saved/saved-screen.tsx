@@ -20,8 +20,13 @@ import {
 import { useAccount } from "@/lib/query/provider";
 import { spacing, typography, useAppTheme } from "@/theme";
 import { CollectionCard } from "./collection-card";
+import { TravelerScenery } from "@/features/profile/traveler-scenery";
+import {
+  useTraveler,
+  useProfileWrite,
+} from "@/features/profile/profile-queries";
+import { resolveTravelerTheme } from "@/lib/traveler-theme";
 import { useCollection, useCollectionAction } from "./collection-queries";
-import { useProfileWrite } from "@/features/profile/profile-queries";
 
 const labels = { bucketlist: "Bucketlist", portfolio: "Portfolio" };
 
@@ -32,6 +37,10 @@ function CollectionList({ kind }: { kind: Collection }) {
   const { busy, error, change } = useCollectionAction();
   const feature = useProfileWrite();
   const [undo, setUndo] = useState<CollectionEntry>();
+  const traveler = useTraveler();
+  const scenery = resolveTravelerTheme(
+    traveler.isError ? undefined : traveler.data?.interests,
+  );
   const rows = query.isError ? [] : (query.data?.data ?? []);
   if (query.isPending)
     return (
@@ -125,8 +134,19 @@ function CollectionList({ kind }: { kind: Collection }) {
           />
         )}
         ListEmptyComponent={
-          <View style={{ gap: spacing.sm }}>
+          <View
+            style={{
+              gap: spacing.sm,
+              minHeight: 230,
+              backgroundColor: colors.raised,
+              borderRadius: 16,
+              padding: spacing.page,
+              overflow: "hidden",
+            }}
+          >
+            <TravelerScenery theme={scenery} />
             <StatusPanel
+              inset={false}
               title={
                 kind === "portfolio"
                   ? "Build up your portfolio"

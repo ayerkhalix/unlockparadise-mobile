@@ -67,11 +67,12 @@ export function CategoryDock({
             onPress={() => onSelect(category.slug)}
             style={({ pressed }) => ({
               width: tileWidth,
-              minHeight: 52,
+              minHeight: 72,
               alignItems: "center",
               justifyContent: "center",
               borderRadius: radius.control,
-              backgroundColor: pressed ? colors.raised : "transparent",
+              backgroundColor:
+                active || pressed ? colors.raised : "transparent",
               gap: 2,
               paddingHorizontal: 2,
               paddingVertical: spacing.xs,
@@ -83,22 +84,22 @@ export function CategoryDock({
                 width: 32,
                 height: 32,
                 borderRadius: radius.pill,
-                backgroundColor: active ? colors.accent : colors.background,
+                backgroundColor: "transparent",
                 alignItems: "center",
                 justifyContent: "center",
               }}
             >
               <Icon
                 name={categoryIcons[category.slug] ?? "compass"}
-                size={17}
-                color={active ? colors.onAction : colors.text}
+                size={24}
+                color={active ? colors.accent : colors.text}
               />
             </View>
             <Text
               numberOfLines={1}
               style={{
-                fontSize: 12,
-                lineHeight: 16,
+                fontSize: 13,
+                lineHeight: 18,
                 fontWeight: active ? "700" : "500",
                 color: active ? colors.accent : colors.muted,
               }}

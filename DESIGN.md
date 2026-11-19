@@ -1,10 +1,57 @@
+---
+name: Unlock Paradise
+description: Native Palawan discovery and travel planning.
+colors:
+  paper: "#f6f8f7"
+  surface: "#ffffff"
+  mint: "#e3f3f0"
+  ink: "#10263a"
+  muted: "#495e71"
+  lagoon: "#087472"
+  night: "#081a27"
+  night-surface: "#102838"
+  night-raised: "#183647"
+  night-ink: "#f7f8f4"
+  night-muted: "#bfd1db"
+  night-accent: "#84ded6"
+  night-action: "#80ded4"
+  night-on-action: "#082733"
+typography:
+  display: { fontFamily: "Source Serif 4", fontSize: "32px", fontWeight: 600, lineHeight: "38px", letterSpacing: "-0.65px" }
+  title: { fontFamily: "Source Serif 4", fontSize: "26px", fontWeight: 600, lineHeight: "32px", letterSpacing: "-0.45px" }
+  section: { fontFamily: "Source Serif 4", fontSize: "22px", fontWeight: 600, lineHeight: "27px", letterSpacing: "-0.35px" }
+  card: { fontFamily: "Source Serif 4", fontSize: "18px", fontWeight: 600, lineHeight: "22px", letterSpacing: "-0.2px" }
+  body: { fontFamily: "system-ui", fontSize: "16px", lineHeight: "24px" }
+  label: { fontFamily: "system-ui", fontSize: "14px", fontWeight: 600, lineHeight: "20px" }
+  caption: { fontFamily: "system-ui", fontSize: "13px", lineHeight: "19px" }
+rounded: { control: "14px", card: "16px", sheet: "24px", pill: "999px" }
+spacing: { xs: "4px", sm: "8px", md: "12px", page: "20px", lg: "24px", xl: "32px", xxl: "48px" }
+components:
+  action-primary:
+    backgroundColor: "{colors.lagoon}"
+    textColor: "{colors.surface}"
+    rounded: "{rounded.control}"
+    padding: "8px 20px"
+  action-secondary:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.lagoon}"
+    rounded: "{rounded.control}"
+    padding: "8px 12px"
+  information-sheet:
+    backgroundColor: "{colors.surface}"
+    textColor: "{colors.ink}"
+    rounded: "{rounded.sheet}"
+---
+
 # Unlock Paradise native design
 
-The owner’s references set the direction for S1, and the Apple design refinement makes the map and real Palawan photography the most prominent surfaces. Use compact controls, white destination information, navy editorial type, and lagoon accents. The map remains the default destination.
+The owner's four references from 19 November 2026 set the current direction. Map and destination photography fill the viewport, with information revealed through draggable panels. The trip planner uses photographic trip headers and a visit timeline. Profile showcases the traveler's identity, permanent Featured Place, and two collections. Navy editorial type, lagoon accents, and real Palawan photography connect the screens.
 
-## Runtime tokens
+## Overview
 
-`src/theme/index.tsx` owns appearance, color, radius, spacing, elevation, and the bundled editorial font. Native body and control text use the system face. `EditorialTitle` uses Adobe Source Serif 4 Semibold for screen titles, shelves, and destination names. The font loads from a bundled asset with a system serif fallback. Its upstream SIL Open Font License is in `assets/brand/SourceSerif4-LICENSE.md`. [Source Serif 4](https://github.com/adobe-fonts/source-serif)
+Use actual Palawan imagery for the places travelers discover, save, and plan around. Let the photo or map set the context, then reveal useful details and actions in a readable panel.
+
+## Colors
 
 | Role | Light | Dark |
 | --- | --- | --- |
@@ -18,22 +65,36 @@ The owner’s references set the direction for S1, and the Apple design refineme
 
 Destination information is always white with navy ink, including destination previews in dark appearance. Map search and utilities use regular native Liquid Glass when available and opaque surfaces when the system requests reduced transparency or glass is unavailable. Reading surfaces stay opaque. Gold identifies the selected map area and Explorer+ access alongside text or shape cues. [Apple on Liquid Glass](https://developer.apple.com/videos/play/wwdc2025/219/) · [Expo GlassEffect](https://docs.expo.dev/versions/v58.0.0/sdk/glass-effect/)
 
-Use 20-point page gutters, 16-point photo cards, 24-point shelves, and 14-point primary actions. Teal fill identifies the primary action. Secondary actions use an opaque surface and a fine border. Navigation rows align labels and chevrons to opposite edges. Reserve capsule shapes for floating map controls and small selection icons. Icon actions occupy 48-point targets. Text scales with the system. Short and large-text layouts use the editorial list, with a single-column category grid at large text sizes.
+## Typography
 
-## Screen composition
+`src/theme/index.tsx` owns appearance, color, radius, spacing, elevation, and the bundled editorial font. Native body and control text use the system face. `EditorialTitle` uses Adobe Source Serif 4 Semibold for screen titles, shelves, and destination names. The font loads from a bundled asset with a system serif fallback. Its upstream SIL Open Font License is in `assets/brand/SourceSerif4-LICENSE.md`. [Source Serif 4](https://github.com/adobe-fonts/source-serif)
 
-- Map fills the space above the native tab bar. Search, the list toggle, and location fit in one row. Area, category, and results share one panel. Expand results opens the editorial list with the same filters. While typing, compact photo rows keep matches above the keyboard.
+Sizes in the frontmatter describe native logical points and scale with system text settings.
+
+## Layout
+
+Use 20-point page gutters, 16-point photo cards, 24-point shelves, and 14-point primary actions. Teal fill identifies the primary action. Secondary actions use an opaque surface and a fine border. Navigation rows align labels and chevrons to opposite edges. Reserve capsule shapes for floating map controls and small selection icons. Icon actions occupy 48-point targets. Short and large-text layouts use the editorial list, with a single-column category grid at large text sizes. Profile caps its content area at 720 points and its Portfolio falls back to one column below 360 points or at 1.4× text size.
+
+## Components
+
+- Map fills the space above the native tab bar. The brand masthead sits above search, the list toggle, and location. Area, category, and results share a draggable panel with collapsed, intermediate, and expanded positions. Expand results opens the editorial list with the same filters. While typing, compact photo rows keep matches above the keyboard. Beaches is the initial category.
 - The editorial list uses the real Islands cover and a grid of the remaining categories. Category grids, cards, and previews use prepared public media with focal positioning.
-- The native form sheet puts the name, area, and close control above the destination photo and action. It requests up to the prepared 640-pixel cover, so a shelf and preview can reuse the same image. The full destination includes the fitted gallery in a native modal. Locked previews use the opaque public cover.
-- Trips opens a compact itinerary library. Trip details use the editorial title, a grouped view selector, and scrollable day choices. A stop's number sits with its photo to give the destination name and time more room. Schedule uses stronger day headings, visible notes, and a readable overlap label. Save changes sits in a bottom panel that reserves space in the layout.
-- Saved uses neutral labels with an accent underline for the selected collection and compact photo cards with separate feature and remove controls. The controls wrap below the card at large text sizes. Profile pairs the real avatar with an overlapping membership label, the traveler title, and horizontal collection previews.
+- The native preview sheet requests up to the prepared 640-pixel public cover. The full destination opens with a paged, edge-to-edge hero and a collapsed white information panel. Overview, Getting there, and available visitor information expand the panel. Reviews opens the existing native review screen. The hero owns the photographs and opens the fitted fullscreen gallery. One bottom action group owns Save, Portfolio, and Add to itinerary. Locked previews use the opaque public cover.
+- Trips opens a library of photographic itinerary cards with dates, day counts, and stop counts. A photo banner leads into the view selector and dated day choices. The timeline groups each numbered stop with its visit time, duration, photo, location, and editing controls. Schedule keeps notes and overlap labels visible. Add destination and Save changes reserve space at the bottom.
+- Saved retains its collection operations and separate feature and remove controls. Profile pairs the real avatar and display name with the derived traveler title, actual interests, and membership badge. Its only statistics are Bucketlisted and In Portfolio. Featured Place stays above the two-tab selector, including when no selection is available. Bucketlist uses large photograph cards and Portfolio uses a two-column grid that becomes one column at large text sizes. Account, appearance, support, traveler preferences, and membership details live in Profile settings.
 - Discover pairs a bundled Palawan photograph with a separate editorial title. Explore uses the existing island outline and a compact destination-sheet example. Plan pairs a sample save with a day schedule. Keep the Skip and Continue controls outside the scrollable illustration and copy. The three slides share the existing app colors and typography.
 - Map offers a quiet Map tips action with the area selector. A selected hint uses an opaque card above the map shelf, positioned from the target’s current geometry. Profile → Help provides the same instructions as text.
 
-## Native ownership
+### Native ownership
 
 Expo Router owns tabs, Back, and destination sheet transitions. The map and its results shelf stay mounted while opening a destination. Mapbox owns gestures, cartography, attribution, and the compass. The four area markers come from the public catalog. The images’ destination pins, profile identity, ratings, and itineraries illustrate future states and do not serve as data sources. The static map fallback is labeled.
 
 React Native’s platform Switch owns appearance and respects the locally stored preference. The native sheet and stack own their transitions. Mapbox eases to a chosen area or the user’s location in 300ms and moves immediately when Reduce Motion is enabled. S3 uses the existing typography and surface tokens for the planner. Approval across Map Discovery, Destination Details, and Trip Planner remains provisional pending device calibration.
 
 `Action` owns primary, secondary, and quiet actions. `RoundAction` owns icon buttons. `PublicPhoto` owns image requests and failure placeholders. `StatusPanel` owns loading, empty, and retry presentation. No native module changes are needed for this visual layer. See `UX-CONTRACT.md` and `docs/VERIFICATION.md` for behavior and executed checks.
+
+### Sheets and traveler scenery
+
+`SnapSheet` owns the three measured positions and uses UI-thread pan translation with damped springs. Its handle supports taps and accessibility increment/decrement. Scrolling takes over in the expanded position. Horizontal hero paging and native Back keep their existing owners. Springs respect the system Reduce Motion setting.
+
+`resolveTravelerTheme` uses the website's interest bit order. The first selected interest wins ties, food and coffee share one scenery family, and absent preferences use neutral scenery. Six bundled illustrations supply profile accents, collection headers, statistics, and empty states. Decorative artwork is kept behind high-contrast labels and outside touch handling. It does not represent a saved or visited destination.

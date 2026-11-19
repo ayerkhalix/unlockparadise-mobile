@@ -8,9 +8,11 @@ import { useCollection, useCollectionAction } from "./collection-queries";
 export function DestinationCollectionActions({
   id,
   verifiedGuide,
+  compact = false,
 }: {
   id: string;
   verifiedGuide: boolean;
+  compact?: boolean;
 }) {
   const { colors } = useAppTheme();
   const bucket = useCollection("bucketlist");
@@ -46,12 +48,16 @@ export function DestinationCollectionActions({
     );
   if (!bucket.data || (verifiedGuide && !portfolio.data)) return null;
   return (
-    <View style={{ gap: spacing.sm }}>
+    <View style={{ gap: spacing.sm, flex: compact ? 1 : undefined }}>
       <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
         <Action
           label={saved ? "Remove from Bucketlist" : "Add to Bucketlist"}
+          displayLabel={compact ? (saved ? "Saved" : "Save") : undefined}
+          style={
+            compact ? { flex: 1, paddingHorizontal: spacing.sm } : undefined
+          }
           variant="secondary"
-          trailingIcon={saved ? "savedFilled" : "saved"}
+          trailingIcon={compact ? undefined : saved ? "savedFilled" : "saved"}
           busy={saving}
           onPress={() =>
             void (saved
@@ -62,6 +68,10 @@ export function DestinationCollectionActions({
         {verifiedGuide && (
           <Action
             label={visited ? "Remove from Portfolio" : "Add to Portfolio"}
+            displayLabel={
+              compact ? (visited ? "Visited" : "Portfolio") : undefined
+            }
+            style={compact ? { paddingHorizontal: spacing.sm } : undefined}
             variant="secondary"
             disabled={saving}
             onPress={() => {

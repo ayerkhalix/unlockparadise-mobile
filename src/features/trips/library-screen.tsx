@@ -5,6 +5,7 @@ import { useCallback, useEffect, useState } from "react";
 import {
   AppState,
   FlatList,
+  useWindowDimensions,
   Platform,
   Pressable,
   ScrollView,
@@ -13,6 +14,8 @@ import {
   type FlatListProps,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { BrandHeader } from "@/components/brand-header";
+import { PhotoShade } from "@/components/photo-shade";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
@@ -56,6 +59,7 @@ function LibraryHeader() {
         gap: spacing.xs,
       }}
     >
+      <BrandHeader />
       <EditorialTitle accessibilityRole="header" size="display">
         My itineraries
       </EditorialTitle>
@@ -65,8 +69,10 @@ function LibraryHeader() {
 
 function TripRow({ trip, animate }: { trip: TripSummary; animate: boolean }) {
   const { colors } = useAppTheme();
+  const { width } = useWindowDimensions();
   const dates = tripDates(trip.start_date, trip.end_date);
   const count = `${trip.day_count} ${trip.day_count === 1 ? "day" : "days"} · ${trip.stop_count} ${trip.stop_count === 1 ? "stop" : "stops"}`;
+  const hasPhoto = Boolean(trip.image || trip.images?.length);
   return (
     <Pressable
       accessibilityRole="button"
@@ -76,43 +82,74 @@ function TripRow({ trip, animate }: { trip: TripSummary; animate: boolean }) {
       }
       style={({ pressed }) => ({
         marginHorizontal: spacing.page,
-        marginBottom: spacing.md,
+        marginBottom: spacing.page,
         borderRadius: radius.card,
-        borderCurve: "continuous",
-        backgroundColor: pressed ? colors.raised : colors.surface,
-        padding: spacing.md,
-        flexDirection: "row",
-        gap: spacing.md,
-        alignItems: "center",
+        overflow: "hidden",
+        backgroundColor: colors.surface,
+        opacity: pressed ? 0.86 : 1,
       })}
     >
       <View
         style={{
-          width: 68,
-          height: 68,
-          borderRadius: radius.control,
-          overflow: "hidden",
+          minHeight: hasPhoto ? 176 : undefined,
           backgroundColor: colors.raised,
-          alignItems: "center",
-          justifyContent: "center",
         }}
       >
-        {trip.image || trip.images?.length ? (
-          <TripCover trip={trip} animate={animate} />
-        ) : (
-          <Icon name="trips" size={22} color={colors.accent} />
+        {hasPhoto && (
+          <>
+            <TripCover
+              trip={trip}
+              animate={animate}
+              size={width - 2 * spacing.page}
+              aspectRatio={2.1}
+            />
+            <PhotoShade />
+          </>
         )}
+        <View
+          style={{
+            position: hasPhoto ? "absolute" : "relative",
+            bottom: 0,
+            left: 0,
+            right: 0,
+            padding: spacing.page,
+            gap: spacing.sm,
+          }}
+        >
+          <EditorialTitle
+            size="title"
+            color={hasPhoto ? "#ffffff" : colors.text}
+          >
+            {trip.title}
+          </EditorialTitle>
+          <Text
+            style={{
+              ...typography.body,
+              color: hasPhoto ? "#ffffff" : colors.muted,
+            }}
+          >
+            {trip.area}
+          </Text>
+        </View>
       </View>
-      <View style={{ flex: 1, gap: spacing.xs }}>
-        <EditorialTitle size="card">{trip.title}</EditorialTitle>
-        <Text style={{ ...typography.caption, color: colors.muted }}>
-          {trip.area} · {dates}
-        </Text>
-        <Text style={{ ...typography.caption, color: colors.muted }}>
-          {count}
-        </Text>
+      <View
+        style={{
+          padding: spacing.md,
+          gap: spacing.xs,
+          flexDirection: "row",
+          alignItems: "center",
+        }}
+      >
+        <View style={{ flex: 1, gap: spacing.xs }}>
+          <Text style={{ ...typography.caption, color: colors.muted }}>
+            {dates}
+          </Text>
+          <Text style={{ ...typography.label, color: colors.text }}>
+            {count}
+          </Text>
+        </View>
+        <Icon name="chevron" size={18} color={colors.accent} />
       </View>
-      <Icon name="chevron" size={16} color={colors.muted} />
     </Pressable>
   );
 }

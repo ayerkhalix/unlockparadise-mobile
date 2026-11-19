@@ -17,6 +17,7 @@ export function Action({
   style,
   trailingIcon,
   align = "center",
+  displayLabel,
 }: {
   label: string;
   onPress: () => void;
@@ -26,6 +27,7 @@ export function Action({
   style?: StyleProp<ViewStyle>;
   trailingIcon?: IconName;
   align?: "center" | "leading";
+  displayLabel?: string;
 }) {
   const { colors } = useAppTheme();
   const ink = variant === "primary" ? colors.onAction : colors.accent;
@@ -79,7 +81,7 @@ export function Action({
             textAlign: align === "leading" ? "left" : "center",
           }}
         >
-          {label}
+          {displayLabel ?? label}
         </Text>
         {trailingIcon && <Icon name={trailingIcon} color={ink} size={18} />}
       </View>

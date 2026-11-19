@@ -34,6 +34,8 @@ import { useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
 import * as Network from "expo-network";
 import { Action } from "@/components/action";
+import { BrandHeader } from "@/components/brand-header";
+import { SnapSheet, type SheetControl } from "@/components/snap-sheet";
 import { Icon } from "@/components/icon";
 import { PublicPhoto } from "@/components/public-photo";
 import { StatusPanel } from "@/components/status-panel";
@@ -81,12 +83,13 @@ export function MapFoundation() {
   const catalog = useMapCatalog();
   const client = useQueryClient();
   const [area, setArea] = useState("");
-  const [category, setCategory] = useState("");
+  const [category, setCategory] = useState("beaches");
+  const discoverySheet = useRef<SheetControl>(null);
   const [input, setInput] = useState("");
   const [search, setSearch] = useState("");
   const [listOnly, setListOnly] = useState(false);
   const [pickingArea, setPickingArea] = useState(false);
-  const [dockHeight, setDockHeight] = useState(120);
+  const [discoveryIndex, setDiscoveryIndex] = useState(1);
   const [toolbarHeight, setToolbarHeight] = useState(80);
   const [reduceTransparency, setReduceTransparency] = useState(true);
   const [editingSearch, setEditingSearch] = useState(false);
@@ -104,6 +107,13 @@ export function MapFoundation() {
   const categoriesTarget = useRef<ComponentRef<typeof View>>(null);
   const resultsTarget = useRef<ComponentRef<typeof View>>(null);
   const [mapLayout, setMapLayout] = useState<LayoutRectangle>();
+  const mapHeight = mapLayout?.height ?? height;
+  const dockHeight =
+    discoveryIndex === 0
+      ? mapHeight - toolbarHeight - spacing.sm
+      : discoveryIndex === 1
+        ? mapHeight * 0.53
+        : 174;
   const [tipMarker, setTipMarker] = useState<TipRect>();
   const [tipAccepted, setTipAccepted] = useState(false);
   const guide = useMapTips();
@@ -719,6 +729,19 @@ export function MapFoundation() {
         gap: spacing.sm,
       }}
     >
+      {mapVisible && !editingSearch && (
+        <BrandHeader
+          inverted
+          actions={
+            <RoundAction
+              label="Open Profile"
+              icon="person"
+              color="#ffffff"
+              onPress={() => router.navigate("/profile")}
+            />
+          }
+        />
+      )}
       <View
         pointerEvents="box-none"
         style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
@@ -927,52 +950,94 @@ export function MapFoundation() {
         </View>
       ) : mapVisible ? (
         <View
-          pointerEvents={previewOpen ? "none" : "auto"}
+          pointerEvents={previewOpen ? "none" : "box-none"}
           accessibilityElementsHidden={previewOpen}
           importantForAccessibility={
             previewOpen ? "no-hide-descendants" : "auto"
           }
-          style={{
-            position: "absolute",
-            bottom: spacing.sm,
-            left: spacing.md,
-            right: spacing.md,
-            backgroundColor: colors.surface,
-            borderRadius: radius.sheet,
-            borderCurve: "continuous",
-            opacity: previewOpen ? 0 : 1,
-            ...floating,
-          }}
-          onLayout={(event) =>
-            setDockHeight(event.nativeEvent.layout.height + spacing.sm)
-          }
+          style={[StyleSheet.absoluteFill, { opacity: previewOpen ? 0 : 1 }]}
         >
-          <View
-            style={{
-              borderRadius: radius.sheet,
-              overflow: "hidden",
-            }}
-          >
-            {areaControl}
-            {pickingArea ? (
-              <View style={{ maxHeight: Math.min(310, height * 0.35) }}>
-                {catalog.data ? (
-                  <AreaPicker
-                    areas={catalog.data.areas}
-                    selected={area}
-                    onSelect={chooseArea}
-                  />
-                ) : (
-                  catalogStatus
-                )}
+          <SnapSheet
+            ref={discoverySheet}
+            height={mapHeight}
+            top={toolbarHeight + spacing.sm}
+            collapsed={174}
+            middle={mapHeight * 0.53}
+            initial={discoveryIndex}
+            label="Discovery sheet"
+            scroll={false}
+            onChange={setDiscoveryIndex}
+            header={
+              <View>
+                <View
+                  style={{
+                    paddingHorizontal: spacing.page,
+                    paddingBottom: spacing.sm,
+                  }}
+                >
+                  <EditorialTitle size="title" accessibilityRole="header">
+                    Explore Palawan
+                  </EditorialTitle>
+                </View>
+                {areaControl}
               </View>
+            }
+          >
+            {pickingArea ? (
+              catalog.data ? (
+                <AreaPicker
+                  areas={catalog.data.areas}
+                  selected={area}
+                  onSelect={chooseArea}
+                />
+              ) : (
+                catalogStatus
+              )
             ) : (
               <>
                 {categories.length > 0 && categoryDock}
-                {showResults ? renderResults() : catalogStatus}
+                {showResults ? (
+                  renderResults()
+                ) : (
+                  <ScrollView
+                    contentContainerStyle={{
+                      padding: spacing.page,
+                      gap: spacing.md,
+                    }}
+                  >
+                    {catalogStatus}
+                    {categories.map((item) => (
+                      <Pressable
+                        key={item.slug}
+                        accessibilityRole="button"
+                        accessibilityLabel={"Browse " + item.name}
+                        onPress={() => selectCategory(item.slug)}
+                        style={({ pressed }) => ({
+                          opacity: pressed ? 0.8 : 1,
+                          borderRadius: radius.card,
+                          overflow: "hidden",
+                        })}
+                      >
+                        <PublicPhoto
+                          source={item.image}
+                          sourceAspectRatio={item.imageAspectRatio}
+                          label={item.name}
+                          width={width - 2 * spacing.page}
+                          aspectRatio={2.4}
+                        />
+                        <EditorialTitle
+                          size="card"
+                          style={{ paddingVertical: spacing.sm }}
+                        >
+                          {item.name}
+                        </EditorialTitle>
+                      </Pressable>
+                    ))}
+                  </ScrollView>
+                )}
               </>
             )}
-          </View>
+          </SnapSheet>
         </View>
       ) : (
         <>

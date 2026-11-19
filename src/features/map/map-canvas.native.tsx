@@ -6,7 +6,7 @@ import {
   type ComponentRef,
 } from "react";
 import { Image } from "expo-image";
-import { AccessibilityInfo, View } from "react-native";
+import { AccessibilityInfo, View, type LayoutRectangle } from "react-native";
 import type { MapCanvasProps } from "./map-canvas.types";
 import { brand, palette, spacing } from "@/theme";
 import { hasMapToken, NativeMap } from "./native-mapbox";
@@ -27,6 +27,7 @@ export function MapCanvas({
   const camera =
     useRef<ComponentRef<typeof import("@rnmapbox/maps").Camera>>(null);
   const [ready, setReady] = useState(false);
+  const [viewport, setViewport] = useState<LayoutRectangle>();
   const overviewSet = useRef(false);
   const reduceMotion = useRef(true);
   const markerRevision = useRef(0);
@@ -94,21 +95,50 @@ export function MapCanvas({
       overviewSet.current = false;
       return;
     }
-    if (!ready || !visible || !areas.length || overviewSet.current) return;
+    if (!ready || !visible || !areas.length || !viewport || overviewSet.current)
+      return;
     overviewSet.current = true;
-    camera.current?.fitBounds(
-      [
-        Math.max(...areas.map((area) => area.coords[0])),
-        Math.max(...areas.map((area) => area.coords[1])),
-      ],
-      [
-        Math.min(...areas.map((area) => area.coords[0])),
-        Math.min(...areas.map((area) => area.coords[1])),
-      ],
-      [overlayTop + 38, 48, Math.min(overlayBottom, 115) + 34, 48],
-      0,
+    const west = Math.min(...areas.map((area) => area.coords[0]));
+    const east = Math.max(...areas.map((area) => area.coords[0]));
+    const south = Math.min(...areas.map((area) => area.coords[1]));
+    const north = Math.max(...areas.map((area) => area.coords[1]));
+    const top = overlayTop + spacing.lg;
+    const bottom = Math.min(overlayBottom, viewport.height * 0.53) + spacing.xl;
+    const latitudeToWorldY = (latitude: number) =>
+      Math.asinh(Math.tan((latitude * Math.PI) / 180)) / (2 * Math.PI);
+    // Center the public bounds in the visible map, independently of Mapbox's
+    // previous camera padding. No camera updates run while the sheet is dragged.
+    const spanX = Math.max(0.001, (east - west) / 360);
+    const spanY = Math.max(
+      0.001,
+      latitudeToWorldY(north) - latitudeToWorldY(south),
     );
-  }, [areas, overlayBottom, overlayTop, ready, selectedArea, visible]);
+    const zoom = Math.log2(
+      Math.min(
+        Math.max(72, viewport.width - 64) / (512 * spanX),
+        Math.max(72, viewport.height - top - bottom) / (512 * spanY),
+      ),
+    );
+    camera.current?.setCamera({
+      centerCoordinate: [(east + west) / 2, (north + south) / 2],
+      zoomLevel: Math.min(8, zoom),
+      padding: {
+        paddingTop: top,
+        paddingBottom: bottom,
+        paddingLeft: 32,
+        paddingRight: 32,
+      },
+      animationDuration: 0,
+    });
+  }, [
+    areas,
+    overlayBottom,
+    overlayTop,
+    ready,
+    selectedArea,
+    viewport,
+    visible,
+  ]);
   useEffect(() => {
     if (!NativeMap || !hasMapToken)
       onUnavailable(
@@ -169,7 +199,10 @@ export function MapCanvas({
     })),
   };
   return (
-    <View style={{ flex: 1, backgroundColor: brand.mapWater }}>
+    <View
+      onLayout={(event) => setViewport(event.nativeEvent.layout)}
+      style={{ flex: 1, backgroundColor: brand.mapWater }}
+    >
       <NativeMap.MapView
         ref={map}
         style={{ flex: 1 }}

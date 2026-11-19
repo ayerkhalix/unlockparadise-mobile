@@ -33,6 +33,7 @@ function ZoomPhoto({
   height,
   onSwipe,
   protectedMedia,
+  fromNonPremiumGuide,
 }: {
   source: string;
   label: string;
@@ -40,6 +41,7 @@ function ZoomPhoto({
   height: number;
   onSwipe: (direction: number) => void;
   protectedMedia: boolean;
+  fromNonPremiumGuide: boolean;
 }) {
   const Photo = protectedMedia ? ProtectedPhoto : PublicPhoto;
   const { colors } = useAppTheme();
@@ -138,6 +140,7 @@ function ZoomPhoto({
               source={source}
               label={label}
               width={width * 2}
+              fromNonPremiumGuide={fromNonPremiumGuide}
               aspectRatio={width / frameHeight}
               fit="contain"
               style={{ backgroundColor: colors.background }}
@@ -175,32 +178,33 @@ function ZoomPhoto({
 }
 
 export function GalleryScreen() {
-  const params = useLocalSearchParams<{ id: string }>();
+  const params = useLocalSearchParams<{ id: string; photo?: string }>();
   const id =
     typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
       ? params.id
       : "";
   const { verifiedOwner, premium } = useAccount();
   const summary = usePublicSummary(id);
-  const detail = usePlaceDetail(
-    id,
-    Boolean(summary.data?.vip_content),
-    Boolean(summary.data && !summary.data.vip_content),
-  );
+  const detail = usePlaceDetail(id, Boolean(summary.data?.vip_content));
   const guide =
     verifiedOwner && !detail.isError ? detail.data?.data : undefined;
-  const protectedMedia = Boolean(guide?.vip_content && premium);
+  const protectedMedia = Boolean(guide && (!guide.vip_content || premium));
   const place = protectedMedia
     ? guide
-    : summary.data && !summary.data.vip_content
+    : summary.data?.vip_content === false
       ? summary.data
-      : guide;
-  const photos = place
-    ? protectedMedia
-      ? mediaPhotos(place)
-      : publicPhotos(place)
-    : [];
-  const [page, setPage] = useState(0);
+      : undefined;
+  const photos =
+    guide && protectedMedia
+      ? mediaPhotos(guide)
+      : place
+        ? publicPhotos(place)
+        : [];
+  const [page, setPage] = useState(() =>
+    typeof params.photo === "string" && /^\d{1,4}$/.test(params.photo)
+      ? Number(params.photo)
+      : 0,
+  );
   const { width, height } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { colors } = useAppTheme();
@@ -224,6 +228,7 @@ export function GalleryScreen() {
             source={photos[index].source}
             label={`${place?.title}, photo ${index + 1}`}
             protectedMedia={protectedMedia}
+            fromNonPremiumGuide={guide?.vip_content === false}
             width={width}
             height={Math.max(160, height - insets.top - insets.bottom - 240)}
             onSwipe={next}

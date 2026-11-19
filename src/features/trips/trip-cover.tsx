@@ -16,12 +16,16 @@ function CoverFrame({
   incoming,
   opacity,
   report,
+  size,
+  aspectRatio,
 }: {
   source: string;
   label: string;
   incoming: boolean;
   opacity: SharedValue<number>;
   report: (source: string, ready: boolean) => void;
+  size: number;
+  aspectRatio: number;
 }) {
   const style = useAnimatedStyle(() => ({
     opacity: incoming ? opacity.value : 1,
@@ -33,7 +37,8 @@ function CoverFrame({
     >
       <TripPhoto
         source={source}
-        size={68}
+        size={size}
+        aspectRatio={aspectRatio}
         label={label}
         onDisplay={() => report(source, true)}
       />
@@ -44,9 +49,13 @@ function CoverFrame({
 export function TripCover({
   trip,
   animate,
+  size = 68,
+  aspectRatio = 1,
 }: {
   trip: TripSummary;
   animate: boolean;
+  size?: number;
+  aspectRatio?: number;
 }) {
   const unique = new Map<string, string>();
   for (const source of [
@@ -94,7 +103,7 @@ export function TripCover({
   if (!source) return null;
   return (
     <View
-      style={{ width: 68, height: 68 }}
+      style={{ width: size, height: size / aspectRatio }}
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
     >
@@ -108,6 +117,8 @@ export function TripCover({
               opacity={opacity}
               incoming={frame === upcoming}
               report={report}
+              size={size}
+              aspectRatio={aspectRatio}
             />
           ),
       )}

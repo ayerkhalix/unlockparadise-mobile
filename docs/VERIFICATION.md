@@ -1,5 +1,15 @@
 # Verification ledger
 
+## Four-reference redesign — 19 November 2026
+
+- Typecheck, lint, 39 tests, formatting, release scan, and Android, iOS, and web production exports passed. The read-only staging check returned four areas and eight categories. Anonymous and invalid-token profile reads both returned 401.
+- The signed staging APK updated the existing Explorer+ demo installation on Android 16/API 36. It contains the embedded Hermes bundle and arm64-v8a and x86_64 libraries. Signature and 16 KB ZIP alignment checks passed. The APK, checksum, and screenshots are in ignored `artifacts/redesign/`.
+- The Android phone pass confirmed live satellite tiles and the four area markers in the initial viewport, three discovery positions, destination hero paging, fullscreen handoff at photo 2 of 7, Zoom and Fit, and all three destination sheet positions. The guest media endpoint returned 404 for some nonpremium guide photos that the signed-in endpoint served. The updated Android gallery displayed the second photo through the verified session.
+- Native Profile checks included selecting Featured Place on the demo account, retaining it after an APK update and tab switch, populated Portfolio, dedicated settings, light and dark appearance, and an emulated larger viewport and 1.5 text size in the first pass. The trip fixture exercised the photographic library, numbered timeline, Schedule, and Mapbox route screen. A long-press drag reordered its visits. Staging readback confirmed the notes stayed with their destinations and the scheduled time slots stayed in order.
+- Staging guide responses can omit the destination area. In that case the existing add-to-itinerary route directs the traveler to the Trips discovery flow. Unsupported membership dates, route durations, fees, and ratings were left out of those displays.
+- The independent Impeccable reviewer was unavailable due to the agent usage limit. The design review used actual Android captures and a manual comparison with the supplied directions. iOS runtime, physical-device frame rates, and hardware gestures remain pending. The emulator showed intermittent Android system dialogs and ADB capture timeouts during longer runs.
+- Staging readback confirmed restoration of the demo account's original Featured Place and collection flags. The temporary itinerary was deleted and a follow-up read returned 404.
+
 ## Apple-inspired finish — 17 November 2026
 
 - The standalone staging APK uses the existing local beta certificate and updated the earlier installation on the Android 16 x86_64 emulator. The release build embeds its Hermes bundle. The Android developer runtime had a startup timeout during emulator boot, so rendered checks used the standalone APK.

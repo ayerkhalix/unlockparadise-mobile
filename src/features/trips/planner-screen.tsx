@@ -13,6 +13,7 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { TripBanner } from "./trip-banner";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
@@ -35,7 +36,7 @@ import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, typography, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { PlannerHint, usePlannerHelp } from "./planner-tips";
-import { dayStops, overlappingStops, tripDates, tripDayDate } from "./model";
+import { dayStops, overlappingStops, tripDayDate } from "./model";
 import { StopCard, type StopEditor } from "./stop-card";
 import { includesStop, TripDayChoices } from "./trip-destinations";
 import { exportTrip } from "./trip-export";
@@ -50,11 +51,13 @@ function Choice({
   label,
   onPress,
   grow,
+  date,
 }: {
   selected: boolean;
   label: string;
   onPress: () => void;
   grow?: boolean;
+  date?: string;
 }) {
   const { colors } = useAppTheme();
   return (
@@ -73,7 +76,7 @@ function Choice({
         opacity: pressed ? 0.7 : 1,
         paddingHorizontal: spacing.md,
         paddingVertical: spacing.sm,
-        minHeight: 48,
+        minHeight: date ? 64 : 48,
         flexGrow: grow ? 1 : 0,
         justifyContent: "center",
         borderRadius: grow ? radius.control - spacing.xs : radius.control,
@@ -89,6 +92,17 @@ function Choice({
       >
         {label}
       </Text>
+      {date && (
+        <Text
+          style={{
+            ...typography.caption,
+            color: selected ? colors.accent : colors.muted,
+            textAlign: "center",
+          }}
+        >
+          {date}
+        </Text>
+      )}
     </Pressable>
   );
 }
@@ -458,14 +472,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
         ListHeaderComponent={
           <View style={{ gap: spacing.lg, paddingBottom: spacing.lg }}>
             <View style={{ gap: spacing.xs }}>
-              <EditorialTitle accessibilityRole="header" size="title">
-                {base.title}
-              </EditorialTitle>
-              <Text style={{ ...typography.body, color: colors.muted }}>
-                {[base.areas?.name, tripDates(base.start_date, base.end_date)]
-                  .filter(Boolean)
-                  .join(" · ")}
-              </Text>
+              <TripBanner trip={base} />
               <View
                 style={{
                   flexDirection: "row",
@@ -475,6 +482,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
               >
                 <Action
                   label="Edit trip"
+                  displayLabel="Details"
                   variant="quiet"
                   trailingIcon="edit"
                   disabled={saving}
@@ -548,6 +556,10 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
                       <Choice
                         key={day.id}
                         label={`Day ${day.day_number}`}
+                        date={
+                          tripDayDate(base.start_date, day.day_number) ??
+                          undefined
+                        }
                         selected={day.id === selectedDay.id}
                         onPress={() => openDay(day.id)}
                       />
@@ -679,7 +691,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
                 }}
               >
                 <EditorialTitle accessibilityRole="header" size="card">
-                  Add destination
+                  Explore your trip area
                 </EditorialTitle>
                 <PlannerHint step={help.step} target="destination" />
                 {base.area_id || base.areas?.id ? (
@@ -690,24 +702,6 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
                       gap: spacing.sm,
                     }}
                   >
-                    <Action
-                      label="Search destination"
-                      variant="secondary"
-                      trailingIcon="search"
-                      disabled={saving}
-                      onPress={() =>
-                        continueWith(() =>
-                          router.push({
-                            pathname: "/trip-destinations",
-                            params: {
-                              id: base.id,
-                              day: selectedDay.id,
-                              mode: "search",
-                            },
-                          }),
-                        )
-                      }
-                    />
                     <Action
                       label="Explore options"
                       variant="quiet"
@@ -755,6 +749,35 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
           </View>
         }
       />
+      {!draft && mode !== "Schedule" && (
+        <View
+          style={{
+            paddingHorizontal: spacing.page,
+            paddingTop: spacing.sm,
+            paddingBottom: Math.max(insets.bottom, spacing.md),
+            backgroundColor: colors.surface,
+            borderTopWidth: 1,
+            borderColor: colors.line,
+          }}
+        >
+          <Action
+            label="Add destination"
+            trailingIcon="add"
+            disabled={saving}
+            onPress={() =>
+              continueWith(() =>
+                router.push({
+                  pathname:
+                    base.area_id || base.areas?.id
+                      ? "/trip-destinations"
+                      : "/trip-form",
+                  params: { id: base.id, day: selectedDay.id, mode: "search" },
+                }),
+              )
+            }
+          />
+        </View>
+      )}
       <Modal
         visible={Boolean(menuStop)}
         transparent

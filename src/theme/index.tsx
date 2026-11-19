@@ -20,6 +20,11 @@ export const typography = {
   caption: { fontSize: 13, lineHeight: 19 },
 } as const;
 export const radius = { control: 14, card: 16, sheet: 24, pill: 999 } as const;
+export const motion = {
+  sheet: { stiffness: 280, damping: 32, mass: 1, overshootClamping: true },
+  feedback: 110,
+  reveal: 180,
+} as const;
 export const tutorialMotion = {
   discover: 700,
   explore: 1650,

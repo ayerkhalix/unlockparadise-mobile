@@ -60,3 +60,10 @@
 - Help opens the existing About, Contact, and legal pages. Merchandise opens the existing catalog and shopping bag in the default browser. Membership details show server-verified access while native purchases remain unavailable.
 
 The interface uses English and Palawan local time. Native ScrollView and FlatList own scrolling. Deep links are allowlisted and current API authorization decides access.
+
+## Reference redesign, 19 November 2026
+
+- `SnapSheet` owns measured drag positions for discovery and destination information. It keeps Mapbox interactive outside its visible panel, allows content scrolling when expanded, and exposes an adjustable handle. Geometry is clamped to the available viewport and Reduce Motion applies to settling.
+- Destination hero paging uses the actual authorized photo list. Its count follows the current page. Opening fullscreen preserves the mounted destination. Guide and review data retain the existing account checks. The information sheet contains no duplicate photo section.
+- Profile settings owns account editing, traveler preferences, membership details, appearance, and support. Profile's content is the travel identity, the two collection counts, permanent Featured Place, and Bucketlist/Portfolio. Only an explicit save changes Featured Place. Unavailable selected content stays unavailable.
+- Traveler artwork is deterministic from the existing interest record. It never adds destinations or changes interests. Portfolio grids contain visited collection entries only.

@@ -12,7 +12,7 @@ Travelers discovering Palawan and planning their visits on iOS and Android. The 
 
 ## Capabilities and constraints
 
-The owner authorized S1 map and destination work on 10 November 2026 alongside improvements to the existing experience. S2 identity, S3 planning and S4 welcome remain separate phases. Use the existing staging API and Supabase project. No new accounts, privileged client keys, production mutations, or copied private records.
+The current internal beta includes live discovery, account entitlements, trips, welcome, collections, and reviews. The owner supplied four references for the Map, destination, trip planner, and traveler profile redesign. Use the existing staging API and Supabase project. Keep customer records in the authorized account flows and privileged keys on the server. The progress and verification ledgers record release and device coverage separately.
 
 ## Brand commitments
 

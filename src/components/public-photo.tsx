@@ -59,13 +59,19 @@ export function PublicPhoto({
   );
 }
 
-export function ProtectedPhoto({ source, width, ...props }: PhotoProps) {
+export function ProtectedPhoto({
+  source,
+  width,
+  fromNonPremiumGuide = false,
+  ...props
+}: PhotoProps & { fromNonPremiumGuide?: boolean }) {
   const { verifiedOwner: owner, premium } = useAccount();
+  const eligible = Boolean(owner && (premium || fromNonPremiumGuide));
   const id = /^\/api\/media\/([0-9a-f-]{36})\/$/i.exec(source || "")?.[1];
   const size = preparedWidth(width, PixelRatio.get());
   const query = useQuery({
     queryKey: ["account", owner, "private-media", id, size],
-    enabled: Boolean(owner && premium && id) && Platform.OS !== "web",
+    enabled: eligible && Boolean(id) && Platform.OS !== "web",
     queryFn: async ({ signal }) => {
       if (!owner || !id) return null;
       return protectedImageLocation(
@@ -80,7 +86,7 @@ export function ProtectedPhoto({ source, width, ...props }: PhotoProps) {
   return (
     <PhotoFrame
       {...props}
-      uri={premium && owner && !query.isError ? (query.data ?? null) : null}
+      uri={eligible && !query.isError ? (query.data ?? null) : null}
       cachePolicy="none"
       loading={query.isFetching}
     />
