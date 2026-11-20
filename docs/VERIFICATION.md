@@ -1,5 +1,11 @@
 # Verification ledger
 
+## Android itinerary save crash — 20 November 2026
+
+- Reproduced a process crash immediately after Create itinerary on the previous signed APK. The server had already saved the record. Android’s mount log showed the button label moving out of its native container while the screen was closing.
+- The shared action keeps the label container mounted when its loading state changes. The signed Android 16 build created and edited an itinerary, added one destination to Day 1, and returned to the guide in the same app process. Repeated creation returned to the planner without a restart. Staging confirmed the saved stop and test record cleanup.
+- Typecheck, lint, formatting, 50 tests, the release scan, read-only staging checks, Android release signing and alignment, and iOS and web bundle exports passed. The updated signed APK is in ignored `artifacts/itinerary-crash-fix/`.
+
 ## Final interaction polish — 20 November 2026
 
 - The signed Android 16 build opened Bayog Beach’s eight-photo gallery and passed paging, multitouch pinch, double-tap zoom and reset, zoomed panning, overlay toggling, swipe-down dismissal, and the Android Back gesture. Interrupted horizontal and vertical drags settled back to the same fitted photo.

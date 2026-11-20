@@ -65,7 +65,9 @@ export function Action({
         style,
       ]}
     >
+      {/* Keep the label's native parent stable when a save closes the screen. */}
       <View
+        collapsable={false}
         style={{
           flexDirection: "row",
           alignItems: "center",
