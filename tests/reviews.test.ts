@@ -1,7 +1,26 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import { createApiClient } from "../src/lib/api/client";
-import { getReviews, reportReview, saveReview } from "../src/lib/api/reviews";
+import {
+  getReviews,
+  reportReview,
+  reviewRating,
+  saveReview,
+} from "../src/lib/api/reviews";
+
+test("destination ratings use rated, published reviews only", () => {
+  assert.deepEqual(
+    reviewRating([
+      { status: "approved", rating: 2 },
+      { status: "approved", rating: 5 },
+      { status: "approved", rating: 0 },
+      { status: "pending", rating: 5 },
+      { status: "rejected", rating: 1 },
+    ]),
+    { average: 3.5, count: 2 },
+  );
+  assert.equal(reviewRating([{ status: "pending", rating: 5 }]), null);
+});
 import { guideText } from "../src/lib/media/guide-text";
 
 const owner = "a14f7d31-5aee-4f8b-9812-d63c2c0a28a7";

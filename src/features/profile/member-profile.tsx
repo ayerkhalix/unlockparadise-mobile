@@ -17,13 +17,11 @@ import { StatusPanel } from "@/components/status-panel";
 import { ProfileAvatar } from "./avatar";
 import { ProfileCollection } from "./profile-collection";
 import { TravelerScenery } from "./traveler-scenery";
-import { TravelerIdentityBadge } from "./traveler-identity-badge";
+import { ProfileIdentity } from "./profile-identity";
 import { useCollection } from "@/features/saved/collection-queries";
-import { interestLabels } from "@/lib/api/traveler";
-import { resolveTravelerTheme, travelerThemes } from "@/lib/traveler-theme";
+import { resolveTravelerTheme } from "@/lib/traveler-theme";
 import { useAccount } from "@/lib/query/provider";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
-import { travelerMotifIcons } from "@/theme/traveler-badges";
 import { useProfileWrite, useTraveler } from "./profile-queries";
 
 export function MemberProfile() {
@@ -41,7 +39,6 @@ export function MemberProfile() {
   const [choosingFeature, setChoosingFeature] = useState(false);
   const likes = traveler.isError ? [] : (traveler.data?.interests ?? []);
   const theme = resolveTravelerTheme(likes);
-  const scenery = travelerThemes[theme];
   const selected = kind === "bucketlist" ? bucket : portfolio;
   const allPlaces = [
     ...new Map(
@@ -91,7 +88,7 @@ export function MemberProfile() {
         </View>
       )}
       ListHeaderComponent={
-        <View style={{ gap: spacing.md, paddingBottom: spacing.page }}>
+        <View style={{ gap: spacing.md, paddingBottom: spacing.md }}>
           <BrandHeader
             actions={
               <RoundAction
@@ -105,11 +102,11 @@ export function MemberProfile() {
             style={{
               flexDirection: "row",
               alignItems: "center",
-              gap: spacing.page,
+              gap: spacing.md,
             }}
           >
-            <ProfileAvatar size={fontScale >= 1.4 ? 68 : 88} />
-            <View style={{ flex: 1, gap: spacing.sm }}>
+            <ProfileAvatar size={fontScale >= 1.4 ? 64 : 76} />
+            <View style={{ flex: 1 }}>
               <EditorialTitle size="title" accessibilityRole="header">
                 {profile?.data.display_name}
               </EditorialTitle>
@@ -148,40 +145,7 @@ export function MemberProfile() {
               </View>
             </View>
           </View>
-          <TravelerIdentityBadge interests={likes} />
-          {!!likes.length && (
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: spacing.sm,
-              }}
-            >
-              {likes.map((key) => (
-                <View
-                  key={key}
-                  style={{
-                    flexDirection: "row",
-                    alignItems: "center",
-                    gap: spacing.xs,
-                    paddingHorizontal: spacing.sm,
-                    paddingVertical: 6,
-                    backgroundColor: colors.raised,
-                    borderRadius: radius.pill,
-                  }}
-                >
-                  <Icon
-                    name={travelerMotifIcons[key]}
-                    size={14}
-                    color={colors.accent}
-                  />
-                  <Text style={{ ...typography.caption, color: colors.text }}>
-                    {interestLabels[key]}
-                  </Text>
-                </View>
-              ))}
-            </View>
-          )}
+          <ProfileIdentity interests={likes} />
           {traveler.isError && (
             <Action
               label="Retry traveler identity"
@@ -192,13 +156,14 @@ export function MemberProfile() {
           <View
             style={{
               flexDirection: "row",
-              backgroundColor: colors.raised,
+              backgroundColor: colors.surface,
+              borderColor: colors.line,
+              borderWidth: 1,
               borderRadius: radius.card,
               paddingVertical: spacing.md,
               overflow: "hidden",
             }}
           >
-            <TravelerScenery theme={theme} />
             {[
               {
                 label: "Bucketlisted",
@@ -253,9 +218,8 @@ export function MemberProfile() {
                 style={{
                   backgroundColor: colors.raised,
                   borderRadius: radius.card,
-                  minHeight: 170,
                   padding: spacing.page,
-                  gap: spacing.md,
+                  gap: spacing.sm,
                   overflow: "hidden",
                 }}
               >
@@ -265,17 +229,17 @@ export function MemberProfile() {
                   style={{
                     ...typography.body,
                     color: colors.muted,
-                    maxWidth: "80%",
+                    flexShrink: 1,
                   }}
                 >
                   {profile?.data.featured_place_id
                     ? "Your selected place is currently unavailable."
-                    : "A place that feels like you."}
+                    : "Show a place that means something to you."}
                 </Text>
                 <Action
                   label="Choose Featured Place"
                   variant="secondary"
-                  style={{ alignSelf: "flex-start" }}
+                  style={{ alignSelf: "flex-start", marginTop: spacing.xs }}
                   trailingIcon="star"
                   onPress={() => setChoosingFeature(!choosingFeature)}
                 />
@@ -340,7 +304,7 @@ export function MemberProfile() {
               flexDirection: stackCollectionTabs ? "column" : "row",
               padding: spacing.xs,
               gap: spacing.xs,
-              backgroundColor: colors.background,
+              backgroundColor: colors.surface,
               borderWidth: 1,
               borderColor: colors.line,
               borderRadius: radius.pill,
@@ -350,13 +314,12 @@ export function MemberProfile() {
               const selected = kind === option;
               const label =
                 option === "bucketlist" ? "Bucketlist" : "Portfolio";
-              const surface = selected ? colors.raised : colors.surface;
               return (
                 <Pressable
                   key={option}
                   accessibilityRole="tab"
                   accessibilityLabel={label}
-                  accessibilityState={{ selected }}
+                  aria-selected={selected}
                   onPress={() => {
                     setKind(option);
                     setChoosingFeature(false);
@@ -368,19 +331,17 @@ export function MemberProfile() {
                     paddingVertical: spacing.xs,
                     alignItems: "center",
                     justifyContent: "center",
-                    backgroundColor: surface,
-                    borderWidth: 1,
-                    borderColor: selected ? colors.accent : colors.line,
+                    backgroundColor: selected ? colors.raised : "transparent",
                     borderRadius: radius.pill,
                     overflow: "hidden",
-                    opacity: pressed ? 0.75 : 1,
+                    opacity: pressed ? 0.7 : 1,
                   })}
                 >
                   <TravelerScenery theme={theme} variant="collection-tab" />
                   <Text
                     style={{
                       ...(selected ? typography.labelStrong : typography.label),
-                      color: colors.text,
+                      color: selected ? colors.accent : colors.text,
                       textAlign: "center",
                     }}
                   >
@@ -390,21 +351,22 @@ export function MemberProfile() {
               );
             })}
           </View>
-          <View
-            style={{
-              minHeight: 68,
-              justifyContent: "center",
-              overflow: "hidden",
-              backgroundColor: colors.raised,
-              borderRadius: radius.card,
-              paddingHorizontal: spacing.md,
-            }}
-          >
-            <TravelerScenery theme={theme} />
-            <EditorialTitle size="section">
-              {kind === "bucketlist" ? scenery.name : "Places you’ve been"}
-            </EditorialTitle>
-          </View>
+          {premium && rows.length > 0 && (
+            <View
+              style={{
+                minHeight: 54,
+                justifyContent: "center",
+                overflow: "hidden",
+              }}
+            >
+              <TravelerScenery theme={theme} variant={kind} />
+              <EditorialTitle size="section" accessibilityRole="header">
+                {kind === "bucketlist"
+                  ? "Your next adventures"
+                  : "Your Palawan Story"}
+              </EditorialTitle>
+            </View>
+          )}
         </View>
       }
       ListEmptyComponent={
@@ -429,19 +391,18 @@ export function MemberProfile() {
         ) : (
           <View
             style={{
-              minHeight: 200,
               backgroundColor: colors.raised,
               borderRadius: radius.card,
               padding: spacing.page,
-              gap: spacing.md,
+              gap: spacing.sm,
               overflow: "hidden",
             }}
           >
-            <TravelerScenery theme={theme} />
-            <EditorialTitle size="section" style={{ maxWidth: "80%" }}>
+            <TravelerScenery theme={theme} variant={kind} />
+            <EditorialTitle size="section" accessibilityRole="header">
               {kind === "portfolio"
-                ? "Your adventures will live here."
-                : scenery.empty}
+                ? "Your story is waiting to unfold."
+                : "Your next adventure starts here."}
             </EditorialTitle>
             <Text
               style={{
@@ -451,14 +412,14 @@ export function MemberProfile() {
               }}
             >
               {kind === "portfolio"
-                ? "Add a place to Portfolio after you visit."
-                : "Save a few places to start your next adventure."}
+                ? "Add places you’ve visited to build your travel portfolio."
+                : "Save destinations you’d love to explore."}
             </Text>
             <Action
               label="Explore places"
               variant="secondary"
               trailingIcon="arrow"
-              style={{ alignSelf: "flex-start" }}
+              style={{ alignSelf: "flex-start", marginTop: spacing.xs }}
               onPress={() => router.navigate("/")}
             />
           </View>

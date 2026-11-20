@@ -1,5 +1,12 @@
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import {
+  Pressable,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useIsFocused } from "expo-router";
+import { Icon } from "@/components/icon";
 import { TravelerVectorScene } from "./traveler-vector-scene";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { resolveTravelerBadge } from "@/lib/traveler-theme";
@@ -10,9 +17,13 @@ import { travelerTypefaces } from "@/theme/typefaces";
 export function TravelerIdentityBadge({
   interests,
   heading = false,
+  expanded,
+  onToggle,
 }: {
   interests: readonly string[];
   heading?: boolean;
+  expanded?: boolean;
+  onToggle?: () => void;
 }) {
   const { fontsReady, scheme, typography } = useAppTheme();
   const { fontScale } = useWindowDimensions();
@@ -27,7 +38,7 @@ export function TravelerIdentityBadge({
   const wideTitle = fontScale >= 1.4 || title.length > 31;
   const animate = focused && reduceMotion === false && !screenReader;
 
-  return (
+  const badge = (
     <View
       style={{
         width: "100%",
@@ -76,27 +87,63 @@ export function TravelerIdentityBadge({
           ]}
         />
       </View>
-      <Text
-        accessibilityRole={heading ? "header" : undefined}
-        accessibilityLabel={title}
-        style={{
-          ...(fontsReady && design.font
-            ? { fontFamily: travelerTypefaces[design.font] }
-            : typography.heading),
-          color: badgeFrame.ink,
-          maxWidth: wideTitle ? "100%" : "82%",
-          fontSize: design.size,
-          lineHeight: Math.ceil(design.size * 1.2),
-          letterSpacing: design.tracking,
-          textTransform: design.uppercase ? "uppercase" : "none",
-          textShadowColor: "rgba(0,0,0,0.72)",
-          textShadowOffset: { width: 0, height: 1 },
-          textShadowRadius: 4,
-        }}
+      <View
+        style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
       >
-        {title}
-      </Text>
+        <Text
+          accessibilityRole={heading ? "header" : undefined}
+          accessibilityLabel={title}
+          style={{
+            ...(fontsReady && design.font
+              ? { fontFamily: travelerTypefaces[design.font] }
+              : typography.heading),
+            color: badgeFrame.ink,
+            maxWidth: wideTitle ? "100%" : "82%",
+            flexShrink: 1,
+            flexGrow: onToggle ? 1 : 0,
+            fontSize: design.size,
+            lineHeight: Math.ceil(design.size * 1.2),
+            letterSpacing: design.tracking,
+            textTransform: design.uppercase ? "uppercase" : "none",
+            textShadowColor: "rgba(0,0,0,0.72)",
+            textShadowOffset: { width: 0, height: 1 },
+            textShadowRadius: 4,
+          }}
+        >
+          {title}
+        </Text>
+        {onToggle && (
+          <View
+            style={{
+              marginLeft: "auto",
+              width: 28,
+              height: 28,
+              alignItems: "center",
+              justifyContent: "center",
+              backgroundColor: "rgba(7, 14, 21, 0.64)",
+              borderRadius: 14,
+              transform: [{ rotate: expanded ? "180deg" : "0deg" }],
+            }}
+          >
+            <Icon name="down" size={16} color={badgeFrame.ink} />
+          </View>
+        )}
+      </View>
     </View>
+  );
+  return onToggle ? (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={title}
+      accessibilityHint="Shows or hides your traveler interests"
+      aria-expanded={expanded}
+      onPress={onToggle}
+      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+    >
+      {badge}
+    </Pressable>
+  ) : (
+    badge
   );
 }
 

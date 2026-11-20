@@ -1,7 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Alert,
-  FlatList,
   Modal,
   Pressable,
   ScrollView,
@@ -10,16 +9,17 @@ import {
   View,
 } from "react-native";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
-import { router } from "expo-router";
 import { Image } from "expo-image";
+import { GestureDetector } from "react-native-gesture-handler";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { z } from "zod";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { RoundAction } from "@/components/round-action";
+import type { SheetScroll } from "@/components/snap-sheet";
 import { StatusPanel } from "@/components/status-panel";
-import { usePlaceDetail } from "@/features/places/queries";
 import { ProfileAvatar } from "@/features/profile/avatar";
 import { config } from "@/lib/api/config";
 import { ApiError } from "@/lib/api/client";
@@ -29,13 +29,14 @@ import {
   likeReview,
   reportReview,
   reviewEngagement,
+  reviewRating,
   type Review,
 } from "@/lib/api/reviews";
 import { travelerBadgeTitle } from "@/lib/api/traveler";
 import { authStorage, getAccessToken, supabase } from "@/lib/auth/supabase";
 import { guideText } from "@/lib/media/guide-text";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, useAppTheme } from "@/theme";
+import { motion, radius, spacing, useAppTheme } from "@/theme";
 import { ReviewEditor } from "./review-editor";
 import { draftKey, hiddenAuthors, saveHiddenAuthors } from "./review-storage";
 
@@ -44,6 +45,7 @@ const dateFormat = new Intl.DateTimeFormat("en-PH", {
   timeZone: "Asia/Manila",
 });
 const writeLevel = z.object({ value: z.enum(["member", "vip"]) });
+const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
 const awaiting = {
   pending: "Awaiting approval",
   rejected: "Review declined",
@@ -84,9 +86,9 @@ function ReviewCard({
   return (
     <View
       style={{
-        backgroundColor: colors.surface,
-        borderRadius: radius.card,
-        padding: spacing.md,
+        paddingTop: spacing.md,
+        borderTopWidth: 1,
+        borderColor: colors.line,
         gap: spacing.sm,
       }}
     >
@@ -211,14 +213,14 @@ function ReviewCard({
   );
 }
 
-function ReviewFeed({
+export function DestinationReviewFeed({
   owner,
   place,
-  title,
+  scroll,
 }: {
   owner: string;
   place: string;
-  title: string;
+  scroll: SheetScroll;
 }) {
   const { colors, typography } = useAppTheme();
   const { top, bottom } = useSafeAreaInsets();
@@ -240,7 +242,6 @@ function ReviewFeed({
   const reviews = useQuery({
     queryKey: reviewKey,
     queryFn: ({ signal }) => getReviews(api, owner, place, signal),
-    refetchOnMount: "always",
   });
   const level = useQuery({
     queryKey: ["account", owner, "review-write-level"],
@@ -282,6 +283,7 @@ function ReviewFeed({
   );
   const canWrite = premium || (!level.isError && level.data === "member");
   const hasReview = reviews.data?.some((review) => review.user_id === owner);
+  const rating = reviewRating(reviews.data ?? []);
   const hiddenSet = new Set(hidden.data);
   const visible = hidden.isSuccess
     ? (reviews.data ?? []).filter(
@@ -289,6 +291,7 @@ function ReviewFeed({
           showHidden || !review.user_id || !hiddenSet.has(review.user_id),
       )
     : [];
+  const empty = reviews.isSuccess && hidden.isSuccess && !reviews.data.length;
 
   async function refresh() {
     await Promise.all([
@@ -406,125 +409,156 @@ function ReviewFeed({
     color: error ? colors.danger : colors.muted,
   };
   return (
-    <View style={{ flex: 1 }}>
-      <FlatList
-        data={visible}
-        keyExtractor={(review) => review.id}
-        contentContainerStyle={{
-          padding: spacing.page,
-          gap: spacing.md,
-          paddingBottom: Math.max(bottom, spacing.page),
-        }}
-        refreshing={reviews.isRefetching}
-        onRefresh={() => void refresh()}
-        ListHeaderComponent={
-          <View style={{ gap: spacing.md }}>
-            <EditorialTitle accessibilityRole="header" size="title">
-              {title}
-            </EditorialTitle>
-            <View
-              style={{
-                flexDirection: "row",
-                flexWrap: "wrap",
-                gap: spacing.sm,
-              }}
-            >
-              {reviews.isSuccess && !hasReview && canWrite && (
+    <Animated.View entering={fadeIn} style={{ flex: 1 }}>
+      <GestureDetector gesture={scroll.gesture}>
+        <Animated.FlatList
+          data={visible}
+          keyExtractor={(review) => review.id}
+          scrollEnabled={scroll.enabled}
+          nestedScrollEnabled
+          scrollEventThrottle={16}
+          onScroll={scroll.onScroll}
+          keyboardShouldPersistTaps="handled"
+          refreshing={reviews.isRefetching}
+          onRefresh={() => void refresh()}
+          contentContainerStyle={{
+            padding: spacing.page,
+            gap: spacing.md,
+            paddingBottom: spacing.xl,
+          }}
+          ListHeaderComponent={
+            <View style={{ gap: spacing.md }}>
+              <EditorialTitle accessibilityRole="header" size="section">
+                Traveler reviews
+              </EditorialTitle>
+              {empty && (
+                <Text style={{ ...typography.body, color: colors.muted }}>
+                  No reviews yet
+                </Text>
+              )}
+              {rating && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    flexWrap: "wrap",
+                    gap: spacing.sm,
+                  }}
+                >
+                  <Icon name="starFilled" size={20} color={colors.accent} />
+                  <Text
+                    style={{ ...typography.labelStrong, color: colors.text }}
+                  >
+                    {rating.average.toFixed(1)} out of 5
+                  </Text>
+                  <Text style={{ ...typography.caption, color: colors.muted }}>
+                    {rating.count}{" "}
+                    {reviews.data?.length === 100 ? "recent " : ""}
+                    {rating.count === 1 ? "rating" : "ratings"}
+                  </Text>
+                </View>
+              )}
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.sm,
+                }}
+              >
+                {reviews.isSuccess && !hasReview && canWrite && (
+                  <Action
+                    label="Write a review"
+                    trailingIcon="edit"
+                    disabled={!!busy || reviews.isFetching}
+                    onPress={() => setEditor("new")}
+                  />
+                )}
+                {!!hidden.data?.length && (
+                  <Action
+                    label={
+                      showHidden
+                        ? "Hide filtered reviews"
+                        : "Show hidden authors"
+                    }
+                    variant="quiet"
+                    onPress={() => setShowHidden((current) => !current)}
+                  />
+                )}
+              </View>
+              {level.isError && !premium && (
                 <Action
-                  label="Write a review"
-                  trailingIcon="edit"
-                  disabled={!!busy || reviews.isFetching}
-                  onPress={() => setEditor("new")}
+                  label="Retry review access"
+                  variant="quiet"
+                  onPress={() => void level.refetch()}
                 />
               )}
-              {!!hidden.data?.length && (
+              {level.data === "vip" && !premium && (
+                <Text style={{ ...typography.caption, color: colors.muted }}>
+                  Writing a review requires Explorer+.
+                </Text>
+              )}
+              {engagement.isError && (
                 <Action
-                  label={
-                    showHidden ? "Hide filtered reviews" : "Show hidden authors"
-                  }
+                  label="Retry review likes"
                   variant="quiet"
-                  onPress={() => setShowHidden((current) => !current)}
+                  onPress={() => void engagement.refetch()}
                 />
+              )}
+              {(error || notice) && !report && (
+                <Text accessibilityLiveRegion="polite" style={feedback}>
+                  {error || notice}
+                </Text>
               )}
             </View>
-            {level.isError && !premium && (
-              <Action
-                label="Retry review access"
-                variant="quiet"
-                onPress={() => void level.refetch()}
+          }
+          ListEmptyComponent={
+            reviews.isPending || hidden.isPending ? (
+              <StatusPanel title="Loading reviews" loading />
+            ) : reviews.isError || hidden.isError ? (
+              <StatusPanel
+                title="Reviews couldn’t load"
+                onRetry={() => {
+                  void refresh();
+                  void hidden.refetch();
+                }}
               />
-            )}
-            {level.data === "vip" && !premium && (
-              <Text style={{ ...typography.caption, color: colors.muted }}>
-                Writing a review requires Explorer+.
-              </Text>
-            )}
-            {engagement.isError && (
-              <Action
-                label="Retry review likes"
-                variant="quiet"
-                onPress={() => void engagement.refetch()}
-              />
-            )}
-            {(error || notice) && !report && (
-              <Text accessibilityLiveRegion="polite" style={feedback}>
-                {error || notice}
-              </Text>
-            )}
-          </View>
-        }
-        ListEmptyComponent={
-          reviews.isPending || hidden.isPending ? (
-            <StatusPanel title="Loading reviews" loading />
-          ) : reviews.isError || hidden.isError ? (
-            <StatusPanel
-              title="Reviews couldn’t load"
-              onRetry={() => {
-                void refresh();
-                void hidden.refetch();
+            ) : empty ? undefined : (
+              <StatusPanel inset={false} title="No visible reviews" />
+            )
+          }
+          renderItem={({ item }) => (
+            <ReviewCard
+              review={item}
+              own={item.user_id === owner}
+              engagement={likeById.get(item.id)}
+              hidden={!!item.user_id && hiddenSet.has(item.user_id)}
+              busy={!!busy}
+              onMenu={() => menu(item)}
+              onLike={() => {
+                const previous = likeById.get(item.id);
+                if (!previous) return;
+                void run(
+                  item.id,
+                  async (signal) => {
+                    await likeReview(
+                      api,
+                      owner,
+                      item.id,
+                      !previous.liked,
+                      signal,
+                    );
+                    if (!signal.aborted)
+                      await queryClient.invalidateQueries({
+                        queryKey: likePrefix,
+                      });
+                  },
+                  previous.liked ? "Like removed." : "Review liked.",
+                );
               }}
             />
-          ) : (
-            <StatusPanel
-              inset={false}
-              title={
-                reviews.data?.length ? "No visible reviews" : "No reviews yet"
-              }
-            />
-          )
-        }
-        renderItem={({ item }) => (
-          <ReviewCard
-            review={item}
-            own={item.user_id === owner}
-            engagement={likeById.get(item.id)}
-            hidden={!!item.user_id && hiddenSet.has(item.user_id)}
-            busy={!!busy}
-            onMenu={() => menu(item)}
-            onLike={() => {
-              const previous = likeById.get(item.id);
-              if (!previous) return;
-              void run(
-                item.id,
-                async (signal) => {
-                  await likeReview(
-                    api,
-                    owner,
-                    item.id,
-                    !previous.liked,
-                    signal,
-                  );
-                  if (!signal.aborted)
-                    await queryClient.invalidateQueries({
-                      queryKey: likePrefix,
-                    });
-                },
-                previous.liked ? "Like removed." : "Review liked.",
-              );
-            }}
-          />
-        )}
-      />
+          )}
+        />
+      </GestureDetector>
       {editor && (
         <ReviewEditor
           key={editor === "new" ? editor : editor.id}
@@ -632,52 +666,6 @@ function ReviewFeed({
           </ScrollView>
         </Modal>
       )}
-    </View>
-  );
-}
-
-export function DestinationReviews({
-  id,
-}: {
-  id: string | string[] | undefined;
-}) {
-  const { verifiedOwner, identity } = useAccount();
-  const parsed = z.uuid().safeParse(id);
-  const guide = usePlaceDetail(parsed.data ?? "", false);
-  if (!parsed.success) return <StatusPanel title="Destination unavailable" />;
-  if (!verifiedOwner)
-    return (
-      <View>
-        <StatusPanel
-          title={
-            identity
-              ? "Verify your account to read reviews"
-              : "Sign in to read reviews"
-          }
-        />
-        {!identity && (
-          <Action label="Sign in" onPress={() => router.push("/sign-in")} />
-        )}
-      </View>
-    );
-  if (guide.data?.data.id !== parsed.data || guide.isError)
-    return (
-      <StatusPanel
-        title={
-          guide.isPending && !guide.isPaused
-            ? "Loading destination"
-            : "Reviews unavailable"
-        }
-        loading={guide.isPending && !guide.isPaused}
-        onRetry={guide.isError ? () => void guide.refetch() : undefined}
-      />
-    );
-  return (
-    <ReviewFeed
-      key={`${verifiedOwner}:${parsed.data}`}
-      owner={verifiedOwner}
-      place={parsed.data}
-      title={guide.data.data.title}
-    />
+    </Animated.View>
   );
 }

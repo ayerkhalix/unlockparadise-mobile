@@ -1,5 +1,13 @@
 # Verification ledger
 
+## Gallery, reviews, and Profile refinement — 20 November 2026
+
+- Android 16 showed the compact Profile with the Explorer+ demo session. Repeated badge taps expanded and collapsed the six interests. Both collection tabs kept Featured Place visible, and their real empty collections showed different copy. Light and dark captures and a 1.6× text check with Reduce Motion are in ignored `artifacts/mobile-ux/`.
+- The signed Android build opened Bayog Beach's eight-photo gallery. Verified horizontal paging, multitouch pinch, double-tap zoom and reset, zoomed panning, the single-tap overlay, and swipe-down dismissal back to the same guide.
+- The staging review contract passed creation, readback, editing, duplicate prevention, stale-version checks, ownership checks, likes, and cleanup of the temporary review.
+- On Android, Canigaran Beach's Reviews tab opened the modal composer. Back dismissed the keyboard while keeping the composer open. The temporary review saved, appeared on the same tab with its rating, remained available on tab revisit, and could be edited and deleted from the sheet. Staging readback verified deletion.
+- Typecheck, lint, formatting, 50 tests, the release scan, read-only staging checks, and Android, iOS, and web bundle exports passed. Android package signing and alignment passed. iOS verification covered export only.
+
 ## Destination guide polish and web admin audit — 19 November 2026
 
 - Inspected the live staging Admin Studio draft editor and its display settings. Description accepts formatted text and source links. Journey, transport, access points, highlights, crowd levels, cover and gallery have dedicated controls. The audit and six screenshots are in ignored `artifacts/destination-polish/admin-audit/`.

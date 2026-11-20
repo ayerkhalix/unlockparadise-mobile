@@ -1,6 +1,7 @@
 import {
   useEffect,
   useImperativeHandle,
+  useMemo,
   useState,
   type ReactNode,
   type Ref,
@@ -20,6 +21,11 @@ import { motion, radius, useAppTheme } from "@/theme";
 import { nearestSheetStop, sheetStops } from "./sheet-geometry";
 
 export type SheetControl = { snapTo: (index: number) => void };
+export type SheetScroll = {
+  gesture: ReturnType<typeof Gesture.Native>;
+  enabled: boolean;
+  onScroll: ReturnType<typeof useAnimatedScrollHandler>;
+};
 
 export function SnapSheet({
   ref,
@@ -35,6 +41,8 @@ export function SnapSheet({
   label,
   onChange,
   handleColor,
+  scrollKey,
+  renderScroll,
 }: {
   ref?: Ref<SheetControl>;
   height: number;
@@ -49,6 +57,8 @@ export function SnapSheet({
   label: string;
   onChange?: (index: number) => void;
   handleColor?: string;
+  scrollKey?: string;
+  renderScroll?: (body: SheetScroll) => ReactNode;
 }) {
   const { colors } = useAppTheme();
   const stops = sheetStops(height, top, collapsed, middle);
@@ -59,10 +69,14 @@ export function SnapSheet({
   const moved = useSharedValue(false);
   const headerEnd = useSharedValue(84);
   const fromContent = useSharedValue(false);
+  const scrollOwnsDrag = Boolean(renderScroll);
   const spring = { ...motion.sheet, reduceMotion: ReduceMotion.System };
   const onScroll = useAnimatedScrollHandler((event) => {
     offset.set(event.contentOffset.y);
   });
+  useEffect(() => {
+    offset.set(0);
+  }, [offset, scrollKey]);
   const commit = (next: number) => {
     setIndex(next);
     onChange?.(next);
@@ -82,7 +96,7 @@ export function SnapSheet({
       }),
     );
   }, [height, index, intermediate, maximum, minimum, position]);
-  const nativeScroll = Gesture.Native();
+  const nativeScroll = useMemo(() => Gesture.Native(), []);
   const pan = Gesture.Pan()
     .activeOffsetY([-12, 12])
     .failOffsetX([-24, 24])
@@ -94,7 +108,11 @@ export function SnapSheet({
       fromContent.set(event.y > headerEnd.get());
     })
     .onUpdate((event) => {
-      if (fromContent.get() && start.get() <= minimum + 1 && offset.get() > 1)
+      if (
+        fromContent.get() &&
+        start.get() <= minimum + 1 &&
+        (scrollOwnsDrag || offset.get() > 1)
+      )
         return;
       moved.set(true);
       position.set(
@@ -172,8 +190,14 @@ export function SnapSheet({
           </Pressable>
           {header}
         </View>
-        {scroll ? (
-          <GestureDetector gesture={nativeScroll}>
+        {renderScroll ? (
+          renderScroll({
+            gesture: nativeScroll,
+            enabled: index === 0,
+            onScroll,
+          })
+        ) : scroll ? (
+          <GestureDetector key={scrollKey} gesture={nativeScroll}>
             <Animated.ScrollView
               scrollEnabled={index === 0}
               nestedScrollEnabled

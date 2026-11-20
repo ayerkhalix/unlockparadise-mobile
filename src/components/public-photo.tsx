@@ -26,6 +26,8 @@ type PhotoProps = {
   fit?: "cover" | "contain";
   style?: StyleProp<ViewStyle>;
   onDisplay?: () => void;
+  onImageSize?: (size: { width: number; height: number }) => void;
+  fallbackColor?: string;
 };
 
 export function PublicPhoto({
@@ -104,6 +106,8 @@ function PhotoFrame({
   fit = "cover",
   style,
   onDisplay,
+  onImageSize,
+  fallbackColor,
 }: Omit<PhotoProps, "source" | "width" | "sourceAspectRatio"> & {
   uri: string | null;
   cachePolicy: "none" | "memory" | "memory-disk";
@@ -129,7 +133,7 @@ function PhotoFrame({
         <Text
           style={{
             ...typography.caption,
-            color: colors.muted,
+            color: fallbackColor ?? colors.muted,
             padding: spacing.md,
           }}
         >
@@ -146,6 +150,7 @@ function PhotoFrame({
           cachePolicy={cachePolicy}
           onError={() => setFailed(uri)}
           onDisplay={onDisplay}
+          onLoad={onImageSize ? ({ source }) => onImageSize(source) : undefined}
         />
       )}
     </View>

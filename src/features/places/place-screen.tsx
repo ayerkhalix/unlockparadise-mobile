@@ -24,10 +24,15 @@ import { useGuideCategory, usePlaceDetail, usePlaceSummary } from "./queries";
 import { DestinationOverview } from "./destination-overview";
 import { DestinationExperience } from "./destination-experience";
 import { DestinationCollectionActions } from "@/features/saved/destination-actions";
+import { DestinationReviewFeed } from "@/features/reviews/destination-reviews";
 import { brand, guideSurface, radius, spacing, useAppTheme } from "@/theme";
 
 export function PlaceScreen({ preview = false }: { preview?: boolean }) {
-  const params = useLocalSearchParams<{ id: string; planner?: string }>();
+  const params = useLocalSearchParams<{
+    id: string;
+    planner?: string;
+    section?: string;
+  }>();
   const id =
     typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
       ? params.id
@@ -247,13 +252,6 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   const surface = guideSurface[scheme];
   const bodyStyle = { ...typography.body, color: surface.ink };
   const supportingStyle = { ...typography.body, color: surface.muted };
-  const readReviews = guide
-    ? () =>
-        router.push({
-          pathname: "/place-reviews/[id]",
-          params: { id: guide.id },
-        })
-    : undefined;
   const overview = locked ? (
     <View style={{ gap: spacing.md }}>
       <EditorialTitle
@@ -402,17 +400,17 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       )}
     </>
   );
-  const tips =
-    visitorInfo &&
-    guideText(visitorInfo.description) &&
-    visitorInfo.content &&
-    visitorInfo.description !== visitorInfo.content ? (
+  const original = guideText(visitorInfo?.content);
+  const visitorNotes =
+    original &&
+    guideText(visitorInfo?.description) &&
+    original !== guideText(visitorInfo?.description) ? (
       <>
         <EditorialTitle size="section" color={surface.ink}>
           Visitor information
         </EditorialTitle>
         <Text selectable style={bodyStyle}>
-          {guideText(visitorInfo.content)}
+          {original}
         </Text>
       </>
     ) : undefined;
@@ -425,10 +423,26 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       accountMedia={!!guide}
       fromNonPremiumGuide={guide?.vip_content === false}
       locked={locked}
-      overview={overview}
+      overview={
+        <>
+          {overview}
+          {visitorNotes}
+        </>
+      }
       directions={directions}
-      tips={tips}
-      reviews={readReviews}
+      initialReviews={params.section === "reviews"}
+      reviews={
+        guide && verifiedOwner
+          ? (scroll) => (
+              <DestinationReviewFeed
+                key={verifiedOwner + guide.id}
+                owner={verifiedOwner}
+                place={guide.id}
+                scroll={scroll}
+              />
+            )
+          : undefined
+      }
       actions={
         premium && verifiedOwner && !locked ? (
           <View style={{ gap: spacing.sm }}>

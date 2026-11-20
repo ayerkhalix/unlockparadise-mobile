@@ -1,7 +1,12 @@
-import { useLocalSearchParams } from "expo-router";
-import { DestinationReviews } from "@/features/reviews/destination-reviews";
+import { Redirect, useLocalSearchParams } from "expo-router";
 
 export default function ReviewsRoute() {
-  const { id } = useLocalSearchParams();
-  return <DestinationReviews id={id} />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return typeof id === "string" ? (
+    <Redirect
+      href={{ pathname: "/place/[id]", params: { id, section: "reviews" } }}
+    />
+  ) : (
+    <Redirect href="/" />
+  );
 }

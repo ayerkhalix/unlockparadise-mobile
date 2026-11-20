@@ -1,7 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Keyboard,
+  KeyboardAvoidingView,
   Modal,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -9,9 +11,11 @@ import {
   View,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useReducedMotion } from "react-native-reanimated";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
+import { RoundAction } from "@/components/round-action";
 import { ApiError } from "@/lib/api/client";
 import { reviewHtml, saveReview, type Review } from "@/lib/api/reviews";
 import { authStorage } from "@/lib/auth/supabase";
@@ -46,6 +50,7 @@ export function ReviewEditor({
 }: Props) {
   const { colors, typography } = useAppTheme();
   const insets = useSafeAreaInsets();
+  const reduceMotion = useReducedMotion();
   const key = draftKey(owner, place, review?.id);
   const [draft, setDraft] = useState<ReviewDraft>();
   const [changed, setChanged] = useState(false);
@@ -166,127 +171,173 @@ export function ReviewEditor({
   return (
     <Modal
       visible
-      animationType="slide"
-      presentationStyle="pageSheet"
-      onRequestClose={() => void close()}
+      transparent
+      statusBarTranslucent
+      navigationBarTranslucent
+      animationType={reduceMotion ? "none" : "slide"}
+      presentationStyle="overFullScreen"
+      onRequestClose={() => {
+        if (Keyboard.isVisible()) Keyboard.dismiss();
+        else void close();
+      }}
     >
-      <ScrollView
-        style={{ backgroundColor: colors.surface }}
-        keyboardShouldPersistTaps="handled"
-        automaticallyAdjustKeyboardInsets
-        contentContainerStyle={{
-          padding: spacing.page,
-          paddingTop: Math.max(insets.top, spacing.page),
-          paddingBottom: Math.max(insets.bottom, spacing.xl),
-          gap: spacing.md,
+      <KeyboardAvoidingView
+        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        style={{
+          flex: 1,
+          justifyContent: "flex-end",
+          paddingTop: insets.top + spacing.xl,
+          backgroundColor: "rgba(7, 14, 21, 0.55)",
         }}
       >
-        <EditorialTitle accessibilityRole="header" size="title">
-          {review ? "Edit review" : "Write a review"}
-        </EditorialTitle>
-        {loadingError ? (
-          <Action
-            label="Retry loading draft"
-            variant="secondary"
-            onPress={() => {
-              setLoadingError(false);
-              setRetry((value) => value + 1);
+        <View
+          accessibilityViewIsModal
+          style={{
+            maxHeight: "100%",
+            width: "100%",
+            maxWidth: 600,
+            alignSelf: "center",
+            backgroundColor: colors.surface,
+            borderTopLeftRadius: radius.sheet,
+            borderTopRightRadius: radius.sheet,
+            overflow: "hidden",
+          }}
+        >
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "space-between",
+              paddingHorizontal: spacing.page,
+              paddingTop: spacing.sm,
+              gap: spacing.sm,
             }}
-          />
-        ) : draft ? (
-          <>
-            <Text style={{ ...typography.label, color: colors.text }}>
-              Rating
-            </Text>
-            <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
-              {[1, 2, 3, 4, 5].map((value) => (
-                <Pressable
-                  key={value}
-                  accessibilityRole="radio"
-                  accessibilityLabel={`${value} ${value === 1 ? "star" : "stars"}`}
-                  accessibilityState={{
-                    checked: draft.rating === value,
-                    disabled: busy,
-                  }}
-                  disabled={busy}
-                  onPress={() => change({ rating: value })}
-                  style={{
-                    minWidth: 48,
-                    minHeight: 48,
-                    justifyContent: "center",
-                    alignItems: "center",
-                  }}
-                >
-                  <Icon
-                    name={value <= draft.rating ? "starFilled" : "star"}
-                    color={colors.accent}
-                  />
-                </Pressable>
-              ))}
-            </View>
-            <TextInput
-              accessibilityLabel="Review title"
-              placeholder="Title (optional)"
-              placeholderTextColor={colors.muted}
-              style={input}
-              value={draft.title}
-              onChangeText={(title) => change({ title })}
-              editable={!busy}
-              maxLength={80}
+          >
+            <EditorialTitle
+              accessibilityRole="header"
+              size="title"
+              style={{ flex: 1 }}
+            >
+              {review ? "Edit review" : "Write a review"}
+            </EditorialTitle>
+            <RoundAction
+              icon="close"
+              label={changed ? "Keep draft and close" : "Close review editor"}
+              busy={busy}
+              onPress={() => void close()}
             />
-            <TextInput
-              accessibilityLabel="Your review"
-              placeholder="Share your experience (optional)"
-              placeholderTextColor={colors.muted}
-              style={[input, { minHeight: 144, textAlignVertical: "top" }]}
-              value={draft.body}
-              multiline
-              onChangeText={(body) => change({ body })}
-              editable={!busy}
-              maxLength={10000}
-            />
-            {(error || stale || remaining < 0) && (
-              <Text
-                accessibilityRole="alert"
-                style={{ ...typography.body, color: colors.danger }}
-              >
-                {error ||
-                  (stale
-                    ? "This review changed after your draft was saved. You can copy your text or load the current review."
-                    : "This review is too long. Shorten the text before submitting.")}
-              </Text>
-            )}
-            {stale && (
+          </View>
+          <ScrollView
+            style={{ flexGrow: 0, flexShrink: 1 }}
+            keyboardShouldPersistTaps="handled"
+            keyboardDismissMode="on-drag"
+            automaticallyAdjustKeyboardInsets
+            contentContainerStyle={{
+              padding: spacing.page,
+              paddingTop: spacing.sm,
+              paddingBottom: Math.max(insets.bottom, spacing.xl),
+              gap: spacing.md,
+            }}
+          >
+            {loadingError ? (
               <Action
-                label="Load current review"
+                label="Retry loading draft"
                 variant="secondary"
-                disabled={busy}
                 onPress={() => {
-                  setDraft(initialDraft(review));
-                  setChanged(true);
-                  setError("");
+                  setLoadingError(false);
+                  setRetry((value) => value + 1);
                 }}
               />
+            ) : draft ? (
+              <>
+                <Text style={{ ...typography.label, color: colors.text }}>
+                  Rating
+                </Text>
+                <View style={{ flexDirection: "row", flexWrap: "wrap" }}>
+                  {[1, 2, 3, 4, 5].map((value) => (
+                    <Pressable
+                      key={value}
+                      accessibilityRole="radio"
+                      accessibilityLabel={`${value} ${value === 1 ? "star" : "stars"}`}
+                      accessibilityState={{
+                        checked: draft.rating === value,
+                        disabled: busy,
+                      }}
+                      disabled={busy}
+                      onPress={() => change({ rating: value })}
+                      style={{
+                        minWidth: 48,
+                        minHeight: 48,
+                        justifyContent: "center",
+                        alignItems: "center",
+                      }}
+                    >
+                      <Icon
+                        name={value <= draft.rating ? "starFilled" : "star"}
+                        color={colors.accent}
+                      />
+                    </Pressable>
+                  ))}
+                </View>
+                <TextInput
+                  accessibilityLabel="Review title"
+                  placeholder="Title (optional)"
+                  placeholderTextColor={colors.muted}
+                  style={input}
+                  value={draft.title}
+                  onChangeText={(title) => change({ title })}
+                  editable={!busy}
+                  maxLength={80}
+                />
+                <TextInput
+                  accessibilityLabel="Your review"
+                  placeholder="Share your experience (optional)"
+                  placeholderTextColor={colors.muted}
+                  style={[input, { minHeight: 144, textAlignVertical: "top" }]}
+                  value={draft.body}
+                  multiline
+                  onChangeText={(body) => change({ body })}
+                  editable={!busy}
+                  maxLength={10000}
+                />
+                {(error || stale || remaining < 0) && (
+                  <Text
+                    accessibilityRole="alert"
+                    style={{ ...typography.body, color: colors.danger }}
+                  >
+                    {error ||
+                      (stale
+                        ? "This review changed after your draft was saved. You can copy your text or load the current review."
+                        : "This review is too long. Shorten the text before submitting.")}
+                  </Text>
+                )}
+                {stale && (
+                  <Action
+                    label="Load current review"
+                    variant="secondary"
+                    disabled={busy}
+                    onPress={() => {
+                      setDraft(initialDraft(review));
+                      setChanged(true);
+                      setError("");
+                    }}
+                  />
+                )}
+                <Action
+                  label={review ? "Save review" : "Submit review"}
+                  busy={busy}
+                  disabled={!draft.rating || remaining < 0 || stale || !canEdit}
+                  onPress={() => void submit()}
+                />
+              </>
+            ) : (
+              <Text style={{ ...typography.body, color: colors.muted }}>
+                Loading your draft…
+              </Text>
             )}
-            <Action
-              label={review ? "Save review" : "Submit review"}
-              busy={busy}
-              disabled={!draft.rating || remaining < 0 || stale || !canEdit}
-              onPress={() => void submit()}
-            />
-          </>
-        ) : (
-          <Text style={{ ...typography.body, color: colors.muted }}>
-            Loading your draft…
-          </Text>
-        )}
-        <Action
-          label={changed ? "Keep draft and close" : "Close"}
-          variant="quiet"
-          disabled={busy}
-          onPress={() => void close()}
-        />
-      </ScrollView>
+          </ScrollView>
+        </View>
+      </KeyboardAvoidingView>
     </Modal>
   );
 }

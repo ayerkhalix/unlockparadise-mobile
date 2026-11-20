@@ -29,6 +29,18 @@ const review = z.object({
 });
 
 export type Review = z.infer<typeof review>;
+export function reviewRating(
+  reviews: readonly Pick<Review, "status" | "rating">[],
+) {
+  let total = 0;
+  let count = 0;
+  for (const { rating, status } of reviews) {
+    if (status !== "approved" || rating < 1) continue;
+    total += rating;
+    count++;
+  }
+  return count ? { average: total / count, count } : null;
+}
 export type ReviewContent = { rating: number; title: string; body: string };
 const reviewList = z.object({ data: z.array(review) });
 const receipt = z.object({ data: z.object({ id, status: reviewStatus }) });

@@ -1,4 +1,4 @@
-import { useRef, useState, type ReactNode } from "react";
+import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
   FlatList,
   Pressable,
@@ -9,9 +9,19 @@ import {
 } from "react-native";
 import { router, useIsFocused } from "expo-router";
 import { StatusBar } from "expo-status-bar";
-import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import Animated, {
+  FadeIn,
+  ReduceMotion,
+  useAnimatedStyle,
+  useSharedValue,
+  withTiming,
+} from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { SnapSheet, type SheetControl } from "@/components/snap-sheet";
+import {
+  SnapSheet,
+  type SheetControl,
+  type SheetScroll,
+} from "@/components/snap-sheet";
 import { PublicPhoto, ProtectedPhoto } from "@/components/public-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
@@ -20,6 +30,64 @@ import { brand, guideSurface, motion, spacing, useAppTheme } from "@/theme";
 import { config } from "@/lib/api/config";
 
 const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
+
+function GuideTab({
+  label,
+  selected,
+  onPress,
+}: {
+  label: string;
+  selected: boolean;
+  onPress: () => void;
+}) {
+  const { scheme, typography } = useAppTheme();
+  const { accent, muted } = guideSurface[scheme];
+  const active = useSharedValue(selected ? 1 : 0);
+  useEffect(() => {
+    active.set(
+      withTiming(selected ? 1 : 0, {
+        duration: motion.reveal,
+        reduceMotion: ReduceMotion.System,
+      }),
+    );
+  }, [active, selected]);
+  const indicator = useAnimatedStyle(() => ({
+    opacity: active.get(),
+    transform: [{ scaleX: 0.7 + active.get() * 0.3 }],
+  }));
+  return (
+    <Pressable
+      accessibilityRole="tab"
+      aria-selected={selected}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        minHeight: 48,
+        justifyContent: "center",
+        paddingBottom: 2,
+        flexShrink: 1,
+        opacity: pressed ? 0.67 : 1,
+      })}
+    >
+      <Text style={{ ...typography.label, color: selected ? accent : muted }}>
+        {label}
+      </Text>
+      <Animated.View
+        pointerEvents="none"
+        style={[
+          {
+            position: "absolute",
+            left: 0,
+            right: 0,
+            bottom: 0,
+            height: 2,
+            backgroundColor: accent,
+          },
+          indicator,
+        ]}
+      />
+    </Pressable>
+  );
+}
 
 export function DestinationExperience({
   id,
@@ -31,8 +99,8 @@ export function DestinationExperience({
   locked,
   overview,
   directions,
-  tips,
   reviews,
+  initialReviews = false,
   actions,
 }: {
   id: string;
@@ -44,8 +112,8 @@ export function DestinationExperience({
   locked: boolean;
   overview: ReactNode;
   directions?: ReactNode;
-  tips?: ReactNode;
-  reviews?: () => void;
+  reviews?: (scroll: SheetScroll) => ReactNode;
+  initialReviews?: boolean;
   actions?: ReactNode;
 }) {
   const { width, height, fontScale } = useWindowDimensions();
@@ -55,7 +123,9 @@ export function DestinationExperience({
   const surface = guideSurface[scheme];
   const sheet = useRef<SheetControl>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
-  const [section, setSection] = useState("Overview");
+  const [section, setSection] = useState(
+    initialReviews ? "Reviews" : "Overview",
+  );
   const [shareError, setShareError] = useState(false);
   const [footerHeight, setFooterHeight] = useState(actions ? 80 : 0);
   const available = Math.max(320, height - footerHeight);
@@ -64,10 +134,13 @@ export function DestinationExperience({
   const tabs = [
     "Overview",
     ...(directions ? ["Getting there"] : []),
-    ...(tips ? ["Tips"] : []),
     ...(reviews ? ["Reviews"] : []),
   ];
   const activeSection = tabs.includes(section) ? section : "Overview";
+  const canShowReviews = Boolean(reviews);
+  useEffect(() => {
+    if (initialReviews && canShowReviews) sheet.current?.snapTo(0);
+  }, [canShowReviews, initialReviews]);
   const showSection = (tab: string) => {
     setSection(tab);
     sheet.current?.snapTo(0);
@@ -254,8 +327,11 @@ export function DestinationExperience({
         initial={height < 650 || fontScale >= 1.4 ? 1 : 2}
         label="Destination information sheet"
         handleColor={surface.muted}
+        scrollKey={activeSection}
+        renderScroll={activeSection === "Reviews" ? reviews : undefined}
         header={
           <View
+            accessibilityRole="tablist"
             style={{
               flexDirection: "row",
               flexWrap: "wrap",
@@ -266,36 +342,12 @@ export function DestinationExperience({
             }}
           >
             {tabs.map((tab) => (
-              <Pressable
+              <GuideTab
                 key={tab}
-                accessibilityRole="tab"
-                accessibilityState={{ selected: activeSection === tab }}
-                onPress={() => {
-                  if (tab === "Reviews") {
-                    reviews?.();
-                    return;
-                  }
-                  showSection(tab);
-                }}
-                style={{
-                  minHeight: 48,
-                  justifyContent: "center",
-                  borderBottomWidth: 2,
-                  borderBottomColor:
-                    activeSection === tab ? surface.accent : "transparent",
-                  flexShrink: 1,
-                }}
-              >
-                <Text
-                  style={{
-                    ...typography.label,
-                    color:
-                      activeSection === tab ? surface.accent : surface.muted,
-                  }}
-                >
-                  {tab}
-                </Text>
-              </Pressable>
+                label={tab}
+                selected={activeSection === tab}
+                onPress={() => showSection(tab)}
+              />
             ))}
           </View>
         }
@@ -305,11 +357,7 @@ export function DestinationExperience({
           entering={fadeIn}
           style={{ padding: spacing.page, gap: spacing.lg }}
         >
-          {activeSection === "Getting there"
-            ? directions
-            : activeSection === "Tips"
-              ? tips
-              : overview}
+          {activeSection === "Getting there" ? directions : overview}
         </Animated.View>
       </SnapSheet>
       {!!actions && (

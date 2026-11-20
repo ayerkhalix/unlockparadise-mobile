@@ -165,7 +165,13 @@ function Navigation() {
           />
           <Stack.Screen
             name="gallery/[id]"
-            options={{ title: "Photos", presentation: "fullScreenModal" }}
+            options={{
+              title: "Photos",
+              headerShown: false,
+              presentation: "fullScreenModal",
+              gestureEnabled: false,
+              animation: "fade",
+            }}
           />
         </Stack.Protected>
       </Stack>

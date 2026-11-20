@@ -24,6 +24,7 @@ Active scope is the Apple-inspired finish after S8 release preparation. A locall
 | Explorer+ destination names | Map shelf, discovery list, search, and preview use the staging catalog's member titles for verified Explorer+ users. Guest and Explorer use the public catalog. | Staging role checks and Android discovery checks passed. See VERIFICATION.md. |
 | Category-adaptive destination Overview | Overview reads the published guide, orders quick facts by category, groups practical notes, and opens published external links. Destination photography and navigation stay with the existing gallery and sheet. | See the category-adaptive Overview entry in VERIFICATION.md. |
 | Destination guide polish and web admin audit | Checked the live web editor. The mobile guide now follows the selected appearance, expands long authored introductions, uses clearer labels for saved map links, and surfaces saved journey details. | See the destination guide polish entry in VERIFICATION.md. |
+| Gallery, reviews, and Profile refinement | Fullscreen photos use gestures and small overlays. Reviews appear in the guide sheet with a separate composer modal. Profile interests expand from the identity badge and each collection uses its own copy. | See VERIFICATION.md for runtime and build coverage. |
 
 ## Resume instructions
 
