@@ -1,5 +1,13 @@
 # Verification ledger
 
+## Final interaction polish — 20 November 2026
+
+- The signed Android 16 build opened Bayog Beach’s eight-photo gallery and passed paging, multitouch pinch, double-tap zoom and reset, zoomed panning, overlay toggling, swipe-down dismissal, and the Android Back gesture. Interrupted horizontal and vertical drags settled back to the same fitted photo.
+- On the signed Android build, Canigaran Beach showed the new Reviews empty state and opened the contextual composer. A temporary four-star review appeared on the same tab after submission. It could be reopened, edited, and deleted. Staging readback confirmed cleanup.
+- Android confirmed the Bucketlist selection after saving and the Portfolio selection after the move. The selected Featured Place stayed visible above the collection selector. Add to Itinerary used Canigaran Beach’s published catalog area, saved one stop on Day 1 of the temporary itinerary, and returned to the same Reviews tab. Staging readback confirmed the stop and cleanup.
+- The Explorer+ demo profile rendered the collapsed badge, all six expanded interests, both collection empty states, and the permanent Featured Place. Light and dark captures include Profile and Reviews. At 320dp and 1.6× text with reduced motion, all three destination labels fit and the final Bucketlist card scrolled fully into view. Staging readback verified fixture cleanup.
+- Typecheck, lint, formatting, 50 tests, the release scan, read-only staging verification, Android release bundling, and iOS and web exports passed. Android APK signing and alignment passed. iOS verification covered export only. The signed APK and current Android captures are under ignored `artifacts/final-ui-polish/`.
+
 ## Gallery, reviews, and Profile refinement — 20 November 2026
 
 - Android 16 showed the compact Profile with the Explorer+ demo session. Repeated badge taps expanded and collapsed the six interests. Both collection tabs kept Featured Place visible, and their real empty collections showed different copy. Light and dark captures and a 1.6× text check with Reduce Motion are in ignored `artifacts/mobile-ux/`.

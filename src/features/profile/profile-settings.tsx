@@ -9,7 +9,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useState } from "react";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { AccountPanel } from "./account-panel";
@@ -18,6 +18,7 @@ import { useAccount } from "@/lib/query/provider";
 import { useAppTheme, spacing, radius } from "@/theme";
 
 export function ProfileSettings() {
+  const router = useRouter();
   const { colors, scheme, preference, setPreference, typography } =
     useAppTheme();
   const insets = useSafeAreaInsets();

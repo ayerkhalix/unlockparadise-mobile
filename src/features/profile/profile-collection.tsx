@@ -1,5 +1,5 @@
 import { Pressable, Text, View, useWindowDimensions } from "react-native";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import type { CollectionEntry } from "@/lib/api/collections";
 import { TripPhoto } from "@/features/trips/trip-photo";
 import { EditorialTitle } from "@/components/editorial-title";
@@ -16,6 +16,7 @@ export function ProfileCollection({
   grid?: boolean;
   featured?: boolean;
 }) {
+  const router = useRouter();
   const { colors, typography } = useAppTheme();
   const { width } = useWindowDimensions();
   if (!item.place) return null;

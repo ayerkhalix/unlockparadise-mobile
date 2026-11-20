@@ -486,7 +486,7 @@ function Catalog({
                 label={
                   expanded
                     ? `Add to Day ${selectedDay.day_number}`
-                    : "Add to itinerary"
+                    : "Add to Itinerary"
                 }
                 style={{ flex: 1 }}
                 disabled={

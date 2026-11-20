@@ -158,7 +158,7 @@ function Navigation() {
           <Stack.Screen
             name="trip-add-place"
             options={{
-              title: "Add to itinerary",
+              title: "Add to Itinerary",
               presentation: "modal",
               headerShadowVisible: false,
             }}

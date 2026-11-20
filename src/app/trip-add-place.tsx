@@ -1,6 +1,6 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
-import { router, useLocalSearchParams } from "expo-router";
-import { useState } from "react";
+import { useLocalSearchParams, useRouter } from "expo-router";
+import { useEffect, useState } from "react";
 import { Platform, ScrollView, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
@@ -17,6 +17,10 @@ import {
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
 import { spacing, useAppTheme } from "@/theme";
+import {
+  useGuideCatalogEntry,
+  usePlaceSummary,
+} from "@/features/places/queries";
 import { TripAccess } from "@/features/trips/access";
 import {
   includesStop,
@@ -36,13 +40,19 @@ function ChooseDay({
   place: string;
   areaSlugs: string[];
 }) {
+  const router = useRouter();
   const { colors, typography } = useAppTheme();
   const trip = useQuery({
     queryKey: tripKey(owner, tripId),
     queryFn: ({ signal }) => getTrip(api, owner, tripId, signal),
   });
   const [selected, setSelected] = useState<string>();
+  const [added, setAdded] = useState(false);
   const action = useAddTripStop(owner);
+  // Dismiss after the write guard has been released by the rendered state.
+  useEffect(() => {
+    if (added && !action.busy) router.back();
+  }, [action.busy, added, router]);
   if (
     trip.error instanceof ApiError &&
     [401, 403, 404].includes(trip.error.status)
@@ -85,10 +95,10 @@ function ChooseDay({
       )}
       <Action
         label={`Add to Day ${day.day_number}`}
-        disabled={alreadyAdded}
+        disabled={alreadyAdded || added}
         busy={action.busy}
         onPress={async () => {
-          if (await action.add(current, day.id, place)) router.back();
+          if (await action.add(current, day.id, place)) setAdded(true);
         }}
       />
     </View>
@@ -96,6 +106,7 @@ function ChooseDay({
 }
 
 function OwnedPicker({ owner, id }: { owner: string; id: string }) {
+  const router = useRouter();
   const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const [selected, select] = useState<string>();
@@ -108,6 +119,15 @@ function OwnedPicker({ owner, id }: { owner: string; id: string }) {
         signal,
       }),
   });
+  const guide = place.data?.data;
+  const summary = usePlaceSummary(id);
+  const publishedAreas = guide?.place_areas.length
+    ? guide.place_areas
+    : summary?.place_areas;
+  const catalog = useGuideCatalogEntry(guide, !publishedAreas?.length);
+  const placeAreas = publishedAreas?.length
+    ? publishedAreas
+    : (catalog.data?.place_areas ?? []);
   const library = useInfiniteQuery({
     queryKey: itineraryLibraryKey(owner),
     enabled: place.isSuccess,
@@ -135,11 +155,23 @@ function OwnedPicker({ owner, id }: { owner: string; id: string }) {
     [401, 403].includes(library.error.status)
   )
     return <StatusPanel title="Itineraries unavailable" />;
-  const areaNames = new Set(
-    place.data.data.place_areas.map(({ areas }) => areas.name),
-  );
-  const areaSlugs = place.data.data.place_areas.map(({ areas }) => areas.slug);
-  if (!areaSlugs.length)
+  const areaNames = new Set(placeAreas.map(({ areas }) => areas.name));
+  const areaSlugs = placeAreas.map(({ areas }) => areas.slug);
+  if (!areaSlugs.length) {
+    if (catalog.isPending)
+      return (
+        <StatusPanel
+          title="Loading destination area"
+          loading={!catalog.isPaused}
+        />
+      );
+    if (catalog.isError)
+      return (
+        <StatusPanel
+          title="Couldn’t load the destination area"
+          onRetry={() => void catalog.refetch()}
+        />
+      );
     return (
       <View style={{ gap: spacing.sm }}>
         <StatusPanel
@@ -153,6 +185,7 @@ function OwnedPicker({ owner, id }: { owner: string; id: string }) {
         />
       </View>
     );
+  }
   const rows = [
     ...new Map(
       library.data?.pages.flatMap((page) =>

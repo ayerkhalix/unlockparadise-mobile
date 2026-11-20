@@ -408,6 +408,15 @@ export function DestinationReviewFeed({
     ...typography.body,
     color: error ? colors.danger : colors.muted,
   };
+  const showWrite = reviews.isSuccess && !hasReview && canWrite;
+  const writeReview = showWrite && (
+    <Action
+      label="Write a review"
+      trailingIcon="edit"
+      disabled={!!busy || reviews.isFetching}
+      onPress={() => setEditor("new")}
+    />
+  );
   return (
     <Animated.View entering={fadeIn} style={{ flex: 1 }}>
       <GestureDetector gesture={scroll.gesture}>
@@ -416,6 +425,7 @@ export function DestinationReviewFeed({
           keyExtractor={(review) => review.id}
           scrollEnabled={scroll.enabled}
           nestedScrollEnabled
+          removeClippedSubviews={false}
           scrollEventThrottle={16}
           onScroll={scroll.onScroll}
           keyboardShouldPersistTaps="handled"
@@ -428,13 +438,45 @@ export function DestinationReviewFeed({
           }}
           ListHeaderComponent={
             <View style={{ gap: spacing.md }}>
-              <EditorialTitle accessibilityRole="header" size="section">
-                Traveler reviews
-              </EditorialTitle>
-              {empty && (
-                <Text style={{ ...typography.body, color: colors.muted }}>
-                  No reviews yet
-                </Text>
+              {empty ? (
+                <View
+                  style={{
+                    padding: spacing.page,
+                    gap: spacing.sm,
+                    borderRadius: radius.card,
+                    borderCurve: "continuous",
+                    backgroundColor: colors.raised,
+                    borderWidth: 1,
+                    borderColor: colors.line,
+                  }}
+                >
+                  <Icon name="star" size={24} color={colors.accent} />
+                  <EditorialTitle accessibilityRole="header" size="section">
+                    {showWrite
+                      ? "Be the first to share your experience"
+                      : "No reviews yet"}
+                  </EditorialTitle>
+                  {showWrite && (
+                    <>
+                      <Text style={{ ...typography.body, color: colors.muted }}>
+                        Visited this destination? Help other travelers discover
+                        what makes it special.
+                      </Text>
+                      <View
+                        style={{
+                          alignSelf: "flex-start",
+                          marginTop: spacing.xs,
+                        }}
+                      >
+                        {writeReview}
+                      </View>
+                    </>
+                  )}
+                </View>
+              ) : (
+                <EditorialTitle accessibilityRole="header" size="section">
+                  Traveler reviews
+                </EditorialTitle>
               )}
               {rating && (
                 <View
@@ -458,33 +500,28 @@ export function DestinationReviewFeed({
                   </Text>
                 </View>
               )}
-              <View
-                style={{
-                  flexDirection: "row",
-                  flexWrap: "wrap",
-                  gap: spacing.sm,
-                }}
-              >
-                {reviews.isSuccess && !hasReview && canWrite && (
-                  <Action
-                    label="Write a review"
-                    trailingIcon="edit"
-                    disabled={!!busy || reviews.isFetching}
-                    onPress={() => setEditor("new")}
-                  />
-                )}
-                {!!hidden.data?.length && (
-                  <Action
-                    label={
-                      showHidden
-                        ? "Hide filtered reviews"
-                        : "Show hidden authors"
-                    }
-                    variant="quiet"
-                    onPress={() => setShowHidden((current) => !current)}
-                  />
-                )}
-              </View>
+              {((!empty && showWrite) || !!hidden.data?.length) && (
+                <View
+                  style={{
+                    flexDirection: "row",
+                    flexWrap: "wrap",
+                    gap: spacing.sm,
+                  }}
+                >
+                  {!empty && writeReview}
+                  {!!hidden.data?.length && (
+                    <Action
+                      label={
+                        showHidden
+                          ? "Hide filtered reviews"
+                          : "Show hidden authors"
+                      }
+                      variant="quiet"
+                      onPress={() => setShowHidden((current) => !current)}
+                    />
+                  )}
+                </View>
+              )}
               {level.isError && !premium && (
                 <Action
                   label="Retry review access"

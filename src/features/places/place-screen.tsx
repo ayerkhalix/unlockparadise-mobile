@@ -7,7 +7,7 @@ import {
   Platform,
   PixelRatio,
 } from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
+import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
@@ -28,6 +28,7 @@ import { DestinationReviewFeed } from "@/features/reviews/destination-reviews";
 import { brand, guideSurface, radius, spacing, useAppTheme } from "@/theme";
 
 export function PlaceScreen({ preview = false }: { preview?: boolean }) {
+  const router = useRouter();
   const params = useLocalSearchParams<{
     id: string;
     planner?: string;
@@ -414,6 +415,8 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
         </Text>
       </>
     ) : undefined;
+  const canAddToItinerary = !!guide && params.planner !== "1";
+  const inlineActions = canAddToItinerary && width >= 400 && fontScale < 1.2;
   return (
     <DestinationExperience
       id={place.id}
@@ -445,36 +448,41 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       }
       actions={
         premium && verifiedOwner && !locked ? (
-          <View style={{ gap: spacing.sm }}>
-            <View
-              style={{
-                flexDirection:
-                  fontScale >= 1.4 || width < 360 ? "column" : "row",
-                gap: spacing.sm,
-                alignItems: "stretch",
-              }}
-            >
-              <DestinationCollectionActions
-                key={verifiedOwner + place.id}
-                id={place.id}
-                verifiedGuide={!!guide}
-                compact
+          <View
+            style={{
+              flexDirection: inlineActions ? "row" : "column",
+              gap: spacing.sm,
+              alignItems: inlineActions ? "flex-start" : "stretch",
+            }}
+          >
+            <DestinationCollectionActions
+              key={verifiedOwner + place.id}
+              id={place.id}
+              verifiedGuide={!!guide}
+              compact
+              inline={inlineActions}
+            />
+            {canAddToItinerary && (
+              <Action
+                label="Add to Itinerary"
+                trailingIcon={
+                  fontScale < 1.3 && width >= (inlineActions ? 455 : 355)
+                    ? "trips"
+                    : undefined
+                }
+                style={
+                  inlineActions
+                    ? { flex: 1.35, paddingHorizontal: spacing.sm }
+                    : { alignItems: "stretch" }
+                }
+                onPress={() =>
+                  router.push({
+                    pathname: "/trip-add-place",
+                    params: { id: place.id },
+                  })
+                }
               />
-              {!!guide && params.planner !== "1" && (
-                <Action
-                  label="Add to itinerary"
-                  displayLabel="Add to trip"
-                  trailingIcon="trips"
-                  style={{ flex: 1 }}
-                  onPress={() =>
-                    router.push({
-                      pathname: "/trip-add-place",
-                      params: { id: place.id },
-                    })
-                  }
-                />
-              )}
-            </View>
+            )}
           </View>
         ) : undefined
       }

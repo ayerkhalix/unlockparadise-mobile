@@ -162,8 +162,8 @@ export function GalleryViewer({
       cancelAnimation(y);
       cancelAnimation(track);
       cancelAnimation(dismissY);
-      track.set(-indexOnUI.get() * width);
-      dismissY.set(0);
+      track.set(withSpring(-indexOnUI.get() * width, settleSpring));
+      dismissY.set(withSpring(0, settleSpring));
       start.set({
         x: x.get(),
         y: y.get(),
@@ -212,14 +212,22 @@ export function GalleryViewer({
         return;
       }
       mode.set("detect");
-      cancelAnimation(track);
-      cancelAnimation(dismissY);
     },
     onUpdate: (event) => {
       if (mode.get() === "detect") {
         // Android resets translation when this recognizer activates.
         const axis = galleryAxis(event.translationX, event.translationY);
         if (!axis) return;
+        const center = -indexOnUI.get() * width;
+        if (axis === "horizontal") {
+          cancelAnimation(track);
+          panOrigin.set({ x: track.get() - center, y: 0 });
+          dismissY.set(withSpring(0, settleSpring));
+        } else {
+          cancelAnimation(dismissY);
+          panOrigin.set({ x: 0, y: dismissY.get() });
+          track.set(withSpring(center, settleSpring));
+        }
         mode.set(axis);
       }
       switch (mode.get()) {
@@ -247,11 +255,17 @@ export function GalleryViewer({
             (page === 0 && event.translationX > 0) ||
             (page === photos.length - 1 && event.translationX < 0);
           const distance = clampPhotoOffset(event.translationX, width);
-          track.set(-page * width + distance * (edge ? 0.22 : 1));
+          track.set(
+            -page * width +
+              clampPhotoOffset(
+                panOrigin.get().x + distance * (edge ? 0.22 : 1),
+                width,
+              ),
+          );
           break;
         }
         case "vertical":
-          dismissY.set(Math.max(0, event.translationY));
+          dismissY.set(Math.max(0, panOrigin.get().y + event.translationY));
           break;
       }
     },
@@ -372,7 +386,7 @@ export function GalleryViewer({
                   <Photo
                     source={source}
                     label=""
-                    width={width * 2}
+                    width={width * 1.5}
                     fromNonPremiumGuide={fromNonPremiumGuide}
                     aspectRatio={width / height}
                     fit="contain"

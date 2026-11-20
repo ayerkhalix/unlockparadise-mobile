@@ -44,6 +44,7 @@ export function ProfileIdentity({
       <TravelerIdentityBadge
         interests={interests}
         expanded={shown}
+        disclosureProgress={progress}
         onToggle={
           interests.length ? () => setExpanded((value) => !value) : undefined
         }

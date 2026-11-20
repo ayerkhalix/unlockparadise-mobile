@@ -25,6 +25,7 @@ Active scope is the Apple-inspired finish after S8 release preparation. A locall
 | Category-adaptive destination Overview | Overview reads the published guide, orders quick facts by category, groups practical notes, and opens published external links. Destination photography and navigation stay with the existing gallery and sheet. | See the category-adaptive Overview entry in VERIFICATION.md. |
 | Destination guide polish and web admin audit | Checked the live web editor. The mobile guide now follows the selected appearance, expands long authored introductions, uses clearer labels for saved map links, and surfaces saved journey details. | See the destination guide polish entry in VERIFICATION.md. |
 | Gallery, reviews, and Profile refinement | Fullscreen photos use gestures and small overlays. Reviews appear in the guide sheet with a separate composer modal. Profile interests expand from the identity badge and each collection uses its own copy. | See VERIFICATION.md for runtime and build coverage. |
+| Final interaction polish | Gallery drag interruptions settle smoothly. Reviews has a contextual empty state. Bucketlist, Portfolio, and Add to Itinerary use stable labels and responsive sizing. The traveler badge chevron follows the disclosure, and Profile adapts its spacing to large text. | See the final interaction polish entry in VERIFICATION.md for runtime and build coverage. |
 
 ## Resume instructions
 

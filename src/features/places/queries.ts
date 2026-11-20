@@ -105,24 +105,21 @@ export function usePlaceSummary(id: string) {
   return (owner && memberSummary.data) || publicSummary.data;
 }
 
-export function useGuideCategory(
-  guide?: PlaceDetail,
-  summary?: PlaceSummary | null,
+export function useGuideCatalogEntry(
+  guide: PlaceDetail | undefined,
+  needed: boolean,
 ) {
   const { verifiedOwner: owner, premium } = useAccount();
-  const known =
-    guideCategory(guide?.place_categories) ??
-    guideCategory(summary?.place_categories);
-  const lookup = useQuery<GuideCategory | null>({
+  return useQuery<PlaceSummary | null>({
     queryKey: [
       "account",
       owner,
-      guide?.vip_content ? "premium-place" : "place",
+      premium ? "premium-place" : "place",
       guide?.id,
-      "category",
+      "catalog-entry",
     ],
     enabled: Boolean(
-      guide && owner && !known && (!guide.vip_content || premium),
+      guide && owner && needed && (!guide.vip_content || premium),
     ),
     queryFn: async ({ signal }) => {
       if (!guide || !owner) return null;
@@ -136,19 +133,20 @@ export function useGuideCategory(
           signal,
         },
       );
-      return (
-        guideCategory(
-          result.data.find(({ id }) => id === guide.id)?.place_categories,
-        ) ?? null
-      );
+      return result.data.find(({ id }) => id === guide.id) ?? null;
     },
   });
-  return (
-    known ??
-    (guide && owner && (!guide.vip_content || premium)
-      ? (lookup.data ?? undefined)
-      : undefined)
-  );
+}
+
+export function useGuideCategory(
+  guide?: PlaceDetail,
+  summary?: PlaceSummary | null,
+): GuideCategory | undefined {
+  const known =
+    guideCategory(guide?.place_categories) ??
+    guideCategory(summary?.place_categories);
+  const lookup = useGuideCatalogEntry(guide, !known);
+  return known ?? guideCategory(lookup.data?.place_categories);
 }
 
 export function usePlaceDetail(id: string, locked: boolean, disabled = false) {

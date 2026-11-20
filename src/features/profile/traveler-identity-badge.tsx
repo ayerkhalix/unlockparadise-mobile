@@ -6,6 +6,10 @@ import {
   useWindowDimensions,
 } from "react-native";
 import { useIsFocused } from "expo-router";
+import Animated, {
+  useAnimatedStyle,
+  type SharedValue,
+} from "react-native-reanimated";
 import { Icon } from "@/components/icon";
 import { TravelerVectorScene } from "./traveler-vector-scene";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
@@ -18,11 +22,13 @@ export function TravelerIdentityBadge({
   interests,
   heading = false,
   expanded,
+  disclosureProgress,
   onToggle,
 }: {
   interests: readonly string[];
   heading?: boolean;
   expanded?: boolean;
+  disclosureProgress?: SharedValue<number>;
   onToggle?: () => void;
 }) {
   const { fontsReady, scheme, typography } = useAppTheme();
@@ -37,6 +43,13 @@ export function TravelerIdentityBadge({
       : design.trim;
   const wideTitle = fontScale >= 1.4 || title.length > 31;
   const animate = focused && reduceMotion === false && !screenReader;
+  const chevron = useAnimatedStyle(() => ({
+    transform: [
+      {
+        rotate: `${(disclosureProgress?.get() ?? Number(!!expanded)) * 180}deg`,
+      },
+    ],
+  }));
 
   const badge = (
     <View
@@ -113,20 +126,22 @@ export function TravelerIdentityBadge({
           {title}
         </Text>
         {onToggle && (
-          <View
-            style={{
-              marginLeft: "auto",
-              width: 28,
-              height: 28,
-              alignItems: "center",
-              justifyContent: "center",
-              backgroundColor: "rgba(7, 14, 21, 0.64)",
-              borderRadius: 14,
-              transform: [{ rotate: expanded ? "180deg" : "0deg" }],
-            }}
+          <Animated.View
+            style={[
+              {
+                marginLeft: "auto",
+                width: 28,
+                height: 28,
+                alignItems: "center",
+                justifyContent: "center",
+                backgroundColor: "rgba(7, 14, 21, 0.64)",
+                borderRadius: 14,
+              },
+              chevron,
+            ]}
           >
             <Icon name="down" size={16} color={badgeFrame.ink} />
-          </View>
+          </Animated.View>
         )}
       </View>
     </View>
@@ -138,7 +153,10 @@ export function TravelerIdentityBadge({
       accessibilityHint="Shows or hides your traveler interests"
       aria-expanded={expanded}
       onPress={onToggle}
-      style={({ pressed }) => ({ opacity: pressed ? 0.8 : 1 })}
+      style={({ pressed }) => ({
+        maxWidth: badgeFrame.width,
+        opacity: pressed ? 0.8 : 1,
+      })}
     >
       {badge}
     </Pressable>

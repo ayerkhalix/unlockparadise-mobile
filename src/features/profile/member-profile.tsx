@@ -6,7 +6,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
-import { router } from "expo-router";
+import { useRouter } from "expo-router";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
@@ -25,11 +25,14 @@ import { brand, radius, spacing, useAppTheme } from "@/theme";
 import { useProfileWrite, useTraveler } from "./profile-queries";
 
 export function MemberProfile() {
+  const router = useRouter();
   const { colors, typography } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, fontScale } = useWindowDimensions();
-  const pageWidth = Math.min(width, 720);
-  const stackCollectionTabs = width < 480 && fontScale >= 1.7;
+  const sideInset = Math.max(insets.left, insets.right);
+  const pageWidth = Math.min(width - sideInset * 2, 720);
+  const stackCollectionTabs = pageWidth / fontScale < 255;
+  const compactHeader = pageWidth / fontScale < 285;
   const { profile, premium } = useAccount();
   const traveler = useTraveler();
   const bucket = useCollection("bucketlist", premium);
@@ -75,7 +78,7 @@ export function MemberProfile() {
       contentContainerStyle={{
         paddingHorizontal: spacing.page + (width - pageWidth) / 2,
         paddingTop: insets.top + spacing.sm,
-        paddingBottom: spacing.xl,
+        paddingBottom: Math.max(spacing.xl, insets.bottom + spacing.md),
       }}
       renderItem={({ item: items }) => (
         <View style={{ flexDirection: "row", gap: spacing.md }}>
@@ -101,12 +104,14 @@ export function MemberProfile() {
           <View
             style={{
               flexDirection: "row",
-              alignItems: "center",
+              alignItems: compactHeader ? "flex-start" : "center",
               gap: spacing.md,
             }}
           >
-            <ProfileAvatar size={fontScale >= 1.4 ? 64 : 76} />
-            <View style={{ flex: 1 }}>
+            <ProfileAvatar
+              size={compactHeader ? 56 : fontScale >= 1.4 ? 64 : 76}
+            />
+            <View style={{ flex: 1, minWidth: 0 }}>
               <EditorialTitle size="title" accessibilityRole="header">
                 {profile?.data.display_name}
               </EditorialTitle>
@@ -116,6 +121,7 @@ export function MemberProfile() {
                   flexWrap: "wrap",
                   gap: spacing.sm,
                   alignItems: "center",
+                  rowGap: 0,
                 }}
               >
                 <View
@@ -182,6 +188,7 @@ export function MemberProfile() {
                   flex: 1,
                   alignItems: "center",
                   gap: spacing.xs,
+                  paddingHorizontal: spacing.sm,
                   borderLeftWidth: index ? 1 : 0,
                   borderColor: colors.line,
                 }}
@@ -196,7 +203,13 @@ export function MemberProfile() {
                   <Icon name={icon} size={20} color={colors.accent} />
                   <EditorialTitle size="title">{value}</EditorialTitle>
                 </View>
-                <Text style={{ ...typography.caption, color: colors.text }}>
+                <Text
+                  style={{
+                    ...typography.caption,
+                    color: colors.text,
+                    textAlign: "center",
+                  }}
+                >
                   {label}
                 </Text>
               </View>

@@ -13,6 +13,7 @@ export function Action({
   onPress,
   busy = false,
   disabled = false,
+  selected,
   variant = "primary",
   style,
   trailingIcon,
@@ -23,6 +24,7 @@ export function Action({
   onPress: () => void;
   busy?: boolean;
   disabled?: boolean;
+  selected?: boolean;
   variant?: "primary" | "secondary" | "quiet";
   style?: StyleProp<ViewStyle>;
   trailingIcon?: IconName;
@@ -37,20 +39,20 @@ export function Action({
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
-      accessibilityState={{ disabled: busy || disabled, busy }}
+      accessibilityState={{ disabled: busy || disabled, busy, selected }}
       disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
         {
           backgroundColor: filled
             ? colors.action
-            : pressed
+            : pressed || selected
               ? colors.raised
               : outlined
                 ? colors.surface
                 : "transparent",
           borderWidth: outlined ? 1 : 0,
-          borderColor: colors.line,
+          borderColor: selected ? colors.accent : colors.line,
           opacity: disabled || busy ? 0.6 : filled && pressed ? 0.82 : 1,
           minHeight: 48,
           paddingVertical: spacing.sm,

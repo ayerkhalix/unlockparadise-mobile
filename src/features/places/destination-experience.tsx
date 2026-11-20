@@ -165,6 +165,7 @@ export function DestinationExperience({
             initialNumToRender={2}
             maxToRenderPerBatch={2}
             windowSize={3}
+            removeClippedSubviews={false}
             initialScrollIndex={Math.min(photoIndex, photos.length - 1)}
             getItemLayout={(_, index) => ({
               length: width,
