@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { useAppDialog } from "@/components/app-dialog";
 import { StatusPanel } from "@/components/status-panel";
@@ -135,12 +136,17 @@ function TravelerForm({
   const showDialog = useAppDialog();
   const { colors, typography } = useAppTheme();
   const [draft, setDraft] = useState<TravelAnswers>(base ?? emptyTravelAnswers);
+  const { bottom } = useSafeAreaInsets();
   const [version, setVersion] = useState(base?.version ?? 0);
   const { write, busy, error } = useTravelerWrite();
   const changedElsewhere = version !== (current?.version ?? 0);
   return (
     <ScrollView
-      contentContainerStyle={{ padding: spacing.page, gap: spacing.lg }}
+      contentContainerStyle={{
+        padding: spacing.page,
+        paddingBottom: spacing.page + bottom,
+        gap: spacing.lg,
+      }}
     >
       <TravelerIdentityBadge interests={draft.interests} heading />
       <Choices

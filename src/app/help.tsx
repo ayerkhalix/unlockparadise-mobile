@@ -1,6 +1,7 @@
 import { router } from "expo-router";
 import { useEffect, useState } from "react";
 import { ScrollView } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { WebsiteAction } from "@/features/profile/website-action";
@@ -8,6 +9,7 @@ import { useWelcome, welcomeStore } from "@/lib/startup/welcome-store";
 import { spacing } from "@/theme";
 
 export default function Help() {
+  const { bottom } = useSafeAreaInsets();
   const [opening, setOpening] = useState(false);
   const { replay } = useWelcome();
   useEffect(() => {
@@ -20,7 +22,11 @@ export default function Help() {
   }, [opening, replay]);
   return (
     <ScrollView
-      contentContainerStyle={{ padding: spacing.page, gap: spacing.md }}
+      contentContainerStyle={{
+        padding: spacing.page,
+        paddingBottom: spacing.page + bottom,
+        gap: spacing.md,
+      }}
     >
       <Action
         label="Welcome tour"

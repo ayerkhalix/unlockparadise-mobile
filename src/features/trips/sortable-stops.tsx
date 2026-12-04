@@ -298,6 +298,7 @@ function SortableStops({
 }
 
 export function SortableStopDay({
+  bottomInset,
   header,
   footer,
   revision,
@@ -309,6 +310,7 @@ export function SortableStopDay({
   header: ReactNode;
   footer: ReactNode;
   revision: string;
+  bottomInset: number;
 }) {
   const ref = useAnimatedRef<ScrollView>();
   const gesture = useNativeGesture();
@@ -324,7 +326,7 @@ export function SortableStopDay({
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: spacing.page,
-          paddingBottom: spacing.xl,
+          paddingBottom: spacing.xl + bottomInset,
         }}
         scrollEventThrottle={16}
         automaticallyAdjustKeyboardInsets

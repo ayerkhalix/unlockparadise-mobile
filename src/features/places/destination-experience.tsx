@@ -150,7 +150,8 @@ export function DestinationExperience({
   );
   const [shareError, setShareError] = useState(false);
   const [footerHeight, setFooterHeight] = useState(actions ? 80 : 0);
-  const available = Math.max(320, height - footerHeight);
+  const bottomClearance = actions ? footerHeight : insets.bottom;
+  const available = Math.max(0, height - bottomClearance);
   const heroHeight = available * 0.68;
   const Photo = accountMedia ? ProtectedPhoto : PublicPhoto;
   const prepared = useGalleryMedia(

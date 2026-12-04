@@ -1,6 +1,7 @@
 import { useCallback } from "react";
 import { router, useFocusEffect } from "expo-router";
 import { Platform, ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { MembershipComparison } from "@/features/profile/membership-comparison";
@@ -11,6 +12,7 @@ import { spacing, useAppTheme } from "@/theme";
 
 export default function SignUpRoute() {
   const { colors, typography } = useAppTheme();
+  const { bottom } = useSafeAreaInsets();
   const { identity } = useAccount();
   useFocusEffect(
     useCallback(() => {
@@ -24,6 +26,7 @@ export default function SignUpRoute() {
       style={{ backgroundColor: colors.background }}
       contentContainerStyle={{
         padding: spacing.page,
+        paddingBottom: spacing.page + bottom,
         gap: spacing.lg,
         width: "100%",
         maxWidth: 600,

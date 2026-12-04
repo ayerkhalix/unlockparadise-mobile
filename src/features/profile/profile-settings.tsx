@@ -47,7 +47,7 @@ export function ProfileSettings() {
         padding: spacing.page,
         paddingTop: insets.top + spacing.page,
         gap: spacing.lg,
-        paddingBottom: spacing.xxl,
+        paddingBottom: spacing.page + insets.bottom,
       }}
     >
       <EditorialTitle accessibilityRole="header" size="display">

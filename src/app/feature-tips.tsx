@@ -1,4 +1,5 @@
 import { ScrollView, Text, View } from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { EditorialTitle } from "@/components/editorial-title";
 import { mapGuide } from "@/features/map/map-guide";
 import { plannerGuide } from "@/features/trips/planner-tips";
@@ -6,12 +7,13 @@ import { radius, spacing, useAppTheme } from "@/theme";
 
 export default function FeatureTips() {
   const { colors, typography } = useAppTheme();
+  const { bottom } = useSafeAreaInsets();
   return (
     <ScrollView
       contentContainerStyle={{
         padding: spacing.page,
         gap: spacing.md,
-        paddingBottom: spacing.xl,
+        paddingBottom: spacing.xl + bottom,
       }}
     >
       <EditorialTitle accessibilityRole="header" size="title">

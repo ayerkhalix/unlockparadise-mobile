@@ -804,6 +804,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
       {mode === "Itinerary" ? (
         <SortableStopDay
           revision={`${selectedDay.id}:${base.version}`}
+          bottomInset={draft ? 0 : insets.bottom}
           header={
             <>
               {plannerHeader}
@@ -848,7 +849,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
           stickySectionHeadersEnabled={false}
           contentContainerStyle={{
             padding: spacing.page,
-            paddingBottom: spacing.xl,
+            paddingBottom: spacing.xl + (draft ? 0 : insets.bottom),
           }}
           ListHeaderComponent={plannerHeader}
           renderSectionHeader={({ section }) => renderDayHeader(section)}

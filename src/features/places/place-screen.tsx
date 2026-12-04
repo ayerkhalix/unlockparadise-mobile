@@ -99,6 +99,7 @@ export function PlaceScreen() {
         contentContainerStyle={{
           paddingTop: insets.top + spacing.page,
           padding: spacing.page,
+          paddingBottom: spacing.page + insets.bottom,
           gap: spacing.md,
         }}
       >
