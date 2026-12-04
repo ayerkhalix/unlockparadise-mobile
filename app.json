@@ -13,7 +13,7 @@
     },
     "android": {
       "package": "ph.unlockparadise.mobile",
-      "versionCode": 6,
+      "versionCode": 7,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/app-icon-foreground.png",
         "backgroundImage": "./assets/brand/app-icon-background.png",
