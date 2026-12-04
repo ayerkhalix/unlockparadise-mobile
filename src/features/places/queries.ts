@@ -4,9 +4,11 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { api, useAccount } from "@/lib/query/provider";
+import { ApiError } from "@/lib/api/client";
 import { mapMetadataSchema } from "@/lib/api/contracts";
 import {
   PAGE_SIZE,
+  readPlacesByTravelTime,
   memberPlacesSchema,
   placesPath,
   placesSchema,
@@ -15,6 +17,7 @@ import {
   publicPlaceSchema,
   type PlaceDetail,
   type PlaceSummary,
+  type BrowseOrigin,
 } from "@/lib/api/places";
 import {
   guideCategory,
@@ -35,11 +38,21 @@ export function rememberPlaceSummary(
     client.setQueryData(memberPlaceKey(place.id, owner), place);
 }
 
-export function useMapCatalog() {
+export function mapCatalogRetryInterval(error: unknown) {
+  if (!error) return false;
+  if (!(error instanceof ApiError)) return 15000;
+  if (error.status === 429) return 30000;
+  return error.status === 408 || error.status >= 500 ? 15000 : false;
+}
+
+export function useMapCatalog(enabled = true, recover = false) {
   return useQuery({
+    enabled,
     queryKey: ["public", "map-metadata"],
     queryFn: ({ signal }) =>
       api.get("/api/v1/maps/", mapMetadataSchema, { signal }),
+    refetchInterval: ({ state }) =>
+      recover && !state.data ? mapCatalogRetryInterval(state.error) : false,
   });
 }
 export function usePlaces(
@@ -48,24 +61,19 @@ export function usePlaces(
   search: string,
   expected?: number,
   owner?: string,
+  enabled = true,
+  origin?: BrowseOrigin,
 ) {
+  const filterKey = [area, category, search, ...(origin ? [origin] : [])];
   return useInfiniteQuery({
     queryKey: owner
-      ? [
-          "account",
-          owner,
-          "premium-discovery",
-          "places",
-          area,
-          category,
-          search,
-        ]
-      : ["public", "places", area, category, search],
-    enabled: Boolean(category || search.trim()),
+      ? ["account", owner, "premium-discovery", "places", ...filterKey]
+      : ["public", "places", ...filterKey],
+    enabled,
     initialPageParam: 0,
     queryFn: ({ signal, pageParam }) =>
       api.get(
-        placesPath(area, category, search, pageParam),
+        placesPath(area, category, search, pageParam, origin),
         owner ? memberPlacesSchema : placesSchema,
         { signal, ...(owner ? { auth: "required", owner } : {}) },
       ),
@@ -86,6 +94,40 @@ export function usePlaces(
     },
   });
 }
+export function useTravelTimePlaces(
+  area: string,
+  category: string,
+  search: string,
+  expected?: number,
+  owner?: string,
+  enabled = true,
+) {
+  const expectedCount = search ? undefined : expected;
+  const filterKey = [area, category, search, expectedCount];
+  return useQuery({
+    enabled,
+    queryKey: owner
+      ? [
+          "account",
+          owner,
+          "premium-discovery",
+          "places-by-travel-time",
+          ...filterKey,
+        ]
+      : ["public", "places-by-travel-time", ...filterKey],
+    queryFn: ({ signal }) =>
+      readPlacesByTravelTime(
+        (offset, limit) =>
+          api.get(
+            placesPath(area, category, search, offset, undefined, limit),
+            owner ? memberPlacesSchema : placesSchema,
+            { signal, ...(owner ? { auth: "required", owner } : {}) },
+          ),
+        expectedCount,
+      ),
+  });
+}
+
 export function usePlaceSummary(id: string) {
   const { premium, verifiedOwner } = useAccount();
   const owner = premium ? verifiedOwner : undefined;

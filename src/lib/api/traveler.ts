@@ -117,18 +117,16 @@ export function saveTraveler(
   api: Api,
   owner: string,
   version: number,
-  value: TravelAnswers,
+  value: TravelAnswers | "skip",
   signal?: AbortSignal,
 ) {
   return api.write(
     "PUT",
     "/api/v1/traveler/",
     ownerResult(owner),
-    {
-      op: "complete",
-      version,
-      answers: answers.parse(value),
-    },
+    value === "skip"
+      ? { op: "skip", version }
+      : { op: "complete", version, answers: answers.parse(value) },
     owner,
     signal,
   );

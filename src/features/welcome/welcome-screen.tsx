@@ -13,6 +13,7 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
+import { BrandWordmark } from "@/components/brand-wordmark";
 import { EditorialTitle } from "@/components/editorial-title";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { emptyWelcome } from "@/lib/startup/intent";
@@ -28,21 +29,21 @@ import { WelcomeArt } from "./welcome-art";
 const slides = [
   {
     section: "Discover",
-    title: "Paradise is closer than you think.",
+    title: "Find your next stop",
     description:
-      "Find island shores, forest trails, and small stops worth the detour.",
+      "Discover island shores, rivers, and local stops across Palawan.",
   },
   {
     section: "Explore",
-    title: "Explore Palawan your way.",
+    title: "Pick an area, find a place",
     description:
-      "Choose an area, browse what’s nearby, and open a destination preview.",
+      "Tap an area on the map, choose a category, and open a destination guide.",
   },
   {
     section: "Plan",
-    title: "Make every journey yours.",
+    title: "Plan a day in Palawan",
     description:
-      "With Explorer+, save places and build an itinerary one day at a time.",
+      "With Explorer+, save destinations and build an itinerary with timed and flexible stops.",
   },
 ] as const;
 
@@ -62,8 +63,8 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
   const artHeight = Math.min(
     wide ? 390 : 430,
     Math.max(
-      compact ? (step === 2 ? 148 : 128) : 245,
-      height * (wide ? 0.61 : compact ? 0.29 : 0.43),
+      compact ? (step === 2 ? 182 : 156) : 245,
+      height * (wide ? 0.61 : compact ? 0.32 : 0.42),
     ),
   );
 
@@ -130,9 +131,11 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
           source={require("../../../assets/brand/mark.png")}
           style={{ width: 34, height: 34, borderRadius: 10 }}
         />
-        <EditorialTitle size="card" style={{ flex: 1 }}>
-          Unlock Paradise
-        </EditorialTitle>
+        <BrandWordmark
+          width={width - insets.left - insets.right - 150}
+          color={colors.text}
+          showTagline={false}
+        />
         <Action
           label="Skip"
           variant="quiet"

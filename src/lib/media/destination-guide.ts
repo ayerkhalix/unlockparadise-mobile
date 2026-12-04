@@ -149,6 +149,7 @@ export function destinationGuide(
   place: PlaceSummary,
   detail?: PlaceDetail["place_details"],
   category?: GuideCategory,
+  display?: Record<string, boolean>,
 ) {
   const facts: GuideFact[] = [];
   const visit: GuideVisit[] = [];
@@ -156,9 +157,9 @@ export function destinationGuide(
   const notes: GuideLine[] = [];
   const credits: LabeledLine[] = [];
   const socialLinks: LabeledLine[] = [];
-  const highlights: GuideLine[] = place.assets.flatMap((value) =>
-    guideLines(value),
-  );
+  const highlights: GuideLine[] = (
+    display?.assets === false ? [] : place.assets
+  ).flatMap((value) => guideLines(value));
   const preferred = priority(category);
   const record = (kind: FactKind | VisitKind, line: GuideLine) => {
     if (kind === "transport" && category && !preferred.includes(kind)) {
@@ -173,9 +174,12 @@ export function destinationGuide(
   };
 
   const description = guideLines(detail?.description);
-  const content = description.length
-    ? description
-    : guideLines(detail?.content);
+  const content =
+    display?.description === false
+      ? []
+      : description.length
+        ? description
+        : guideLines(detail?.content);
   let practical = false;
   for (const line of content) {
     const text = meaningful(line.text.replace(/^(?:[•*]|[-–—]\s)\s*/, ""));
@@ -214,7 +218,7 @@ export function destinationGuide(
           label: kind === "facebook" ? "Facebook" : "Instagram",
         });
       } else if (kind === "activities") {
-        highlights.push(item);
+        if (display?.assets !== false) highlights.push(item);
       } else {
         record(kind, item);
       }
@@ -227,6 +231,47 @@ export function destinationGuide(
     (practical ? notes : about).push({ ...line, text });
   }
 
+  const curated = detail?.guide_facts ?? {};
+  const explicit = [
+    ["difficulty", "difficulty"],
+    ["entrance_fee", "entryFee"],
+    ["boat_fare", "boatFee"],
+    ["guide_fee", "guideFee"],
+  ] as const;
+  for (const [key, kind] of explicit) {
+    const text = curated[key]?.trim();
+    if (!text) continue;
+    for (let index = facts.length - 1; index >= 0; index -= 1) {
+      if (facts[index].kind === kind) facts.splice(index, 1);
+    }
+    record(kind, { text, links: [] });
+  }
+  if (curated.contributor) {
+    credits.splice(0, credits.length, {
+      label: "Contributor credit",
+      text: curated.contributor,
+      links: [],
+    });
+  }
+  for (const [key, label] of [
+    ["website", "Website"],
+    ["facebook", "Facebook"],
+    ["instagram", "Instagram"],
+    ["booking_url", "Booking"],
+  ] as const) {
+    const value = curated[key];
+    if (!value?.startsWith("https://")) continue;
+    try {
+      const url = new URL(value);
+      if (url.username || url.password) continue;
+      const index = socialLinks.findIndex((item) => item.label === label);
+      const item = { label, text: label, links: [{ label, url: url.href }] };
+      if (index < 0) socialLinks.push(item);
+      else socialLinks[index] = item;
+    } catch {
+      // Invalid imported links stay hidden.
+    }
+  }
   const fallbackFacts = {
     hike: detail?.hike_minutes,
     boatTime: detail?.boat_minutes,
@@ -267,7 +312,7 @@ export function destinationGuide(
       if (name) record("access", { text: name, links: [] });
     }
   }
-  if (!about.length)
+  if (!about.length && display?.description !== false)
     about.push(
       ...guideLines(detail?.excerpt).filter(({ text }) => meaningful(text)),
     );
@@ -275,10 +320,18 @@ export function destinationGuide(
 
   const order = [...new Set([...preferred, ...factKeys])];
   return {
-    facts: distinct(facts).sort(
-      (a, b) => order.indexOf(a.kind) - order.indexOf(b.kind),
+    facts: distinct(
+      facts.filter(
+        (fact) =>
+          (fact.kind !== "transport" || display?.accessible_by !== false) &&
+          (fact.kind !== "travel" || display?.travel_time !== false),
+      ),
+    ).sort((a, b) => order.indexOf(a.kind) - order.indexOf(b.kind)),
+    visit: distinct(
+      visit.filter(
+        (item) => display?.accessible_by !== false || item.kind !== "transport",
+      ),
     ),
-    visit: distinct(visit),
     about: distinct(about),
     notes: distinct(notes).filter(
       (line) =>

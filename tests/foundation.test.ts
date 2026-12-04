@@ -13,6 +13,45 @@ import {
   resolveStartup,
 } from "../src/lib/startup/intent";
 
+test("native registration uses the shared signup contract without creating a session", async () => {
+  const origin = "https://api.example.com";
+  const acknowledgement = z.object({ message: z.string() });
+  const payload = {
+    email: "traveler@example.test",
+    password: "example-passphrase",
+    confirm_password: "example-passphrase",
+    terms: true,
+  } as const;
+  let calls = 0;
+  const client = createApiClient({
+    baseUrl: origin,
+    getToken: async () => assert.fail("Registration must omit auth"),
+    fetcher: (async (url, options) => {
+      assert.equal(url, `${origin}/api/auth/join/`);
+      assert.equal(options?.method, "POST");
+      assert.equal(options?.credentials, "omit");
+      assert.equal(options?.redirect, "error");
+      const headers = new Headers(options?.headers);
+      assert.equal(headers.get("origin"), origin);
+      assert.equal(headers.get("content-type"), "application/json");
+      assert.equal(headers.has("authorization"), false);
+      assert.deepEqual(JSON.parse(String(options?.body)), payload);
+      return ++calls === 1
+        ? Response.json({
+            message: "Check your email to confirm your account.",
+          })
+        : Response.json({ error: "Too many requests" }, { status: 429 });
+    }) as typeof fetch,
+  });
+  assert.deepEqual(await client.registerEmail(acknowledgement, payload), {
+    message: "Check your email to confirm your account.",
+  });
+  await assert.rejects(client.registerEmail(acknowledgement, payload), {
+    status: 429,
+  });
+  assert.equal(calls, 2);
+});
+
 test("public reads omit authentication and validate their result", async () => {
   let calls = 0;
   const client = createApiClient({

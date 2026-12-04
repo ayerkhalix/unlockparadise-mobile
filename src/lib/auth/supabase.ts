@@ -1,13 +1,42 @@
 import "react-native-url-polyfill/auto";
-import { createClient } from "@supabase/supabase-js";
+import { createClient, isAuthRetryableFetchError } from "@supabase/supabase-js";
 import * as SecureStore from "expo-secure-store";
 import { randomUUID } from "expo-crypto";
 import { fetch } from "expo/fetch";
 import { Platform } from "react-native";
 import { config } from "@/lib/api/config";
+import { ApiError } from "@/lib/api/client";
 import { createSecureStorage } from "./secure-storage";
 
 export const authStorage = createSecureStorage(SecureStore, randomUUID);
+const sessionKey = config.supabaseUrl
+  ? `sb-${new URL(config.supabaseUrl).hostname.split(".")[0]}-auth-token`
+  : "";
+let persistent = true;
+let memorySession: string | null = null;
+
+const sessionStorage = {
+  async getItem(key: string) {
+    return key === sessionKey && !persistent
+      ? memorySession
+      : authStorage.getItem(key);
+  },
+  async setItem(key: string, value: string) {
+    if (key === sessionKey && !persistent) memorySession = value;
+    else await authStorage.setItem(key, value);
+  },
+  async removeItem(key: string) {
+    if (key === sessionKey) memorySession = null;
+    await authStorage.removeItem(key);
+  },
+};
+
+export async function setSessionPersistence(remember: boolean) {
+  if (!remember && persistent && sessionKey)
+    await authStorage.removeItem(sessionKey);
+  if (remember) memorySession = null;
+  persistent = remember;
+}
 
 const authFetch: typeof fetch = async (input, init) => {
   const controller = new AbortController();
@@ -32,7 +61,8 @@ export const supabase =
     ? createClient(config.supabaseUrl, config.publishableKey, {
         global: { fetch: authFetch },
         auth: {
-          storage: authStorage,
+          storageKey: sessionKey,
+          storage: sessionStorage,
           autoRefreshToken: true,
           persistSession: true,
           detectSessionInUrl: false,
@@ -44,6 +74,8 @@ export const supabase =
 
 export async function getAccessToken(owner?: string) {
   const result = await supabase?.auth.getSession();
+  if (isAuthRetryableFetchError(result?.error))
+    throw new ApiError(503, "Reconnecting to your account…");
   const session = result?.data.session;
   return session && (!owner || owner === session.user.id)
     ? session.access_token
@@ -63,19 +95,23 @@ export async function recoverAccessToken(owner: string, rejected: string) {
   if (!current || current !== rejected) return current;
   const result = (async () => {
     const refresh = await supabase?.auth.refreshSession();
+    if (isAuthRetryableFetchError(refresh?.error))
+      throw new ApiError(503, "Reconnecting to your account…");
     return refresh?.data.session?.user.id === owner
       ? refresh.data.session.access_token
       : null;
-  })().catch(() => null);
+  })();
   recovery = { owner, rejected, result };
   // Permit a later retry after a network failure, while sharing the current
   // attempt across all readers that were rejected with the same token.
+  const allowRetry = () => {
+    setTimeout(() => {
+      if (recovery?.result === result) recovery = undefined;
+    }, 5000);
+  };
   void result.then((token) => {
-    if (!token)
-      setTimeout(() => {
-        if (recovery?.result === result) recovery = undefined;
-      }, 5000);
-  });
+    if (!token) allowRetry();
+  }, allowRetry);
   return result;
 }
 

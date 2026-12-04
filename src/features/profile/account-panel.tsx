@@ -1,20 +1,28 @@
 import { useRef, useState } from "react";
 import { Text, View } from "react-native";
-import { router, useIsFocused } from "expo-router";
+import { useIsFocused, useRouter } from "expo-router";
 import { useQuery } from "@tanstack/react-query";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
+import { z } from "zod";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { membershipsSchema } from "@/lib/api/account";
-import { openAccountWebsite } from "@/lib/auth/actions";
-import { supabase } from "@/lib/auth/supabase";
+import { signOutCurrentDevice } from "@/lib/auth/actions";
 import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, useAppTheme } from "@/theme";
+import { passDuration } from "./membership-catalog";
+import { getMembershipStatus } from "./membership-status";
+import { WebsiteAction } from "./website-action";
+
+const statusEntrance = FadeIn.duration(220).reduceMotion(ReduceMotion.System);
+const termsResponse = z.object({ redirect_to: z.string() });
 
 export function AccountPanel({
   membershipOnly = false,
 }: {
   membershipOnly?: boolean;
 }) {
+  const router = useRouter();
   const { colors, typography } = useAppTheme();
   const {
     identity,
@@ -24,6 +32,7 @@ export function AccountPanel({
     verifiedOwner: owner,
     premium,
     checking,
+    reconnecting,
     retry,
   } = useAccount();
   const focused = useIsFocused();
@@ -40,34 +49,57 @@ export function AccountPanel({
         signal,
       }),
   });
-  const plan =
-    premium && !memberships.isError && memberships.data?.premium
-      ? memberships.data.data.find(
-          (item) =>
-            (item.status === "active" || item.status === "cancelled") &&
-            item.paid_through &&
-            Date.parse(item.paid_through) > verifiedAt,
-        )
-      : undefined;
+  const { state, plan } = getMembershipStatus(
+    premium,
+    memberships.isError || memberships.isPaused ? undefined : memberships.data,
+    Math.max(verifiedAt, memberships.dataUpdatedAt),
+  );
   const paidThrough = plan?.paid_through ? new Date(plan.paid_through) : null;
+  const months = plan?.membership_plans?.months;
   const planLabel =
     plan?.kind === "once"
-      ? "One-time membership"
+      ? months
+        ? `${passDuration(months)} · One-time pass`
+        : "One-time pass"
       : plan?.membership_plans?.label;
+  const waiting =
+    !memberships.isPaused && (memberships.isPending || memberships.isFetching);
+  const statusText = {
+    active: "Explorer+ is active",
+    free: "Explorer · Free",
+    expired: "Explorer+ pass expired",
+    unknown: waiting
+      ? "Checking membership…"
+      : "Membership details couldn’t be verified.",
+  }[state];
 
   async function signOut() {
-    if (pending.current || !supabase) return;
+    if (pending.current) return;
     pending.current = true;
     setBusy(true);
     setMessage("");
     try {
-      const { error } = await supabase.auth.signOut({ scope: "local" });
-      if (error)
-        setMessage(
-          "Sign-out couldn’t finish. Check your connection and try again.",
-        );
+      const failure = await signOutCurrentDevice();
+      if (failure) setMessage(failure);
+    } finally {
+      pending.current = false;
+      setBusy(false);
+    }
+  }
+
+  async function acceptTerms() {
+    if (pending.current || !identity || profile?.data.id !== identity.id)
+      return;
+    pending.current = true;
+    setBusy(true);
+    setMessage("");
+    try {
+      await api.acceptAccountTerms(termsResponse, identity.id);
+      const result = await retry();
+      if (!result.data?.data.terms_accepted_at || result.isError)
+        setMessage("Couldn’t verify your account yet. Check account access.");
     } catch {
-      setMessage("Sign-out couldn’t finish. Try again.");
+      setMessage("Couldn’t save your agreement. Try again.");
     } finally {
       pending.current = false;
       setBusy(false);
@@ -77,9 +109,11 @@ export function AccountPanel({
   return (
     <View
       style={{
-        backgroundColor: colors.surface,
+        backgroundColor:
+          membershipOnly && premium ? colors.raised : colors.surface,
         borderRadius: radius.card,
-        padding: spacing.md,
+        borderCurve: "continuous",
+        padding: membershipOnly ? spacing.page : spacing.md,
         gap: spacing.sm,
       }}
     >
@@ -97,29 +131,58 @@ export function AccountPanel({
                   {identity.email}
                 </Text>
               )}
-              <Text
-                style={{
-                  ...typography.label,
-                  color: premium ? colors.gold : colors.text,
-                }}
+              {membershipOnly && (
+                <EditorialTitle size="card" accessibilityRole="header">
+                  Your membership
+                </EditorialTitle>
+              )}
+              <Animated.View
+                key={membershipOnly ? statusText : "account-status"}
+                entering={membershipOnly ? statusEntrance : undefined}
+                accessibilityLiveRegion={membershipOnly ? "polite" : "none"}
+                style={{ gap: spacing.xs }}
               >
-                {premium ? "Explorer+" : "Explorer"}
-              </Text>
-              {!!planLabel && (
-                <Text style={{ ...typography.caption, color: colors.muted }}>
-                  {planLabel}
+                <Text
+                  style={{
+                    ...typography.label,
+                    color: premium ? colors.gold : colors.text,
+                  }}
+                >
+                  {membershipOnly
+                    ? statusText
+                    : premium
+                      ? "Explorer+"
+                      : "Explorer"}
                 </Text>
-              )}
-              {paidThrough && Number.isFinite(paidThrough.getTime()) && (
-                <Text style={{ ...typography.caption, color: colors.muted }}>
-                  Paid through {paidThrough.toLocaleDateString()}
-                </Text>
-              )}
-              {memberships.isError && (
+                {(membershipOnly || premium) && !!planLabel && (
+                  <Text style={{ ...typography.caption, color: colors.muted }}>
+                    {planLabel}
+                  </Text>
+                )}
+                {(membershipOnly || premium) && paidThrough && (
+                  <Text style={{ ...typography.caption, color: colors.muted }}>
+                    {state === "expired" ? "Ended " : "Paid through "}
+                    {paidThrough.toLocaleDateString("en-PH", {
+                      day: "numeric",
+                      month: "long",
+                      year: "numeric",
+                      timeZone: "Asia/Manila",
+                    })}
+                  </Text>
+                )}
+              </Animated.View>
+              {(memberships.isError ||
+                (membershipOnly &&
+                  !waiting &&
+                  state === "unknown" &&
+                  !memberships.isPaused)) && (
                 <Action
                   label="Retry plan details"
                   variant="quiet"
-                  onPress={() => void memberships.refetch()}
+                  onPress={() => {
+                    if (membershipOnly) void retry();
+                    void memberships.refetch();
+                  }}
                 />
               )}
             </>
@@ -127,21 +190,29 @@ export function AccountPanel({
             <>
               <Text style={{ ...typography.body, color: colors.muted }}>
                 {profile
-                  ? "Finish account setup on the website, then check your account again."
-                  : checking
-                    ? "Checking your account…"
-                    : "Account access couldn’t be verified."}
+                  ? "Review the terms and privacy policy to finish setting up your account."
+                  : reconnecting
+                    ? "Reconnecting to your account…"
+                    : checking
+                      ? "Checking your account…"
+                      : "Account access couldn’t be verified."}
               </Text>
               {profile && (
-                <Action
-                  label="Continue on the website"
-                  variant="secondary"
-                  onPress={() => {
-                    void openAccountWebsite("/auth/complete-account/").catch(
-                      () => setMessage("The website couldn’t open. Try again."),
-                    );
-                  }}
-                />
+                <>
+                  <WebsiteAction
+                    label="Terms of Service"
+                    destination="/terms/"
+                  />
+                  <WebsiteAction
+                    label="Privacy Policy"
+                    destination="/privacy-policy/"
+                  />
+                  <Action
+                    label="Agree and continue"
+                    busy={busy}
+                    onPress={() => void acceptTerms()}
+                  />
+                </>
               )}
               <Action
                 label="Check account access"

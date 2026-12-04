@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import {
   GestureDetector,
@@ -25,6 +25,7 @@ import { ProtectedPhoto, PublicPhoto } from "@/components/public-photo";
 import { RoundAction } from "@/components/round-action";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { motion, radius, spacing, useAppTheme } from "@/theme";
+import { galleryPhotoId, useGalleryMedia } from "./gallery-media";
 import {
   clampPhotoOffset,
   galleryAxis,
@@ -50,14 +51,16 @@ export function GalleryViewer({
   onPage,
   protectedMedia,
   fromNonPremiumGuide,
+  focused = true,
   onClose,
 }: {
-  photos: readonly { source: string }[];
+  photos: readonly { source: string; alt?: string }[];
   title: string;
   index: number;
   onPage: (index: number) => void;
   protectedMedia: boolean;
   fromNonPremiumGuide: boolean;
+  focused?: boolean;
   onClose: () => void;
 }) {
   const { width, height } = useWindowDimensions();
@@ -65,6 +68,10 @@ export function GalleryViewer({
   const { typography } = useAppTheme();
   const { screenReader } = useAccessibilityPreferences();
   const [controls, setControls] = useState(true);
+  const prepared = useGalleryMedia(photos, width * 1.5, true, protectedMedia);
+  const loaded = useRef(new Set<string>());
+  const opened = useRef<number | undefined>(undefined);
+  const started = useRef(0);
   const imageSizes = useSharedValue<
     Record<string, { width: number; height: number }>
   >({});
@@ -90,6 +97,35 @@ export function GalleryViewer({
     "idle" | "detect" | "horizontal" | "vertical" | "zoom"
   >("idle");
   const changingPage = useSharedValue(false);
+  useEffect(() => {
+    indexOnUI.set(index);
+    track.set(-index * width);
+  }, [focused, index, indexOnUI, track, width]);
+  useEffect(() => {
+    if (focused) return;
+    cancelAnimation(dismissY);
+    dismissY.set(0);
+    scale.set(1);
+    x.set(0);
+    y.set(0);
+    mode.set("idle");
+    changingPage.set(false);
+  }, [changingPage, dismissY, focused, mode, scale, x, y]);
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_GALLERY_TIMING !== "1") return;
+    started.current = performance.now();
+    console.info("[gallery-timing] prepare", photos.length);
+  }, [photos.length]);
+  useEffect(() => {
+    if (process.env.EXPO_PUBLIC_GALLERY_TIMING !== "1" || !focused) return;
+    opened.current = performance.now();
+    console.info("[gallery-timing] open", loaded.current.size, photos.length);
+    if (loaded.current.size === photos.length)
+      console.info("[gallery-timing] ready", 0, photos.length);
+    return () => {
+      opened.current = undefined;
+    };
+  }, [focused, photos.length]);
 
   function toggleControls() {
     setControls((shown) => !shown);
@@ -333,8 +369,6 @@ export function GalleryViewer({
   }));
 
   const Photo = protectedMedia ? ProtectedPhoto : PublicPhoto;
-  const startIndex = Math.max(0, index - 1);
-  const neighbors = photos.slice(startIndex, index + 2);
   return (
     <View style={styles.stage}>
       <GestureDetector gesture={gesture}>
@@ -373,8 +407,7 @@ export function GalleryViewer({
             pointerEvents="none"
             style={[StyleSheet.absoluteFill, lane]}
           >
-            {neighbors.map(({ source }, offset) => {
-              const page = startIndex + offset;
+            {photos.map(({ source }, page) => {
               return (
                 <Animated.View
                   key={source}
@@ -387,17 +420,44 @@ export function GalleryViewer({
                     source={source}
                     label=""
                     width={width * 1.5}
+                    fullDetail
+                    priority={page === index ? "high" : "normal"}
+                    preparing={prepared.pending}
+                    preparedLocation={
+                      prepared.locations?.[galleryPhotoId(source) ?? ""]
+                    }
                     fromNonPremiumGuide={fromNonPremiumGuide}
                     aspectRatio={width / height}
                     fit="contain"
                     fallbackColor="#bfd1db"
                     style={{ backgroundColor: galleryBackdrop }}
-                    onImageSize={({ width, height }) =>
+                    onImageSize={({ width, height }) => {
+                      if (
+                        process.env.EXPO_PUBLIC_GALLERY_TIMING === "1" &&
+                        !loaded.current.has(source)
+                      ) {
+                        loaded.current.add(source);
+                        if (loaded.current.size === photos.length) {
+                          const now = performance.now();
+                          console.info(
+                            "[gallery-timing] prepared",
+                            Math.round(now - started.current),
+                            photos.length,
+                          );
+                          if (opened.current !== undefined) {
+                            console.info(
+                              "[gallery-timing] ready",
+                              Math.round(now - opened.current),
+                              photos.length,
+                            );
+                          }
+                        }
+                      }
                       imageSizes.modify((previous) => {
                         "worklet";
                         return { ...previous, [source]: { width, height } };
-                      })
-                    }
+                      });
+                    }}
                   />
                 </Animated.View>
               );

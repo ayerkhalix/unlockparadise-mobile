@@ -7,10 +7,12 @@ import {
   overlappingStops,
   timeError,
   tripDayDate,
+  tripDates,
   visitTime,
 } from "../src/features/trips/model";
 import { ApiError, createApiClient } from "../src/lib/api/client";
 import {
+  addTripStop,
   changeTrip,
   createTrip,
   deleteTrip,
@@ -20,6 +22,21 @@ import {
   saveTrip,
   tripDuration,
 } from "../src/lib/api/trips";
+
+test("compact itinerary dates preserve both years when a trip crosses New Year", () => {
+  assert.equal(
+    tripDates("2026-11-30", "2026-12-01", true),
+    "Nov 30 – Dec 1, 2026",
+  );
+  assert.equal(
+    tripDates("2026-12-31", "2027-01-02", true),
+    "Dec 31, 2026 – Jan 2, 2027",
+  );
+  assert.equal(
+    tripDates("2026-11-30", "2026-12-01"),
+    "Nov 30, 2026 – Dec 1, 2026",
+  );
+});
 
 const owner = "a14f7d31-5aee-4f8b-9812-d63c2c0a28a7";
 const stranger = "b2176306-ea8a-4229-9f8a-23f88123f2bc";
@@ -46,6 +63,86 @@ const trip = {
     },
   ],
 };
+
+test("adding a timed stop with notes uses one versioned transaction and rejects repeats on other days", async () => {
+  const place = "8de84917-eb2e-4cb9-bf89-53a4d0c21151";
+  const secondDay = "4e80744d-6f19-48a4-95bf-a45cb85eba2b";
+  const fixture = {
+    ...trip,
+    itinerary_days: [...trip.itinerary_days, { id: secondDay, day_number: 2 }],
+  };
+  const draft = {
+    notes: "Catch the early boat.",
+    start_time: "11:00",
+    end_time: "12:00",
+  };
+  const writes: unknown[] = [];
+  const api = createApiClient({
+    baseUrl: "https://api.example.com",
+    getToken: async () => "owner-token",
+    fetcher: async (_url, init) => {
+      if (init?.method === "PATCH") writes.push(JSON.parse(String(init.body)));
+      return Response.json({
+        data:
+          init?.method === "PATCH"
+            ? {
+                ...fixture,
+                version: 6,
+                items: [
+                  ...fixture.items,
+                  {
+                    ...draft,
+                    id: place,
+                    day_id: day,
+                    position: 1,
+                    place_id: place,
+                    place: null,
+                  },
+                ],
+              }
+            : fixture,
+      });
+    },
+  });
+  const read = await getTrip(api, owner, id);
+  const result = await addTripStop(api, owner, read, day, place, draft);
+  assert.deepEqual(writes, [
+    {
+      action: "restore",
+      version: 5,
+      payload: { ...draft, day_id: day, place_id: place, position: 1 },
+    },
+  ]);
+  await assert.rejects(
+    addTripStop(api, owner, result, secondDay, place, draft),
+    /already on Day 1/,
+  );
+  assert.equal(writes.length, 1);
+});
+
+test("day reorder rejects a response that advances the version without changing the order", async () => {
+  const secondDay = "4e80744d-6f19-48a4-95bf-a45cb85eba2b";
+  const fixture = {
+    ...trip,
+    itinerary_days: [...trip.itinerary_days, { id: secondDay, day_number: 2 }],
+  };
+  const api = createApiClient({
+    baseUrl: "https://api.example.com",
+    getToken: async () => "owner-token",
+    fetcher: async (_url, init) =>
+      Response.json({
+        data: { ...fixture, version: init?.method === "PATCH" ? 6 : 5 },
+      }),
+  });
+  const read = await getTrip(api, owner, id);
+  await assert.rejects(
+    changeTrip(api, owner, read, {
+      action: "reorder_days",
+      payload: { day_ids: [secondDay, day] },
+    }),
+    /did not confirm the day order/,
+  );
+});
 
 test("planner reads scoped library pages and saves notes and clocks in one owner-authenticated request", async () => {
   const draft = {
@@ -254,14 +351,18 @@ test("itinerary export includes multiline notes and empty days and renders user 
     owner,
     id,
   );
-  const document = itineraryDocument({
+  const exportable = {
     ...loaded,
     itinerary_days: [...loaded.itinerary_days, { id: "empty", day_number: 2 }],
     items: [
       { ...loaded.items[0], notes: "Bring water.\nMeet at <gate> & wait." },
     ],
-  });
+  };
+  const document = itineraryDocument(exportable);
   assert.match(document, /Bring water\.\nMeet at <gate> & wait\./);
   assert.match(document, /Day 2 · Dec 1\nNo stops planned\./);
-  assert.match(itineraryPrintHtml(document), /&lt;gate&gt; &amp; wait/);
+  const html = itineraryPrintHtml(exportable);
+  assert.match(html, /Your Palawan itinerary/);
+  assert.match(html, /&lt;gate&gt; &amp; wait/);
+  assert.match(html, /<h2>Day 2 · Dec 1<\/h2>\s+<p>No stops planned/);
 });

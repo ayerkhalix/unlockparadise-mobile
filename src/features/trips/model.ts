@@ -12,11 +12,19 @@ const libraryDate = new Intl.DateTimeFormat("en-PH", {
   timeZone: "UTC",
 });
 
-export function tripDates(start: string | null, end: string | null) {
+export function tripDates(
+  start: string | null,
+  end: string | null,
+  compact = false,
+) {
   if (!start || !end) return "Flexible dates";
   const first = libraryDate.format(new Date(start + "T00:00:00Z"));
   if (start === end) return first;
-  return `${first} – ${libraryDate.format(new Date(end + "T00:00:00Z"))}`;
+  const last = libraryDate.format(new Date(end + "T00:00:00Z"));
+  if (compact && start.slice(0, 4) === end.slice(0, 4)) {
+    return `${calendarDate.format(new Date(start + "T00:00:00Z"))} – ${last}`;
+  }
+  return `${first} – ${last}`;
 }
 
 export function tripDayDate(start: string | null, day: number) {
@@ -100,13 +108,13 @@ export function itineraryDocument(trip: Trip) {
     [trip.areas?.name, tripDates(trip.start_date, trip.end_date)]
       .filter(Boolean)
       .join(" · "),
-    "All visit times are local to Palawan.",
+    "All visit times are local to Palawan (UTC+8).",
   ];
   if (trip.notes?.trim()) lines.push("", trip.notes);
   for (const day of trip.itinerary_days) {
     const date = tripDayDate(trip.start_date, day.day_number);
     lines.push("", `Day ${day.day_number}${date ? ` · ${date}` : ""}`);
-    const stops = dayStops(trip, day.id, true);
+    const stops = dayStops(trip, day.id);
     if (!stops.length) lines.push("No stops planned.");
     for (const stop of stops) {
       lines.push(
@@ -118,10 +126,66 @@ export function itineraryDocument(trip: Trip) {
   return lines.join("\n");
 }
 
-export function itineraryPrintHtml(content: string) {
-  const escaped = content
+function escapeHtml(content: string) {
+  return content
     .replace(/&/g, "&amp;")
     .replace(/</g, "&lt;")
     .replace(/>/g, "&gt;");
-  return `<!doctype html><html><head><meta charset="utf-8"><style>body{font:15px/1.55 system-ui,sans-serif;color:#102b32;margin:36px}main{white-space:pre-wrap;overflow-wrap:anywhere}</style></head><body><main>${escaped}</main></body></html>`;
+}
+
+export function itineraryPrintHtml(trip: Trip) {
+  const notes = (value?: string) =>
+    value?.trim() ? `<p class="notes">${escapeHtml(value)}</p>` : "";
+  const schedule = trip.itinerary_days
+    .map((day) => {
+      const date = tripDayDate(trip.start_date, day.day_number);
+      const stops = dayStops(trip, day.id);
+      const conflicts = overlappingStops(stops);
+      const entries = stops
+        .map((stop) => {
+          const place = stop.place;
+          const location = [place?.area, place?.category]
+            .filter(Boolean)
+            .join(" · ");
+          return `<li><h3>${escapeHtml(place?.title || "Place unavailable")}</h3>
+        <p>${escapeHtml(visitTime(stop))}${conflicts.has(stop.id) ? " · Overlapping time — review your schedule" : ""}</p>
+        ${location ? `<p>${escapeHtml(location)}</p>` : ""}${notes(stop.notes)}</li>`;
+        })
+        .join("");
+      return `<section><h2>Day ${day.day_number}${date ? ` · ${escapeHtml(date)}` : ""}</h2>
+      ${entries ? `<ol>${entries}</ol>` : "<p>No stops planned.</p>"}</section>`;
+    })
+    .join("");
+
+  return `<!doctype html><html lang="en"><head><meta charset="utf-8"><style>
+    @page { margin: 15mm; }
+    body { font: 15px/1.55 system-ui,sans-serif; color: #183d42; }
+    article { overflow-wrap: anywhere; }
+    .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
+    .brand svg { width: 36px; height: 36px; padding: 6px; background: #102a35; border-radius: 8px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .brand small { display: block; }
+    .brand strong { font-size: 18px; }
+    h1,h2,h3 { line-height: 1.25; }
+    h1 { font-size: 30px; margin: 0 0 8px; }
+    h2 { font-size: 22px; margin: 28px 0 8px; break-after: avoid; }
+    h3 { font-size: 17px; margin: 0; break-after: avoid; }
+    p { margin: 4px 0; }
+    li { padding: 7px 0; break-inside: avoid; }
+    .notes { white-space: pre-wrap; }
+    footer { border-top: 1px solid #cbd3cb; margin-top: 24px; padding-top: 12px; font-size: 13px; }
+  </style></head><body><article>
+    <header><div class="brand">
+      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 36" fill="none" aria-hidden="true">
+        <g stroke="#e7bd6a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M8 13V8a6 6 0 0 1 12 0v5"/>
+          <rect x="3" y="11" width="22" height="23" rx="10"/>
+          <path d="M11 31c0-6 1-10 3-13m0 0c-3-3-6-2-8 0m8 0c3-3 6-2 8 0m-8 0c-4 0-7 3-7 6m7-6c4 0 7 3 7 6m-7-6c3 3 4 7 4 11"/>
+        </g>
+      </svg>
+      <div><strong>Unlock Paradise</strong><small>Your Palawan itinerary</small></div>
+    </div><h1>${escapeHtml(trip.title)}</h1><p>${escapeHtml(tripDates(trip.start_date, trip.end_date))}</p>
+    <p>All visit times are local to Palawan (UTC+8).</p>${notes(trip.notes)}</header>
+    ${schedule}
+    <footer>Unlock Paradise · unlockparadise.ph · Visit times do not include travel between destinations.</footer>
+  </article></body></html>`;
 }

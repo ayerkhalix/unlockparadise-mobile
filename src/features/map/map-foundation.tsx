@@ -1,307 +1,198 @@
 import {
   useCallback,
   useEffect,
+  useMemo,
   useRef,
   useState,
-  type ComponentRef,
+  useSyncExternalStore,
 } from "react";
 import {
-  FlatList,
-  Pressable,
-  ScrollView,
-  Text,
-  TextInput,
-  View,
-  useWindowDimensions,
-  Keyboard,
   BackHandler,
-  AppState,
-  AccessibilityInfo,
   Platform,
   StyleSheet,
-  type LayoutRectangle,
+  Text,
+  View,
+  useWindowDimensions,
 } from "react-native";
-import { router, useFocusEffect, useIsFocused, usePathname } from "expo-router";
-import { isRunningInExpoGo } from "expo";
-import {
-  GlassView,
-  isGlassEffectAPIAvailable,
-  isLiquidGlassAvailable,
-} from "expo-glass-effect";
+import { router, useFocusEffect, useIsFocused } from "expo-router";
+import { focusManager, onlineManager } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useQueryClient } from "@tanstack/react-query";
 import * as Location from "expo-location";
-import * as Network from "expo-network";
+import Animated, {
+  FadeIn,
+  FadeInDown,
+  ReduceMotion,
+} from "react-native-reanimated";
 import { Action } from "@/components/action";
 import { BrandHeader } from "@/components/brand-header";
-import { SnapSheet, type SheetControl } from "@/components/snap-sheet";
-import { Icon } from "@/components/icon";
-import { PublicPhoto } from "@/components/public-photo";
-import { StatusPanel } from "@/components/status-panel";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
-import { AreaPicker, CategoryDock } from "./discovery-controls";
-import { MapCanvas } from "./map-canvas";
-import { PlaceCard } from "@/features/places/place-card";
+import { sheetStops } from "@/components/sheet-geometry";
+import { SnapSheet } from "@/components/snap-sheet";
+import { StatusPanel } from "@/components/status-panel";
+import { DestinationFeed } from "@/features/places/destination-feed";
 import {
-  rememberPlaceSummary,
+  mapCatalogRetryInterval,
   useMapCatalog,
-  usePlaces,
 } from "@/features/places/queries";
-import { brand, floating, radius, spacing, useAppTheme } from "@/theme";
-import type { PlaceSummary } from "@/lib/api/places";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
-import { nextTutorialStep } from "@/lib/tutorial/controller";
-import { visibleTarget, type TipRect } from "@/lib/tutorial/placement";
-import { mapGuide, mapTips, useMapTips, type MapTip } from "./map-guide";
-import { MapTipCard } from "./map-tip-card";
+import { useMapSurfaceReady } from "@/lib/startup/map-surface";
+import { brand, loadingMotion, radius, spacing, useAppTheme } from "@/theme";
 import {
-  useCollection,
-  useCollectionAction,
-} from "@/features/saved/collection-queries";
-import { useAccount } from "@/lib/query/provider";
+  CategoryCards,
+  CategoryDock,
+  categoryGridLayout,
+} from "./discovery-controls";
+import { MapCanvas } from "./map-canvas";
+import { discoveryAreaLabels, type MapProblem } from "./map-canvas.types";
 
-const supportsGlass =
-  Platform.OS === "ios" &&
-  isGlassEffectAPIAvailable() &&
-  isLiquidGlassAvailable();
+const sheetEntrance = FadeInDown.duration(310).reduceMotion(
+  ReduceMotion.System,
+);
+const revealControls = FadeIn.duration(loadingMotion.contentFade).reduceMotion(
+  ReduceMotion.System,
+);
+const isOnline = () => onlineManager.isOnline();
+const isForeground = () => focusManager.isFocused();
+const serverActive = () => true;
 
 export function MapFoundation() {
-  const { colors, scheme, typography } = useAppTheme();
-  const { width, height, fontScale } = useWindowDimensions();
-  const insets = useSafeAreaInsets();
+  const { colors, typography } = useAppTheme();
+  const { width, fontScale } = useWindowDimensions();
   const focused = useIsFocused();
-  const previewOpen = usePathname().startsWith("/place-preview/");
-  const catalog = useMapCatalog();
-  const client = useQueryClient();
+  const online = useSyncExternalStore(
+    onlineManager.subscribe,
+    isOnline,
+    serverActive,
+  );
+  const foreground = useSyncExternalStore(
+    focusManager.subscribe,
+    isForeground,
+    serverActive,
+  );
+  const markMapSurface = useMapSurfaceReady();
+  const { screenReader } = useAccessibilityPreferences();
+  const catalog = useMapCatalog(true, focused && online && foreground);
   const [area, setArea] = useState("");
-  const [category, setCategory] = useState("beaches");
-  const discoverySheet = useRef<SheetControl>(null);
-  const [input, setInput] = useState("");
-  const [search, setSearch] = useState("");
-  const [listOnly, setListOnly] = useState(false);
-  const [pickingArea, setPickingArea] = useState(false);
-  const [discoveryIndex, setDiscoveryIndex] = useState(1);
-  const [toolbarHeight, setToolbarHeight] = useState(80);
-  const [reduceTransparency, setReduceTransparency] = useState(true);
-  const [editingSearch, setEditingSearch] = useState(false);
-  const [keyboardTop, setKeyboardTop] = useState<number>();
-  const [mapError, setMapError] = useState("");
+  const [arrived, setArrived] = useState("");
+  const [category, setCategory] = useState("");
+  const [height, setHeight] = useState(0);
+  const [toolbarHeight, setToolbarHeight] = useState(120);
+  const [sheetIndex, setSheetIndex] = useState<number>();
+  const [mapProblem, setMapProblem] = useState<MapProblem>();
+  const [mapReady, setMapReady] = useState(false);
   const [mapAttempt, setMapAttempt] = useState(0);
+  const rendererReady = useRef(false);
+  const wasOffline = useRef(false);
   const [location, setLocation] = useState<[number, number]>();
   const [locating, setLocating] = useState(false);
   const [locationMessage, setLocationMessage] = useState("");
   const locationRequest = useRef(0);
   const releaseLocation = useRef<(() => void) | null>(null);
-  const searchInput = useRef<ComponentRef<typeof TextInput>>(null);
-  const mapRoot = useRef<ComponentRef<typeof View>>(null);
-  const areaTarget = useRef<ComponentRef<typeof View>>(null);
-  const categoriesTarget = useRef<ComponentRef<typeof View>>(null);
-  const resultsTarget = useRef<ComponentRef<typeof View>>(null);
-  const [mapLayout, setMapLayout] = useState<LayoutRectangle>();
-  const mapHeight = mapLayout?.height ?? height;
-  const dockHeight =
-    discoveryIndex === 0
-      ? mapHeight - toolbarHeight - spacing.sm
-      : discoveryIndex === 1
-        ? mapHeight * 0.53
-        : 174;
-  const [tipMarker, setTipMarker] = useState<TipRect>();
-  const [tipAccepted, setTipAccepted] = useState(false);
-  const guide = useMapTips();
-  const { screenReader } = useAccessibilityPreferences();
-  const network = Network.useNetworkState();
-  const selectedArea = catalog.data?.areas.find((item) => item.slug === area);
-  const selectedCategory = catalog.data?.categories.find(
-    (item) => item.slug === category,
+  const areas = useMemo(
+    () =>
+      (catalog.data?.areas ?? []).filter(({ slug }) =>
+        Object.hasOwn(discoveryAreaLabels, slug),
+      ),
+    [catalog.data?.areas],
   );
-  const expected = area
-    ? catalog.data?.availability[area]?.[category]
-    : catalog.data?.categoryCounts?.[category];
-  const { premium, verifiedOwner } = useAccount();
-  const discoveryOwner = premium ? verifiedOwner : undefined;
-  const places = usePlaces(area, category, search, expected, discoveryOwner);
-  const awaitingSearch = input.trim() !== search;
-  const results = awaitingSearch
-    ? []
-    : [
-        ...new Map(
-          places.data?.pages
-            .flatMap((page) => page.data)
-            .map((place) => [place.id, place]) || [],
-        ).values(),
-      ];
-  const showResults = Boolean(category || input.trim());
-  const savedPlaces = useCollection("bucketlist", showResults && focused);
-  const savedActions = useCollectionAction();
-  const savedIds =
-    premium && !savedPlaces.isError && savedPlaces.data
-      ? new Set(savedPlaces.data.data.map((entry) => entry.place_id))
-      : undefined;
-  const compact = height < 600 || fontScale >= 1.5;
-  const mapVisible = !listOnly && !compact;
-  const showGlass = mapVisible && supportsGlass && !reduceTransparency;
-  const searching = Platform.OS !== "web" && editingSearch && showResults;
-  const categoryColumns = fontScale >= 1.5 ? 1 : 2;
-  const interactiveMap =
-    Platform.OS !== "web" &&
-    !isRunningInExpoGo() &&
-    Boolean(process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN?.startsWith("pk."));
-  const tipsBlocked =
-    !focused ||
-    previewOpen ||
-    editingSearch ||
-    keyboardTop !== undefined ||
-    locating ||
-    !!locationMessage ||
-    network.isConnected === false ||
-    catalog.isError ||
-    (showResults && places.isError) ||
-    mapError.startsWith("Map tiles");
-  const tipsReady = !tipsBlocked && !!catalog.data?.areas.length && guide.ready;
-  const anchoredTips = tipsReady && !screenReader && mapVisible && !!mapLayout;
-  const guideActive = !!guide.session && anchoredTips && !pickingArea;
-  useEffect(() => {
-    void mapTips.load();
+  const finishMap = useCallback(() => {
+    rendererReady.current = true;
+    setMapReady(true);
   }, []);
-  useEffect(() => {
-    if (tipsBlocked || !mapVisible || screenReader) mapTips.pause();
-  }, [mapVisible, screenReader, tipsBlocked]);
-  useEffect(() => {
-    if (!guide.replayRequested || !tipsReady) return;
-    if (!mapVisible || screenReader) mapTips.cancelReplay();
-    else if (anchoredTips) mapTips.start(true);
-  }, [
-    anchoredTips,
-    guide.replayRequested,
-    mapVisible,
-    screenReader,
-    tipsReady,
-  ]);
-  useFocusEffect(
-    useCallback(
-      () => () => {
-        mapTips.pause();
-        setTipMarker(undefined);
-        setTipAccepted(false);
-      },
-      [],
-    ),
+  const recoveringMap =
+    !mapReady && (mapProblem?.kind === "tiles" || mapAttempt > 0);
+  const failedCatalog = !catalog.data && catalog.isError;
+  const recoveringCatalog =
+    failedCatalog && mapCatalogRetryInterval(catalog.error) !== false;
+  const waitingForConnection =
+    !online && ((!mapReady && mapProblem?.kind !== "preview") || !catalog.data);
+  const selected = areas.find((entry) => entry.slug === area);
+  const sheetOpen = Boolean(
+    selected && (area === arrived || mapProblem || recoveringMap) && height > 0,
   );
+  const allCategories = catalog.data?.categories ?? [];
+  const unavailable = new Set(
+    allCategories
+      .filter(({ slug }) => !catalog.data?.availability[area]?.[slug])
+      .map(({ slug }) => slug),
+  );
+  const categories = allCategories.filter(({ slug }) => !unavailable.has(slug));
+  const { columns, tileWidth } = categoryGridLayout(width, fontScale);
+  const tileHeight = Math.max(118, tileWidth / 1.5);
+  const rows = Math.ceil(Math.min(4, allCategories.length) / columns);
+  const categoryGridHeight = rows
+    ? rows * tileHeight + (rows - 1) * spacing.sm + spacing.md
+    : 0;
+  const sheetTop = toolbarHeight + spacing.xl;
+  const collapsed = 124;
+  // Allow the category grid, header, and handle to fit at the opening detent.
+  const preferredSheetHeight = Math.max(
+    height * 0.51,
+    36 + 65 * fontScale + categoryGridHeight + 3 * spacing.sm,
+  );
+  const stops = sheetStops(height, sheetTop, collapsed, preferredSheetHeight);
+  const initialSheetIndex = stops[0] === stops[1] ? 0 : 1;
+  const fallbackControls = Boolean(
+    mapProblem ||
+    recoveringMap ||
+    waitingForConnection ||
+    screenReader ||
+    catalog.isPaused ||
+    failedCatalog ||
+    locationMessage,
+  );
+
   useEffect(() => {
-    if (!supportsGlass) return;
-    let active = true;
-    const subscription = AccessibilityInfo.addEventListener(
-      "reduceTransparencyChanged",
-      (value) => {
-        active = false;
-        setReduceTransparency(value);
-      },
-    );
-    void AccessibilityInfo.isReduceTransparencyEnabled()
-      .then((value) => {
-        if (active) setReduceTransparency(value);
-      })
-      .catch(() => {});
-    return () => {
-      active = false;
-      subscription.remove();
-    };
+    if (!online) {
+      wasOffline.current = true;
+      return;
+    }
+    if (!focused || !foreground || mapProblem?.kind !== "tiles") return;
+    // Give the live SDK a moment to resume. Remount only after a failed attempt.
+    const delay = wasOffline.current
+      ? 1000
+      : Math.min(30000, 1500 * 2 ** mapAttempt);
+    const retry = setTimeout(() => {
+      if (rendererReady.current || !isOnline() || !isForeground()) return;
+      wasOffline.current = false;
+      setMapProblem(undefined);
+      setMapAttempt((attempt) => attempt + 1);
+    }, delay);
+    return () => clearTimeout(retry);
+  }, [focused, foreground, mapAttempt, mapProblem?.kind, online]);
+
+  const chooseArea = useCallback((slug: string) => {
+    setArea(slug);
+    setCategory("");
+    setSheetIndex(undefined);
+    setLocationMessage("");
   }, []);
+  const closeArea = useCallback(() => {
+    setArea("");
+    setArrived("");
+    setCategory("");
+  }, []);
+
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(input.trim()), 300);
-    return () => clearTimeout(timer);
-  }, [input]);
-  useEffect(() => {
-    const show = Keyboard.addListener(
-      Platform.OS === "ios" ? "keyboardWillChangeFrame" : "keyboardDidShow",
-      (event) => {
-        if (searchInput.current?.isFocused())
-          setKeyboardTop(event.endCoordinates.screenY);
-      },
-    );
-    const hide = Keyboard.addListener("keyboardDidHide", () => {
-      searchInput.current?.blur();
-      setKeyboardTop(undefined);
+    if (!focused || !area || Platform.OS !== "android") return;
+    const listener = BackHandler.addEventListener("hardwareBackPress", () => {
+      closeArea();
+      return true;
     });
-    return () => {
-      show.remove();
-      hide.remove();
-    };
-  }, []);
+    return () => listener.remove();
+  }, [area, closeArea, focused]);
   useFocusEffect(
     useCallback(() => {
       return () => {
-        locationRequest.current += 1;
+        locationRequest.current++;
         releaseLocation.current?.();
         releaseLocation.current = null;
         setLocating(false);
       };
     }, []),
   );
-  useEffect(() => {
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") mapTips.pause();
-      // Android can report background while its permission dialog is open.
-      if (state === "background" && releaseLocation.current) {
-        locationRequest.current += 1;
-        releaseLocation.current();
-        releaseLocation.current = null;
-        setLocating(false);
-      }
-    });
-    return () => subscription.remove();
-  }, []);
-  useFocusEffect(
-    useCallback(() => {
-      const subscription = BackHandler.addEventListener(
-        "hardwareBackPress",
-        () => {
-          if (pickingArea) {
-            setPickingArea(false);
-            return true;
-          }
-          if (category || input) {
-            setCategory("");
-            setInput("");
-            setSearch("");
-            return true;
-          }
-          if (area) {
-            setArea("");
-            return true;
-          }
-          if (listOnly && !compact) {
-            setListOnly(false);
-            return true;
-          }
-          return false;
-        },
-      );
-      return () => subscription.remove();
-    }, [area, category, compact, input, listOnly, pickingArea]),
-  );
-  const chooseArea = useCallback((slug: string) => {
-    setArea(slug);
-    setPickingArea(false);
-    setCategory("");
-    setInput("");
-    setSearch("");
-    setLocationMessage("");
-    Keyboard.dismiss();
-  }, []);
-  const openPlace = useCallback(
-    (place: PlaceSummary) => {
-      Keyboard.dismiss();
-      rememberPlaceSummary(client, place, discoveryOwner);
-      router.navigate({
-        pathname: "/place-preview/[id]",
-        params: { id: place.id },
-      });
-    },
-    [client, discoveryOwner],
-  );
+
   async function locate() {
     if (locating) return;
     setLocating(true);
@@ -363,816 +254,241 @@ export function MapFoundation() {
       }
     }
   }
-  const categories =
-    catalog.data?.categories.filter(
-      (item) =>
-        !area || (catalog.data?.availability[area]?.[item.slug] ?? 0) > 0,
-    ) ?? [];
-  const hero =
-    categories.find((item) => item.slug === "islands") ?? categories[0];
-  const areaName = selectedArea?.name ?? "All Palawan";
-  const resultsTitle = input.trim()
-    ? selectedCategory
-      ? "Search in " + selectedCategory.name.toLowerCase()
-      : "Search results"
-    : selectedCategory
-      ? selectedCategory.name +
-        (selectedArea ? " in " + selectedArea.name.replace(/ City$/, "") : "")
-      : "Search results";
-  const notice =
-    network.isConnected === false
-      ? "You’re offline. Loaded places are still available."
-      : locationMessage || (mapVisible ? mapError : "");
-  const cardWidth = mapVisible
-    ? Math.min(216, Math.max(142, width * 0.44))
-    : width - 2 * spacing.page;
-  const categoryWidth =
-    (width - 2 * spacing.page - (categoryColumns - 1) * spacing.md) /
-    categoryColumns;
-
-  const availableTips = new Set<MapTip>();
-  if (guideActive) {
-    availableTips.add("area");
-    if (categories.length) availableTips.add("categories");
-    if (showResults && !searching && results.length)
-      availableTips.add("results");
-    if (
-      interactiveMap &&
-      tipMarker &&
-      mapLayout &&
-      visibleTarget(tipMarker, {
-        x: spacing.md,
-        y: toolbarHeight + spacing.sm,
-        width: mapLayout.width - 2 * spacing.md,
-        height: mapLayout.height - toolbarHeight - dockHeight - spacing.sm,
-      })
-    )
-      availableTips.add("marker");
-  }
-  const activeTip = guideActive
-    ? nextTutorialStep(mapGuide, guide.session?.seen ?? [], availableTips)
-    : undefined;
-  const observeMarker =
-    guideActive &&
-    interactiveMap &&
-    !mapError &&
-    !guide.session?.seen.includes("marker");
-  function acknowledge(key: MapTip) {
-    if (activeTip?.key === key) mapTips.acknowledge(key);
-  }
-  function openTips() {
-    setTipAccepted(true);
-    const unseenControl =
-      !guide.progress.seen.includes("area") ||
-      (categories.length > 0 && !guide.progress.seen.includes("categories")) ||
-      (showResults &&
-        results.length > 0 &&
-        !guide.progress.seen.includes("results")) ||
-      (interactiveMap && !mapError && !guide.progress.seen.includes("marker"));
-    if (
-      !anchoredTips ||
-      !unseenControl ||
-      !mapLayout ||
-      mapLayout.height - dockHeight - toolbarHeight < 160
-    ) {
-      router.push("/feature-tips");
-    } else mapTips.start();
-  }
-
-  function selectCategory(slug: string) {
-    acknowledge("categories");
-    setCategory(category === slug ? "" : slug);
-    setPickingArea(false);
-    Keyboard.dismiss();
-  }
-
-  function clearFilters() {
-    setCategory("");
-    setInput("");
-    setSearch("");
-    Keyboard.dismiss();
-  }
-
-  const categoryDock = (
-    <View ref={categoriesTarget} collapsable={false}>
-      <CategoryDock
-        categories={categories}
-        selected={category}
-        onSelect={selectCategory}
-      />
-    </View>
-  );
-
-  function renderResults() {
-    const shelf = mapVisible && !searching;
-    const loading = awaitingSearch || places.isFetching;
-    const emptyTitle =
-      awaitingSearch || places.isPending
-        ? places.isPaused
-          ? "Connect to find places"
-          : "Finding places…"
-        : places.isError
-          ? "Places couldn’t load"
-          : places.hasNextPage
-            ? "No places on this page"
-            : "No places found";
-    const paging = places.hasNextPage && !awaitingSearch;
-    return (
-      <>
-        <View
-          style={{
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-            paddingHorizontal: spacing.page,
-            paddingTop: searching ? spacing.xs : spacing.md,
-            paddingBottom: spacing.sm,
-          }}
-        >
-          <View style={{ flex: 1, gap: 2 }}>
-            <EditorialTitle
-              accessibilityRole="header"
-              size="section"
-              numberOfLines={shelf ? 1 : undefined}
-            >
-              {resultsTitle}
-            </EditorialTitle>
-            {!shelf && !loading && results.length > 0 && (
-              <Text style={{ ...typography.caption, color: colors.muted }}>
-                {results.length} {results.length === 1 ? "place" : "places"}{" "}
-                loaded
-              </Text>
-            )}
-          </View>
-          {shelf ? (
-            <View ref={resultsTarget} collapsable={false}>
-              <RoundAction
-                icon="chevron"
-                label="Expand results"
-                onPress={() => {
-                  acknowledge("results");
-                  setListOnly(true);
-                }}
-                color={colors.accent}
-              />
-            </View>
-          ) : !searching ? (
-            <Action
-              label="Clear filters"
-              variant="quiet"
-              onPress={clearFilters}
-              style={{ paddingHorizontal: spacing.sm, flexShrink: 1 }}
-            />
-          ) : null}
-        </View>
-        {premium && !!savedActions.error && (
-          <Text
-            accessibilityRole="alert"
-            style={{
-              ...typography.caption,
-              padding: spacing.md,
-              color: colors.danger,
-            }}
-          >
-            {savedActions.error}
-          </Text>
-        )}
-        <FlatList
-          key={area + ":" + category + ":" + search + ":" + shelf}
-          horizontal={shelf}
-          data={results}
-          keyExtractor={(item) => item.id}
-          keyboardShouldPersistTaps="handled"
-          keyboardDismissMode={searching ? "none" : "on-drag"}
-          initialNumToRender={shelf ? 4 : 6}
-          windowSize={5}
-          contentInsetAdjustmentBehavior="never"
-          showsHorizontalScrollIndicator={false}
-          style={shelf ? { flexGrow: 0 } : { flex: 1 }}
-          contentContainerStyle={{
-            paddingHorizontal: spacing.page,
-            paddingBottom: spacing.md,
-            gap: spacing.md,
-          }}
-          renderItem={({ item }) => (
-            <PlaceCard
-              place={item}
-              locked={item.vip_content && !premium}
-              width={searching ? width - 2 * spacing.page : cardWidth}
-              layout={searching ? "row" : shelf ? "shelf" : "feature"}
-              onPress={() => openPlace(item)}
-              action={
-                savedIds ? (
-                  <RoundAction
-                    label={
-                      savedIds.has(item.id)
-                        ? "Remove from Bucketlist"
-                        : "Add to Bucketlist"
-                    }
-                    icon={savedIds.has(item.id) ? "savedFilled" : "saved"}
-                    color={savedIds.has(item.id) ? colors.accent : colors.muted}
-                    busy={savedActions.busy === item.id}
-                    style={{ backgroundColor: colors.surface }}
-                    onPress={() =>
-                      void savedActions.change(item.id, [
-                        savedIds.has(item.id) ? "unsave" : "save",
-                      ])
-                    }
-                  />
-                ) : undefined
-              }
-            />
-          )}
-          ListEmptyComponent={
-            <View
-              style={shelf ? { width: width - 2 * spacing.page } : undefined}
-            >
-              <StatusPanel
-                title={emptyTitle}
-                loading={loading}
-                message={
-                  places.isError
-                    ? "Check your connection and try again."
-                    : loading
-                      ? undefined
-                      : paging
-                        ? "Load another page to keep exploring."
-                        : "Try a different search or category."
-                }
-                onRetry={
-                  places.isError ? () => void places.refetch() : undefined
-                }
-              />
-            </View>
-          }
-          ListFooterComponent={
-            paging || (places.isError && results.length > 0) ? (
-              <View
-                style={{
-                  gap: spacing.sm,
-                  justifyContent: "center",
-                  paddingVertical: spacing.sm,
-                  width: shelf ? 156 : undefined,
-                }}
-              >
-                {places.isError && results.length > 0 && (
-                  <Action
-                    label="Retry results"
-                    variant="secondary"
-                    onPress={() => void places.refetch()}
-                  />
-                )}
-                {paging && (
-                  <Action
-                    label="Load more"
-                    variant="secondary"
-                    busy={places.isFetching}
-                    onPress={() => void places.fetchNextPage()}
-                  />
-                )}
-              </View>
-            ) : undefined
-          }
-        />
-      </>
-    );
-  }
-
-  const areaControl = (
-    <View style={{ flexDirection: "row", alignItems: "center" }}>
-      <View ref={areaTarget} collapsable={false} style={{ flex: 1 }}>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={"Choose area, " + areaName}
-          accessibilityState={{ expanded: pickingArea }}
-          onPress={() => {
-            acknowledge("area");
-            Keyboard.dismiss();
-            setPickingArea(!pickingArea);
-          }}
-          style={({ pressed }) => ({
-            minHeight: 48,
-            flexDirection: "row",
-            alignItems: "center",
-            gap: spacing.sm,
-            paddingHorizontal: spacing.page,
-            paddingVertical: spacing.sm,
-            opacity: pressed ? 0.8 : 1,
-          })}
-        >
-          <Icon name="pin" color={colors.accent} size={17} />
-          <Text
-            style={{
-              ...typography.bodyEmphasis,
-              color: colors.text,
-              flex: 1,
-            }}
-          >
-            {areaName}
-          </Text>
-          <Icon
-            name={pickingArea ? "close" : "down"}
-            size={15}
-            color={colors.muted}
-          />
-        </Pressable>
-      </View>
-      {tipsReady &&
-        !pickingArea &&
-        !tipAccepted &&
-        !guide.session &&
-        guide.progress.state === "in-progress" && (
-          <Action
-            label="Map tips"
-            variant="quiet"
-            onPress={openTips}
-            style={{ paddingHorizontal: spacing.md }}
-          />
-        )}
-      {guideActive && !activeTip && (
-        <Action
-          label="End tips"
-          variant="quiet"
-          onPress={mapTips.pause}
-          style={{ paddingHorizontal: spacing.md }}
-        />
-      )}
-    </View>
-  );
-
-  const chrome = showGlass ? (
-    <GlassView
-      pointerEvents="none"
-      colorScheme={scheme}
-      style={[StyleSheet.absoluteFill, { borderRadius: radius.pill }]}
-    />
-  ) : null;
-  const chromeStyle = {
-    borderRadius: radius.pill,
-    backgroundColor: showGlass ? "transparent" : colors.surface,
-  } as const;
-
-  const toolbar = (
-    <View
-      pointerEvents="box-none"
-      onLayout={(event) => setToolbarHeight(event.nativeEvent.layout.height)}
-      style={{
-        paddingTop: insets.top + spacing.sm,
-        paddingHorizontal: spacing.page,
-        paddingBottom: spacing.sm,
-        gap: spacing.sm,
-      }}
-    >
-      {mapVisible && !editingSearch && (
-        <BrandHeader
-          inverted
-          actions={
-            <RoundAction
-              label="Open Profile"
-              icon="person"
-              color="#ffffff"
-              onPress={() => router.navigate("/profile")}
-            />
-          }
-        />
-      )}
-      <View
-        pointerEvents="box-none"
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
-      >
-        <View
-          style={[
-            chromeStyle,
-            {
-              flex: 1,
-              minHeight: 48,
-              flexDirection: "row",
-              alignItems: "center",
-              paddingLeft: spacing.md,
-              borderWidth: mapVisible ? 0 : StyleSheet.hairlineWidth,
-              borderColor: colors.line,
-            },
-            mapVisible && !showGlass && floating,
-          ]}
-        >
-          {chrome}
-          <Icon name="search" color={colors.muted} size={18} />
-          <TextInput
-            ref={searchInput}
-            accessibilityLabel="Search destinations"
-            placeholder={area ? "Search this area" : "Search Palawan"}
-            placeholderTextColor={colors.muted}
-            value={input}
-            maxLength={200}
-            returnKeyType="search"
-            onFocus={() => {
-              setPickingArea(false);
-              setEditingSearch(true);
-            }}
-            onBlur={() => setEditingSearch(false)}
-            onChangeText={(value) => {
-              setInput(value);
-              if (!value.trim()) setSearch("");
-            }}
-            onSubmitEditing={() => {
-              setSearch(input.trim());
-              Keyboard.dismiss();
-            }}
-            style={{
-              ...typography.body,
-              flex: 1,
-              minHeight: 48,
-              color: colors.text,
-              paddingHorizontal: spacing.sm,
-            }}
-          />
-          {!!input && (
-            <RoundAction
-              icon="close"
-              label="Clear search"
-              onPress={() => {
-                setInput("");
-                setSearch("");
-              }}
-            />
-          )}
-        </View>
-        {!compact && (
-          <View
-            style={[
-              chromeStyle,
-              { flexDirection: "row", alignItems: "center" },
-              mapVisible && !showGlass && floating,
-            ]}
-          >
-            {chrome}
-            <RoundAction
-              icon={mapVisible ? "list" : "map"}
-              label={mapVisible ? "Show list" : "Show map"}
-              onPress={() => {
-                Keyboard.dismiss();
-                setListOnly(mapVisible);
-                setPickingArea(false);
-              }}
-            />
-            {mapVisible && interactiveMap && (
-              <>
-                <View
-                  style={{
-                    height: 20,
-                    width: StyleSheet.hairlineWidth,
-                    backgroundColor: colors.line,
-                  }}
-                />
-                <RoundAction
-                  icon="location"
-                  label="My location"
-                  onPress={() => void locate()}
-                  busy={locating}
-                />
-              </>
-            )}
-          </View>
-        )}
-      </View>
-      {!!notice && (
-        <View
-          accessibilityLiveRegion="polite"
-          style={{
-            backgroundColor: colors.surface,
-            borderRadius: radius.control,
-            paddingHorizontal: spacing.md,
-            paddingVertical: spacing.sm,
-            gap: spacing.xs,
-          }}
-        >
-          <Text style={{ ...typography.caption, color: colors.muted }}>
-            {notice}
-          </Text>
-          {mapVisible &&
-            mapError.startsWith("Map tiles") &&
-            network.isConnected !== false && (
-              <Action
-                label="Retry map"
-                variant="quiet"
-                onPress={() => {
-                  setMapError("");
-                  setMapAttempt((value) => value + 1);
-                }}
-              />
-            )}
-        </View>
-      )}
-    </View>
-  );
-
-  const catalogStatus = !catalog.data && (
-    <StatusPanel
-      title={
-        catalog.isError
-          ? "Areas couldn’t load"
-          : catalog.isPaused
-            ? "Connect to explore"
-            : "Loading Palawan…"
-      }
-      loading={catalog.isFetching}
-      onRetry={catalog.isError ? () => void catalog.refetch() : undefined}
-    />
-  );
 
   return (
     <View
-      ref={mapRoot}
-      collapsable={false}
-      onLayout={(event) => setMapLayout(event.nativeEvent.layout)}
-      style={{
-        flex: 1,
-        backgroundColor: mapVisible ? brand.mapWater : colors.background,
-      }}
+      style={{ flex: 1, backgroundColor: brand.mapOcean }}
+      onLayout={(event) => setHeight(event.nativeEvent.layout.height)}
     >
-      {(focused || previewOpen) && (
-        <StatusBar style={mapVisible || scheme === "dark" ? "light" : "dark"} />
-      )}
-      <View
-        pointerEvents={mapVisible && !searching ? "auto" : "none"}
-        importantForAccessibility={
-          mapVisible && !searching ? "auto" : "no-hide-descendants"
+      {focused && <StatusBar style="light" />}
+      <MapCanvas
+        mapAttempt={mapAttempt}
+        areas={areas}
+        selectedArea={area}
+        onSelectArea={chooseArea}
+        onAreaArrival={setArrived}
+        onUnavailable={setMapProblem}
+        onReady={finishMap}
+        onSurfaceReady={markMapSurface}
+        visible={focused}
+        location={location}
+        overlayTop={toolbarHeight}
+        overlayBottom={
+          sheetOpen ? height - stops[sheetIndex ?? initialSheetIndex] : 0
         }
-        accessibilityElementsHidden={!mapVisible || searching}
-        style={{
-          position: "absolute",
-          top: 0,
-          left: 0,
-          right: 0,
-          bottom: 0,
-          opacity: mapVisible ? 1 : 0,
-        }}
-      >
-        <MapCanvas
-          key={mapAttempt}
-          areas={catalog.data?.areas ?? []}
-          selectedArea={area}
-          onSelectArea={(slug) => {
-            acknowledge("marker");
-            chooseArea(slug);
-          }}
-          onUnavailable={setMapError}
-          location={location}
-          visible={mapVisible}
-          overlayTop={toolbarHeight}
-          overlayBottom={
-            previewOpen ? Math.max(dockHeight, height * 0.41) : dockHeight
-          }
-          onTipMarker={observeMarker ? setTipMarker : undefined}
-        />
-      </View>
-      {toolbar}
-      {searching ? (
+        areaRevealHeight={height - stops[1]}
+      />
+      <BrandHeader
+        overPhoto
+        onLayout={(event) => setToolbarHeight(event.nativeEvent.layout.height)}
+      />
+      {!sheetOpen &&
+        (mapReady || mapProblem || recoveringMap || screenReader) && (
+          <Animated.View
+            entering={revealControls}
+            style={{
+              position: "absolute",
+              right: spacing.md,
+              ...(fallbackControls
+                ? { top: toolbarHeight + spacing.sm }
+                : { bottom: spacing.xxl + spacing.md }),
+              gap: spacing.sm,
+            }}
+          >
+            {!area && (
+              <RoundAction
+                icon="help"
+                label="Tips"
+                onPress={() => router.push("/feature-tips")}
+                style={{ backgroundColor: colors.surface }}
+              />
+            )}
+            {area ? (
+              <RoundAction
+                icon="close"
+                label="Return to Palawan"
+                onPress={closeArea}
+                style={{ backgroundColor: colors.surface }}
+              />
+            ) : Platform.OS !== "web" && mapReady ? (
+              <RoundAction
+                icon="location"
+                label="My location"
+                busy={locating}
+                onPress={() => void locate()}
+                style={{ backgroundColor: colors.surface }}
+              />
+            ) : null}
+          </Animated.View>
+        )}
+      {!sheetOpen && fallbackControls && (
         <View
           style={{
-            flex: 1,
-            maxHeight: Math.max(
-              0,
-              (keyboardTop ?? height * 0.58) - toolbarHeight - spacing.sm,
-            ),
-            backgroundColor: colors.background,
-            borderTopLeftRadius: radius.sheet,
-            borderTopRightRadius: radius.sheet,
+            position: "absolute",
+            bottom: spacing.xl,
+            left: spacing.md,
+            right: spacing.md,
+            gap: spacing.sm,
+            padding: spacing.md,
+            backgroundColor: colors.surface,
+            borderRadius: radius.card,
           }}
         >
-          {renderResults()}
+          {!!locationMessage && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ ...typography.caption, color: colors.text }}
+            >
+              {locationMessage}
+            </Text>
+          )}
+          {waitingForConnection || catalog.isPaused ? (
+            <StatusPanel
+              inset={false}
+              title="You’re offline"
+              message="The map will reconnect automatically."
+            />
+          ) : null}
+          {online && !catalog.isPaused && !catalog.data && (
+            <StatusPanel
+              inset={false}
+              title={
+                recoveringCatalog
+                  ? "Reconnecting map areas"
+                  : failedCatalog
+                    ? "Couldn’t load map areas"
+                    : "Loading map areas"
+              }
+              loading={catalog.isFetching}
+            />
+          )}
+          {online && recoveringMap && catalog.data && (
+            <StatusPanel
+              inset={false}
+              title="Reconnecting map"
+              loading={!mapProblem}
+            />
+          )}
+          {mapProblem?.kind === "preview" && catalog.data && (
+            <Text style={{ ...typography.caption, color: colors.muted }}>
+              {mapProblem.message}
+            </Text>
+          )}
+          {catalog.data && (screenReader || mapProblem || recoveringMap) && (
+            <>
+              <View
+                style={{
+                  flexDirection: "row",
+                  flexWrap: "wrap",
+                  gap: spacing.xs,
+                }}
+              >
+                {areas.map((entry) => (
+                  <Action
+                    key={entry.slug}
+                    label={entry.name}
+                    variant="secondary"
+                    onPress={() => {
+                      chooseArea(entry.slug);
+                      if (!mapReady) setArrived(entry.slug);
+                    }}
+                  />
+                ))}
+              </View>
+              <Action
+                label="Browse Destinations"
+                variant="quiet"
+                onPress={() => router.navigate("/destinations")}
+              />
+            </>
+          )}
         </View>
-      ) : mapVisible ? (
-        <View
-          pointerEvents={previewOpen ? "none" : "box-none"}
-          accessibilityElementsHidden={previewOpen}
-          importantForAccessibility={
-            previewOpen ? "no-hide-descendants" : "auto"
-          }
-          style={[StyleSheet.absoluteFill, { opacity: previewOpen ? 0 : 1 }]}
+      )}
+      {sheetOpen && selected && (
+        <Animated.View
+          entering={sheetEntrance}
+          pointerEvents="box-none"
+          style={StyleSheet.absoluteFill}
         >
           <SnapSheet
-            ref={discoverySheet}
-            height={mapHeight}
-            top={toolbarHeight + spacing.sm}
-            collapsed={174}
-            middle={mapHeight * 0.53}
-            initial={discoveryIndex}
-            label="Discovery sheet"
-            scroll={false}
-            onChange={setDiscoveryIndex}
+            key={area}
+            height={height}
+            top={sheetTop}
+            collapsed={collapsed}
+            middle={preferredSheetHeight}
+            initial={initialSheetIndex}
+            scrollAtMiddle
+            label={selected.name}
+            onChange={setSheetIndex}
+            scrollKey={category}
             header={
-              <View>
+              <View
+                style={{
+                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderColor: colors.line,
+                }}
+              >
                 <View
                   style={{
                     paddingHorizontal: spacing.page,
-                    paddingBottom: spacing.sm,
+                    flexDirection: "row",
+                    alignItems: "center",
+                    justifyContent: "space-between",
+                    gap: spacing.sm,
                   }}
                 >
-                  <EditorialTitle size="title" accessibilityRole="header">
-                    Explore Palawan
-                  </EditorialTitle>
+                  <View style={{ flex: 1 }}>
+                    <EditorialTitle size="section" accessibilityRole="header">
+                      {selected.name}
+                    </EditorialTitle>
+                  </View>
+                  <RoundAction
+                    icon="close"
+                    label={`Close ${selected.name}`}
+                    onPress={closeArea}
+                  />
                 </View>
-                {areaControl}
+                {!!category && !!categories.length && (
+                  <CategoryDock
+                    compact
+                    discovery
+                    filters
+                    categories={categories}
+                    selected={category}
+                    onSelect={(slug) =>
+                      setCategory((current) => (current === slug ? "" : slug))
+                    }
+                  />
+                )}
               </View>
             }
+            renderScroll={
+              category
+                ? (scroll) => (
+                    <DestinationFeed
+                      key={`${area}/${category}`}
+                      area={area}
+                      category={category}
+                      expected={catalog.data?.availability[area]?.[category]}
+                      scroll={scroll}
+                    />
+                  )
+                : undefined
+            }
           >
-            {pickingArea ? (
-              catalog.data ? (
-                <AreaPicker
-                  areas={catalog.data.areas}
-                  selected={area}
-                  onSelect={chooseArea}
-                />
-              ) : (
-                catalogStatus
-              )
-            ) : (
-              <>
-                {categories.length > 0 && categoryDock}
-                {showResults ? (
-                  renderResults()
-                ) : (
-                  <ScrollView
-                    contentContainerStyle={{
-                      padding: spacing.page,
-                      gap: spacing.md,
-                    }}
-                  >
-                    {catalogStatus}
-                    {categories.map((item) => (
-                      <Pressable
-                        key={item.slug}
-                        accessibilityRole="button"
-                        accessibilityLabel={"Browse " + item.name}
-                        onPress={() => selectCategory(item.slug)}
-                        style={({ pressed }) => ({
-                          opacity: pressed ? 0.8 : 1,
-                          borderRadius: radius.card,
-                          overflow: "hidden",
-                        })}
-                      >
-                        <PublicPhoto
-                          source={item.image}
-                          sourceAspectRatio={item.imageAspectRatio}
-                          label={item.name}
-                          width={width - 2 * spacing.page}
-                          aspectRatio={2.4}
-                        />
-                        <EditorialTitle
-                          size="card"
-                          style={{ paddingVertical: spacing.sm }}
-                        >
-                          {item.name}
-                        </EditorialTitle>
-                      </Pressable>
-                    ))}
-                  </ScrollView>
-                )}
-              </>
-            )}
-          </SnapSheet>
-        </View>
-      ) : (
-        <>
-          {areaControl}
-          {pickingArea ? (
-            catalog.data ? (
-              <AreaPicker
-                areas={catalog.data.areas}
-                selected={area}
-                onSelect={chooseArea}
+            {category ? null : categories.length ? (
+              <CategoryCards
+                categories={allCategories}
+                onSelect={setCategory}
+                unavailable={unavailable}
+                group
+                discovery
               />
             ) : (
-              catalogStatus
-            )
-          ) : showResults ? (
-            <>
-              {categories.length > 0 && (
-                <View style={{ marginHorizontal: spacing.md }}>
-                  {categoryDock}
-                </View>
-              )}
-              {renderResults()}
-            </>
-          ) : (
-            <ScrollView
-              contentInsetAdjustmentBehavior="never"
-              keyboardShouldPersistTaps="handled"
-              style={{ flex: 1 }}
-              contentContainerStyle={{
-                padding: spacing.page,
-                paddingTop: spacing.md,
-                paddingBottom: spacing.xl + insets.bottom,
-                gap: spacing.lg,
-              }}
-            >
-              <EditorialTitle size="display" accessibilityRole="header">
-                {selectedArea ? areaName : "Explore Palawan"}
-              </EditorialTitle>
-              {hero && !area && (
-                <Pressable
-                  accessibilityRole="button"
-                  accessibilityLabel={"Browse " + hero.name}
-                  onPress={() => selectCategory(hero.slug)}
-                  style={({ pressed }) => ({
-                    borderRadius: radius.card,
-                    backgroundColor: colors.surface,
-                    overflow: "hidden",
-                    opacity: pressed ? 0.84 : 1,
-                  })}
-                >
-                  <PublicPhoto
-                    source={hero.image}
-                    sourceAspectRatio={hero.imageAspectRatio}
-                    label={hero.name + " in Palawan"}
-                    width={width - 2 * spacing.page}
-                    aspectRatio={1.75}
-                  />
-                  <View
-                    style={{
-                      padding: spacing.md,
-                      flexDirection: "row",
-                      alignItems: "center",
-                      gap: spacing.sm,
-                    }}
-                  >
-                    <EditorialTitle size="section" style={{ flex: 1 }}>
-                      {hero.name}
-                    </EditorialTitle>
-                    <Icon name="chevron" color={colors.muted} size={18} />
-                  </View>
-                </Pressable>
-              )}
-              {catalogStatus}
-              {categories.length > 0 && (
-                <View style={{ gap: spacing.md }}>
-                  <EditorialTitle size="section" accessibilityRole="header">
-                    More to explore
-                  </EditorialTitle>
-                  <View
-                    style={{
-                      flexDirection: "row",
-                      flexWrap: "wrap",
-                      gap: spacing.md,
-                    }}
-                  >
-                    {categories
-                      .filter((item) => area || item.slug !== hero?.slug)
-                      .map((item) => (
-                        <Pressable
-                          key={item.slug}
-                          accessibilityRole="button"
-                          accessibilityLabel={"Browse " + item.name}
-                          onPress={() => selectCategory(item.slug)}
-                          style={({ pressed }) => ({
-                            width: categoryWidth,
-                            backgroundColor: colors.surface,
-                            borderRadius: radius.card,
-                            overflow: "hidden",
-                            opacity: pressed ? 0.78 : 1,
-                          })}
-                        >
-                          <PublicPhoto
-                            source={item.image}
-                            sourceAspectRatio={item.imageAspectRatio}
-                            label={item.name}
-                            width={categoryWidth}
-                            aspectRatio={1.6}
-                          />
-                          <View style={{ padding: spacing.md }}>
-                            <EditorialTitle size="card">
-                              {item.name}
-                            </EditorialTitle>
-                          </View>
-                        </Pressable>
-                      ))}
-                  </View>
-                </View>
-              )}
-            </ScrollView>
-          )}
-        </>
-      )}
-      {activeTip && mapLayout && (
-        <MapTipCard
-          key={activeTip.key}
-          step={activeTip}
-          root={mapRoot}
-          anchor={
-            activeTip.key === "area"
-              ? areaTarget
-              : activeTip.key === "categories"
-                ? categoriesTarget
-                : activeTip.key === "results"
-                  ? resultsTarget
-                  : undefined
-          }
-          marker={activeTip.key === "marker" ? tipMarker : undefined}
-          layout={mapLayout}
-          toolbar={toolbarHeight}
-          dock={dockHeight}
-        />
+              <StatusPanel title="No destinations in this area yet" />
+            )}
+          </SnapSheet>
+        </Animated.View>
       )}
     </View>
   );

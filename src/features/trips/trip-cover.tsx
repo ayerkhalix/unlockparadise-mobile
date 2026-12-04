@@ -8,7 +8,7 @@ import Animated, {
   type SharedValue,
 } from "react-native-reanimated";
 import type { TripSummary } from "@/lib/api/trips";
-import { TripPhoto } from "./trip-photo";
+import { isTripPhotoSource, TripPhoto } from "./trip-photo";
 
 function CoverFrame({
   source,
@@ -40,7 +40,9 @@ function CoverFrame({
         size={size}
         aspectRatio={aspectRatio}
         label={label}
+        priority={incoming ? "low" : "normal"}
         onDisplay={() => report(source, true)}
+        fallbackIcon="trips"
       />
     </Animated.View>
   );
@@ -63,7 +65,7 @@ export function TripCover({
     ...(trip.image ? [trip.image] : []),
   ]) {
     const path = source.split("?")[0];
-    if (/^\/api\/media\/[a-f0-9-]{36}\/$/i.test(path) && !unique.has(path))
+    if (isTripPhotoSource(source) && !unique.has(path))
       unique.set(path, source);
   }
   const images = [...unique.values()];

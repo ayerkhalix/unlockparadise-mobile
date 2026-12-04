@@ -1,8 +1,9 @@
 import { useEffect, useRef, useState } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import { router } from "expo-router";
-import { Alert, Pressable, ScrollView, Text, View } from "react-native";
+import { Pressable, ScrollView, Text, View } from "react-native";
 import { Action } from "@/components/action";
+import { useAppDialog } from "@/components/app-dialog";
 import { StatusPanel } from "@/components/status-panel";
 import { ApiError } from "@/lib/api/client";
 import { api, useAccount } from "@/lib/query/provider";
@@ -83,7 +84,10 @@ export function useTravelerWrite() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
   useEffect(() => () => controller.current?.abort(), [owner]);
-  async function write(base: TravelPreference | null, next: TravelAnswers) {
+  async function write(
+    base: TravelPreference | null,
+    next: TravelAnswers | "skip",
+  ) {
     if (!owner || controller.current) return false;
     const request = new AbortController();
     controller.current = request;
@@ -97,10 +101,11 @@ export function useTravelerWrite() {
         next,
         request.signal,
       );
+      if (!saved) throw new Error("Missing saved traveler preferences.");
       await client.cancelQueries({ queryKey: travelerKey(owner), exact: true });
       if (request.signal.aborted) return false;
       client.setQueryData(travelerKey(owner), saved);
-      return true;
+      return saved;
     } catch (reason) {
       if (!request.signal.aborted) {
         setError(
@@ -117,7 +122,7 @@ export function useTravelerWrite() {
       if (!request.signal.aborted) setBusy(false);
     }
   }
-  return { write, busy, error };
+  return { write, busy, error, clearError: () => setError("") };
 }
 
 function TravelerForm({
@@ -127,6 +132,7 @@ function TravelerForm({
   base: TravelPreference | null;
   current: TravelPreference | null;
 }) {
+  const showDialog = useAppDialog();
   const { colors, typography } = useAppTheme();
   const [draft, setDraft] = useState<TravelAnswers>(base ?? emptyTravelAnswers);
   const [version, setVersion] = useState(base?.version ?? 0);
@@ -192,7 +198,7 @@ function TravelerForm({
           label="Reload preferences"
           variant="secondary"
           onPress={() =>
-            Alert.alert(
+            showDialog(
               "Discard this draft?",
               "Reload your latest traveler preferences.",
               [

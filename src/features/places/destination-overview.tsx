@@ -25,6 +25,7 @@ import {
 } from "@/lib/media/destination-guide";
 import type { GuideLine } from "@/lib/media/guide-text";
 import { guideSurface, motion, radius, spacing, useAppTheme } from "@/theme";
+import { assetIcon, transportIcon } from "./travel-icons";
 
 const scenery: Record<GuideCategory, { art: number; icon: IconName }> = {
   "mountain-hikes": {
@@ -85,12 +86,6 @@ const introTransition = LinearTransition.duration(motion.reveal).reduceMotion(
 );
 
 type OpenLink = (url: string) => void;
-
-function transportIcon(value: string): IconName {
-  if (/^boat$/i.test(value)) return "islands";
-  if (/^hike$/i.test(value)) return "hike";
-  return /\b(?:car|motorcycle|4x4)\b/i.test(value) ? "transport" : "compass";
-}
 
 function GuideRow({
   item,
@@ -333,16 +328,18 @@ export function DestinationOverview({
   place,
   detail,
   category,
+  display,
 }: {
   place: PlaceSummary;
   detail?: PlaceDetail["place_details"];
   category?: GuideCategory;
+  display?: Record<string, boolean>;
 }) {
   const { typography, surface, styles } = useGuideStyles();
   const { width, fontScale } = useWindowDimensions();
   const guide = useMemo(
-    () => destinationGuide(place, detail, category),
-    [place, detail, category],
+    () => destinationGuide(place, detail, category, display),
+    [place, detail, category, display],
   );
   const [linkError, setLinkError] = useState(false);
   const art = category ? scenery[category] : undefined;
@@ -397,43 +394,43 @@ export function DestinationOverview({
           </View>
         </View>
       )}
-      <QuickFacts facts={guide.facts} openLink={openLink} />
-      {(guide.visit.length > 0 || guide.notes.length > 0) && (
-        <View style={styles.visit}>
-          <View style={styles.visitHeader}>
-            <EditorialTitle
-              accessibilityRole="header"
-              size="card"
-              color={surface.ink}
-            >
-              Before you go
-            </EditorialTitle>
+      <QuickFacts
+        facts={guide.facts.filter((fact) => !isTravelFact(fact)).slice(0, 4)}
+        openLink={openLink}
+      />
+      {[
+        ["Opening hours", detail?.guide_facts?.hours],
+        [
+          "Weekday crowd",
+          display?.weekdays_crowd === false ? undefined : detail?.weekday_crowd,
+        ],
+        [
+          "Weekend crowd",
+          display?.weekends_crowd === false ? undefined : detail?.weekend_crowd,
+        ],
+      ]
+        .filter(([, value]) => value?.trim())
+        .map(([label, value]) => (
+          <View key={label} style={{ gap: spacing.xs }}>
+            <Text style={{ ...typography.labelStrong, color: surface.ink }}>
+              {label}
+            </Text>
+            <Text style={{ ...typography.body, color: surface.muted }}>
+              {value}
+            </Text>
           </View>
-          <View style={styles.visitContent}>
-            {guide.visit.map((item, index) => (
-              <View key={index} style={index > 0 && styles.divider}>
-                <GuideRow
-                  item={item}
-                  icon={
-                    item.kind === "transport"
-                      ? transportIcon(item.text)
-                      : visitIcons[item.kind]
-                  }
-                  displayText={savedMapAction(item)}
-                  openLink={openLink}
-                />
-              </View>
-            ))}
-            {guide.notes.length > 0 && (
-              <View
-                style={[styles.notes, guide.visit.length > 0 && styles.divider]}
-              >
-                <GuideParagraphs lines={guide.notes} openLink={openLink} />
-              </View>
-            )}
-          </View>
-        </View>
-      )}
+        ))}
+      {guide.facts
+        .filter((fact) => !isTravelFact(fact))
+        .slice(4)
+        .map((item, index) => (
+          <GuideRow
+            key={index}
+            item={item}
+            icon={factIcons[item.kind]}
+            openLink={openLink}
+          />
+        ))}
       {guide.credits.map((item, index) => (
         <GuideRow key={index} item={item} icon="person" openLink={openLink} />
       ))}
@@ -458,13 +455,13 @@ export function DestinationOverview({
                 <GuideRow
                   key={index}
                   item={item}
-                  icon={art?.icon ?? "star"}
+                  icon={assetIcon(item.text, art?.icon ?? "star")}
                   openLink={openLink}
                 />
               ) : (
                 <View key={index} style={styles.highlight}>
                   <Icon
-                    name={art?.icon ?? "star"}
+                    name={assetIcon(item.text, art?.icon ?? "star")}
                     color={surface.accent}
                     size={17}
                   />
@@ -538,11 +535,6 @@ function makeStyles(surface: (typeof guideSurface)[keyof typeof guideSurface]) {
       borderRadius: radius.card,
       overflow: "hidden",
     },
-    visitHeader: {
-      backgroundColor: surface.raised,
-      paddingHorizontal: spacing.md,
-      paddingVertical: spacing.sm,
-    },
     visitContent: { paddingHorizontal: spacing.md },
     divider: {
       borderTopColor: surface.line,
@@ -607,6 +599,73 @@ const themedStyles = {
   light: makeStyles(guideSurface.light),
   dark: makeStyles(guideSurface.dark),
 };
+
+function isTravelFact(fact: GuideFact) {
+  return fact.kind === "travel" || fact.kind === "transport";
+}
+
+export function DestinationTravelNotes({
+  place,
+  detail,
+  category,
+  display,
+}: {
+  place: PlaceSummary;
+  detail: PlaceDetail["place_details"];
+  category?: GuideCategory;
+  display?: Record<string, boolean>;
+}) {
+  const { typography, surface, styles } = useGuideStyles();
+  const [linkError, setLinkError] = useState(false);
+  const guide = useMemo(
+    () => destinationGuide(place, detail, category, display),
+    [place, detail, category, display],
+  );
+  const facts = guide.facts.filter(isTravelFact);
+  if (!facts.length && !guide.visit.length && !guide.notes.length) return null;
+  function openLink(url: string) {
+    setLinkError(false);
+    void Linking.openURL(url).catch(() => setLinkError(true));
+  }
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <QuickFacts facts={facts} openLink={openLink} />
+      {(guide.visit.length > 0 || guide.notes.length > 0) && (
+        <View style={[styles.visit, styles.visitContent]}>
+          {guide.visit.map((item, index) => (
+            <View key={index} style={index > 0 && styles.divider}>
+              <GuideRow
+                item={item}
+                icon={
+                  item.kind === "transport"
+                    ? transportIcon(item.text)
+                    : visitIcons[item.kind]
+                }
+                displayText={savedMapAction(item)}
+                openLink={openLink}
+              />
+            </View>
+          ))}
+          {guide.notes.length > 0 && (
+            <View
+              style={[styles.notes, guide.visit.length > 0 && styles.divider]}
+            >
+              <GuideParagraphs lines={guide.notes} openLink={openLink} />
+            </View>
+          )}
+        </View>
+      )}
+      {linkError && (
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typography.caption, color: surface.danger }}
+        >
+          This link couldn’t open.
+        </Text>
+      )}
+    </View>
+  );
+}
 
 function useGuideStyles() {
   const { scheme, typography } = useAppTheme();

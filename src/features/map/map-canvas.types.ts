@@ -1,13 +1,27 @@
 import type { MapMetadata } from "@/lib/api/contracts";
-import type { TipRect } from "@/lib/tutorial/placement";
+
+export const discoveryAreaLabels: Record<string, string> = {
+  "ppc-north": "Puerto North",
+  "ppc-south": "Puerto South",
+  "puerto-princesa": "Puerto Princesa City",
+  "el-nido": "El Nido",
+};
+
+export type MapProblem =
+  { kind: "tiles" } | { kind: "preview"; message: string };
+
 export type MapCanvasProps = {
+  mapAttempt: number;
   areas: MapMetadata["areas"];
   selectedArea: string;
   onSelectArea: (slug: string) => void;
-  onUnavailable: (reason: string) => void;
+  onAreaArrival: (slug: string) => void;
+  onUnavailable: (problem?: MapProblem) => void;
+  onReady: () => void;
+  onSurfaceReady: () => void;
   location?: [number, number];
   visible: boolean;
   overlayTop: number;
   overlayBottom: number;
-  onTipMarker?: (marker: TipRect | undefined) => void;
+  areaRevealHeight: number;
 };

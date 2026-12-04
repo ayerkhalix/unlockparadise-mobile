@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { router } from "expo-router";
 import { z } from "zod";
+import { updateDisplayName } from "@/lib/api/account";
 import { ApiError } from "@/lib/api/client";
 import { getTraveler } from "@/lib/api/traveler";
 import { supabase } from "@/lib/auth/supabase";
@@ -23,6 +25,32 @@ export function useTraveler(enabled = true) {
     enabled: !!owner && enabled,
     queryFn: ({ signal }) => getTraveler(api, owner!, signal),
   });
+}
+
+export function useTravelerDiscoveryPrompt(ready: boolean) {
+  const { identity, verifiedOwner } = useAccount();
+  const traveler = useTraveler(ready);
+  const prompted = useRef<string | undefined>(undefined);
+  const owner = identity?.id;
+  const shouldOpen =
+    ready &&
+    owner &&
+    owner === verifiedOwner &&
+    traveler.isSuccess &&
+    !traveler.isFetching &&
+    !traveler.isPaused &&
+    traveler.data?.status === "pending";
+
+  useEffect(() => {
+    if (!owner) {
+      prompted.current = undefined;
+      return;
+    }
+    if (shouldOpen && prompted.current !== owner) {
+      prompted.current = owner;
+      router.push("/traveler-discovery");
+    }
+  }, [owner, shouldOpen]);
 }
 
 export function useProfilePhoto(enabled = true) {
@@ -48,20 +76,15 @@ export function useProfilePhoto(enabled = true) {
   });
 }
 
-const changed = z.object({
-  data: z.object({
-    display_name: z.string(),
-    featured_place_id: z.uuid().nullable(),
-  }),
-});
 const uploaded = z.object({ message: z.string() });
 export function useProfileWrite() {
-  const { verifiedOwner: owner, premium } = useAccount();
+  const { verifiedOwner: owner } = useAccount();
   const client = useQueryClient();
   const active = useRef<AbortController | null>(null);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState("");
-  useEffect(() => () => active.current?.abort(), [owner, premium]);
+  const identityKey = ["account", owner, "identity"] as const;
+  useEffect(() => () => active.current?.abort(), [owner]);
 
   async function update<T>(
     action: (owner: string, signal: AbortSignal) => Promise<T>,
@@ -92,13 +115,10 @@ export function useProfileWrite() {
   return {
     busy,
     error,
-    save: (fields: {
-      display_name?: string;
-      featured_place_id?: string | null;
-    }) =>
+    save: ({ display_name }: { display_name: string }) =>
       update(
-        (id, signal) => api.patch("/api/v1/me/", changed, fields, id, signal),
-        ["account", owner, "identity"],
+        (id, signal) => updateDisplayName(api, id, display_name, signal),
+        identityKey,
       ),
     upload: (body: FormData) =>
       update(

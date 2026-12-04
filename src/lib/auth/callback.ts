@@ -1,4 +1,4 @@
-export const developmentCallback = "unlockparadise://auth/callback";
+export const googleCallbackUrl = "unlockparadise://auth/callback";
 
 export type AuthCallback = {
   nonce: string;
@@ -8,7 +8,7 @@ export type AuthCallback = {
 
 export function parseAuthCallback(value: string): AuthCallback | null {
   if (
-    !value.startsWith(developmentCallback + "?") ||
+    !value.startsWith(googleCallbackUrl + "?") ||
     value.length > 8192 ||
     /[\\\u0000-\u001f]/.test(value)
   )

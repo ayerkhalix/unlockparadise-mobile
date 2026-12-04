@@ -1,4 +1,9 @@
-import { PlaceScreen } from "@/features/places/place-screen";
+import { Redirect, useLocalSearchParams } from "expo-router";
 export default function PlacePreview() {
-  return <PlaceScreen preview />;
+  const { id } = useLocalSearchParams<{ id: string }>();
+  return id ? (
+    <Redirect href={{ pathname: "/place/[id]", params: { id } }} />
+  ) : (
+    <Redirect href="/destinations" />
+  );
 }

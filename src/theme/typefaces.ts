@@ -32,8 +32,8 @@ function makeTypography(loaded: boolean) {
     heading,
     wordmark: {
       ...face("UnlockQuicksandMedium", "500"),
-      fontSize: 19,
-      lineHeight: 24,
+      fontSize: 18,
+      lineHeight: 27,
     },
     title: { ...heading, fontSize: 28, lineHeight: 34 },
     section: { ...heading, fontSize: 21, lineHeight: 28 },

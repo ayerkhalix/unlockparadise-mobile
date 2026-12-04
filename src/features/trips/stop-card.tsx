@@ -1,17 +1,14 @@
 import { Pressable, Text, TextInput, View } from "react-native";
+import { type ReactNode } from "react";
 import { router } from "expo-router";
-import Animated, {
-  useAnimatedStyle,
-  useSharedValue,
-} from "react-native-reanimated";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
+import { Icon } from "@/components/icon";
 import type { StopDraft, TripStop } from "@/lib/api/trips";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { visitTime } from "./model";
 import { TimeEditor } from "./time-editor";
 import { TripPhoto } from "./trip-photo";
-import { StopHandle } from "./stop-handle";
 
 export type StopEditor = { id: string; kind: "note" | "time" };
 
@@ -23,6 +20,7 @@ export function StopCard({
   edit,
   change,
   onEditDay,
+  dragHandle,
   menu,
 }: {
   stop: TripStop;
@@ -32,10 +30,10 @@ export function StopCard({
   edit?: (editor?: StopEditor) => void;
   change?: (changes: Partial<StopDraft>) => void;
   onEditDay?: () => void;
+  dragHandle?: ReactNode;
   menu?: {
     disabled: boolean;
     onPress: () => void;
-    onDrag?: (distance: number) => void;
   };
 }) {
   const { colors, typography } = useAppTheme();
@@ -44,11 +42,6 @@ export function StopCard({
     .filter(Boolean)
     .join(" · ");
   const editing = editor?.id === stop.id ? editor.kind : undefined;
-  const translation = useSharedValue(0);
-  const dragStyle = useAnimatedStyle(() => ({
-    transform: [{ translateY: translation.value }],
-    opacity: translation.value ? 0.86 : 1,
-  }));
 
   return (
     <View style={{ flexDirection: "row", gap: spacing.md }}>
@@ -83,26 +76,34 @@ export function StopCard({
         </View>
       </View>
       <View style={{ flex: 1, gap: spacing.sm }}>
-        <Text
+        <View
           style={{
-            ...typography.label,
-            color: colors.text,
-            fontVariant: ["tabular-nums"],
+            flexDirection: "row",
+            alignItems: "center",
+            justifyContent: "space-between",
+            gap: spacing.sm,
           }}
         >
-          {visitTime(stop)}
-        </Text>
-        <Animated.View
-          style={[
-            {
-              backgroundColor: colors.surface,
-              borderRadius: radius.card,
-              borderCurve: "continuous",
-              padding: spacing.md,
-              gap: spacing.sm,
-            },
-            dragStyle,
-          ]}
+          <Text
+            style={{
+              ...typography.label,
+              color: colors.text,
+              fontVariant: ["tabular-nums"],
+              flexShrink: 1,
+            }}
+          >
+            {visitTime(stop)}
+          </Text>
+          {dragHandle}
+        </View>
+        <View
+          style={{
+            backgroundColor: colors.surface,
+            borderRadius: radius.card,
+            borderCurve: "continuous",
+            padding: spacing.md,
+            gap: spacing.sm,
+          }}
         >
           <View
             style={{
@@ -154,7 +155,21 @@ export function StopCard({
               )}
             </View>
             {menu && (
-              <StopHandle title={title} translation={translation} {...menu} />
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={`Stop actions for ${title}`}
+                disabled={menu.disabled}
+                onPress={menu.onPress}
+                style={({ pressed }) => ({
+                  width: 44,
+                  height: 44,
+                  alignItems: "center",
+                  justifyContent: "center",
+                  opacity: pressed ? 0.65 : 1,
+                })}
+              >
+                <Icon name="more" size={18} color={colors.muted} />
+              </Pressable>
             )}
           </View>
           {overlapping && (
@@ -201,15 +216,7 @@ export function StopCard({
               }}
             >
               {editing ? (
-                <Action
-                  label={
-                    editing === "note"
-                      ? "Close note editor"
-                      : "Close time editor"
-                  }
-                  variant="quiet"
-                  onPress={() => edit()}
-                />
+                <Action label="Done" variant="quiet" onPress={() => edit()} />
               ) : (
                 <>
                   <Action
@@ -237,7 +244,7 @@ export function StopCard({
               onPress={onEditDay}
             />
           )}
-        </Animated.View>
+        </View>
       </View>
     </View>
   );

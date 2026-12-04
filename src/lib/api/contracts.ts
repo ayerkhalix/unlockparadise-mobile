@@ -17,6 +17,7 @@ export const mapMetadataSchema = z.object({
       name: z.string(),
       slug: z.string(),
       image: z.string(),
+      displayOrder: z.number().int().optional(),
       imageAspectRatio: z.number().optional(),
     }),
   ),
@@ -26,6 +27,9 @@ export const mapMetadataSchema = z.object({
   ),
   categoryCounts: z
     .record(z.string(), z.number().int().nonnegative())
+    .optional(),
+  capabilities: z
+    .object({ nearby_discovery: z.boolean().optional() })
     .optional(),
 });
 export type MapMetadata = z.infer<typeof mapMetadataSchema>;

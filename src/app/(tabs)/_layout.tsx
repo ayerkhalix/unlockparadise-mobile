@@ -1,63 +1,134 @@
-import { NativeTabs } from "expo-router/native-tabs";
-import { isLiquidGlassAvailable } from "expo-glass-effect";
-import { DynamicColorIOS, Platform } from "react-native";
-import { palette, useAppTheme } from "@/theme";
+import { Tabs, useIsFocused, useSegments } from "expo-router";
+import { useEffect } from "react";
+import { StyleSheet, Text, View, type ColorValue } from "react-native";
+import Animated, { useAnimatedStyle } from "react-native-reanimated";
+import { Icon, type IconName } from "@/components/icon";
+import { ProfileAvatar } from "@/features/profile/avatar";
+import { useBucketlistFlight } from "@/features/saved/bucketlist-flight";
+import { radius, useAppTheme } from "@/theme";
+
+const tabs = [
+  { name: "(map)", title: "Map", icon: "compass" },
+  { name: "destinations", title: "Browse", icon: "photos" },
+  { name: "trips", title: "Itineraries", icon: "trips" },
+  { name: "saved", title: "Bucketlist", icon: "bucket" },
+  { name: "profile", title: "Profile", icon: "avatar" },
+] satisfies {
+  name: string;
+  title: string;
+  icon: IconName | "avatar";
+}[];
+
 export default function TabsLayout() {
   const { colors, typography } = useAppTheme();
-  const systemGlass = Platform.OS === "ios" && isLiquidGlassAvailable();
-  const tint = systemGlass
-    ? DynamicColorIOS({
-        light: palette.light.accent,
-        dark: palette.dark.accent,
-      })
-    : colors.accent;
-  const inactive = systemGlass
-    ? DynamicColorIOS({ light: palette.light.muted, dark: palette.dark.muted })
-    : colors.muted;
+  const focused = useIsFocused();
+  const segments = useSegments();
+  const compactLabels = segments[0] === "(tabs)" && segments[1] !== "(map)";
+  const { target, setTargetVisible, pulse } = useBucketlistFlight();
+  useEffect(() => {
+    setTargetVisible(focused);
+    return () => {
+      setTargetVisible(false);
+    };
+  }, [focused, setTargetVisible]);
+  const pulseStyle = useAnimatedStyle(() => ({
+    transform: [{ scale: pulse.get() }],
+  }));
   return (
-    <NativeTabs
-      tintColor={tint}
-      iconColor={{ default: inactive, selected: tint }}
-      labelStyle={{
-        default: { color: inactive, fontFamily: typography.caption.fontFamily },
-        selected: { color: tint, fontFamily: typography.caption.fontFamily },
-      }}
-      labelVisibilityMode="labeled"
-      backgroundColor={colors.surface}
-      disableTransparentOnScrollEdge
-      indicatorColor={colors.raised}
-    >
-      <NativeTabs.Trigger name="(map)">
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "safari", selected: "safari.fill" }}
-          md="explore"
-        />
-        <NativeTabs.Trigger.Label>Map</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="trips">
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "suitcase", selected: "suitcase.fill" }}
-          md="luggage"
-        />
-        <NativeTabs.Trigger.Label>Trips</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="saved">
-        <NativeTabs.Trigger.Icon
-          sf={{ default: "bookmark", selected: "bookmark.fill" }}
-          md="bookmark"
-        />
-        <NativeTabs.Trigger.Label>Saved</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-      <NativeTabs.Trigger name="profile">
-        <NativeTabs.Trigger.Icon
-          sf={{
-            default: "person.crop.circle",
-            selected: "person.crop.circle.fill",
-          }}
-          md="person"
-        />
-        <NativeTabs.Trigger.Label>Profile</NativeTabs.Trigger.Label>
-      </NativeTabs.Trigger>
-    </NativeTabs>
+    <>
+      <Tabs
+        screenOptions={{
+          headerShown: false,
+          animation: "none",
+          tabBarHideOnKeyboard: true,
+          tabBarLabelPosition: "below-icon",
+          tabBarActiveTintColor: colors.accent,
+          tabBarInactiveTintColor: colors.muted,
+          tabBarLabelStyle: {
+            fontFamily: typography.caption.fontFamily,
+            fontSize: 10,
+          },
+          tabBarStyle: {
+            backgroundColor: colors.surface,
+            borderTopColor: colors.line,
+            borderTopWidth: StyleSheet.hairlineWidth,
+          },
+          tabBarIconStyle: { width: 42, height: 28 },
+        }}
+      >
+        {tabs.map(({ name, title, icon }) => (
+          <Tabs.Screen
+            key={name}
+            name={name}
+            options={{
+              title,
+              ...(compactLabels && {
+                tabBarAccessibilityLabel: title,
+                tabBarItemStyle: { paddingHorizontal: 1 },
+                tabBarLabel: ({
+                  color,
+                  focused,
+                }: {
+                  color: ColorValue | null;
+                  focused: boolean;
+                }) => (
+                  <Text
+                    numberOfLines={1}
+                    adjustsFontSizeToFit
+                    minimumFontScale={0.7}
+                    maxFontSizeMultiplier={1.3}
+                    style={{
+                      ...(focused ? typography.label : typography.caption),
+                      color: color ?? colors.muted,
+                      fontSize: 11,
+                      lineHeight: 14,
+                      includeFontPadding: false,
+                      maxWidth: "100%",
+                    }}
+                  >
+                    {title}
+                  </Text>
+                ),
+              }),
+              tabBarIcon: ({ focused }) => (
+                <View
+                  accessible={false}
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={{
+                    width: 42,
+                    minHeight: 28,
+                    alignItems: "center",
+                    justifyContent: "center",
+                    borderRadius: radius.pill,
+                    backgroundColor: focused ? colors.raised : "transparent",
+                  }}
+                >
+                  {icon === "avatar" ? (
+                    <ProfileAvatar size={25} />
+                  ) : icon === "bucket" ? (
+                    <View ref={target} collapsable={false}>
+                      <Animated.View style={pulseStyle}>
+                        <Icon
+                          name="bucket"
+                          size={20}
+                          color={focused ? colors.accent : colors.muted}
+                        />
+                      </Animated.View>
+                    </View>
+                  ) : (
+                    <Icon
+                      name={icon}
+                      size={20}
+                      color={focused ? colors.accent : colors.muted}
+                    />
+                  )}
+                </View>
+              ),
+            }}
+          />
+        ))}
+      </Tabs>
+    </>
   );
 }

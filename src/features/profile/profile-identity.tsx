@@ -8,10 +8,8 @@ import Animated, {
   useSharedValue,
   withTiming,
 } from "react-native-reanimated";
-import { Icon } from "@/components/icon";
 import { interestLabels, type TravelerInterest } from "@/lib/api/traveler";
 import { radius, spacing, useAppTheme } from "@/theme";
-import { travelerMotifIcons } from "@/theme/traveler-badges";
 import { TravelerIdentityBadge } from "./traveler-identity-badge";
 
 export function ProfileIdentity({
@@ -43,6 +41,7 @@ export function ProfileIdentity({
     <View>
       <TravelerIdentityBadge
         interests={interests}
+        compact
         expanded={shown}
         disclosureProgress={progress}
         onToggle={
@@ -67,40 +66,28 @@ export function ProfileIdentity({
               right: 0,
               flexDirection: "row",
               flexWrap: "wrap",
-              gap: spacing.sm,
-              paddingTop: spacing.md,
+              gap: spacing.xs,
+              paddingTop: spacing.sm,
               paddingBottom: spacing.xs,
             }}
           >
             {interests.map((key) => (
-              <View
+              <Text
                 key={key}
                 style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.xs,
-                  paddingHorizontal: spacing.sm,
-                  paddingVertical: 6,
+                  ...typography.caption,
+                  color: colors.text,
                   backgroundColor: colors.raised,
                   borderRadius: radius.pill,
-                  maxWidth: "100%",
+                  overflow: "hidden",
+                  paddingHorizontal: spacing.sm,
+                  paddingVertical: spacing.xs,
+                  fontSize: 12,
+                  lineHeight: 17,
                 }}
               >
-                <Icon
-                  name={travelerMotifIcons[key]}
-                  size={14}
-                  color={colors.accent}
-                />
-                <Text
-                  style={{
-                    ...typography.caption,
-                    color: colors.text,
-                    flexShrink: 1,
-                  }}
-                >
-                  {interestLabels[key]}
-                </Text>
-              </View>
+                {interestLabels[key]}
+              </Text>
             ))}
           </View>
         </Animated.View>

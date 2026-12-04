@@ -1,9 +1,4 @@
-import { useSyncExternalStore } from "react";
-import {
-  createTutorialController,
-  type TutorialGuide,
-} from "@/lib/tutorial/controller";
-import Storage from "@/lib/startup/settings-storage";
+import type { TutorialGuide } from "@/lib/tutorial/controller";
 
 export type MapTip = "area" | "categories" | "marker" | "results";
 export const mapGuide: TutorialGuide<MapTip> = {
@@ -12,32 +7,22 @@ export const mapGuide: TutorialGuide<MapTip> = {
     {
       key: "area",
       title: "Choose an area",
-      text: "Use the area selector to narrow the map and places to one part of Palawan.",
+      text: "Tap El Nido, Puerto North, Puerto Princesa City, or Puerto South on the map to explore that area.",
     },
     {
       key: "categories",
       title: "Browse by category",
-      text: "Tap a category to see places nearby. Swipe the category row for more.",
+      text: "Scroll down through the categories and tap one to see places in that area.",
     },
     {
       key: "marker",
-      title: "Select a map marker",
-      text: "Tap a visible area marker to center the map and browse that area.",
+      title: "Return to the island view",
+      text: "Close Explore Palawan to return to your previous view of the map.",
     },
     {
       key: "results",
-      title: "Expand the results",
-      text: "Tap Expand results for the full list. Open a place and drag the preview handle up on mobile.",
+      title: "Browse destinations",
+      text: "Open Destinations to browse by area and category. Scroll down for more places, or tap the photo count to change pictures.",
     },
   ],
 };
-export const mapTips = createTutorialController(mapGuide, Storage);
-const initial = mapTips.getSnapshot();
-
-export function useMapTips() {
-  return useSyncExternalStore(
-    mapTips.subscribe,
-    mapTips.getSnapshot,
-    () => initial,
-  );
-}

@@ -54,31 +54,40 @@ export function ProfileSettings() {
         Settings
       </EditorialTitle>
       <AccountPanel key={identity?.id ?? "guest"} />
-      {verifiedOwner && (
-        <View style={{ gap: spacing.sm }}>
-          <Action
-            label="Account settings"
-            variant="secondary"
-            align="leading"
-            trailingIcon="chevron"
-            onPress={() => router.push("/account-settings")}
-          />
-          <Action
-            label="Traveler preferences"
-            variant="secondary"
-            align="leading"
-            trailingIcon="chevron"
-            onPress={() => router.push("/traveler-preferences")}
-          />
-          <Action
-            label="Membership details"
-            variant="secondary"
-            align="leading"
-            trailingIcon="chevron"
-            onPress={() => router.push("/membership-details")}
-          />
-        </View>
-      )}
+      <View style={{ gap: spacing.sm }}>
+        {verifiedOwner && (
+          <>
+            <Action
+              label="Account settings"
+              variant="secondary"
+              align="leading"
+              trailingIcon="chevron"
+              onPress={() => router.push("/account-settings")}
+            />
+            <Action
+              label="Traveler Identity quiz"
+              variant="secondary"
+              align="leading"
+              trailingIcon="chevron"
+              onPress={() => router.push("/traveler-discovery")}
+            />
+            <Action
+              label="Traveler preferences"
+              variant="secondary"
+              align="leading"
+              trailingIcon="chevron"
+              onPress={() => router.push("/traveler-preferences")}
+            />
+          </>
+        )}
+        <Action
+          label={verifiedOwner ? "Membership details" : "Membership plans"}
+          variant="secondary"
+          align="leading"
+          trailingIcon="chevron"
+          onPress={() => router.push("/membership-details")}
+        />
+      </View>
       <View style={{ gap: spacing.sm }}>
         <Text accessibilityRole="header" style={heading}>
           Appearance

@@ -1,13 +1,14 @@
 import {
-  ActivityIndicator,
   Pressable,
   Text,
   View,
+  type GestureResponderEvent,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
-import { useAppTheme, spacing, radius } from "@/theme";
+import { useAppTheme, palette, spacing, radius } from "@/theme";
 import { Icon, type IconName } from "./icon";
+import { ParadiseCompass, useDelayedLoading } from "./paradise-compass";
 export function Action({
   label,
   onPress,
@@ -19,27 +20,42 @@ export function Action({
   trailingIcon,
   align = "center",
   displayLabel,
+  compact = false,
+  tone,
 }: {
   label: string;
-  onPress: () => void;
+  onPress: (event: GestureResponderEvent) => void;
   busy?: boolean;
   disabled?: boolean;
   selected?: boolean;
-  variant?: "primary" | "secondary" | "quiet";
+  variant?: "primary" | "secondary" | "quiet" | "danger";
   style?: StyleProp<ViewStyle>;
   trailingIcon?: IconName;
   align?: "center" | "leading";
   displayLabel?: string;
+  compact?: boolean;
+  tone?: "photo";
 }) {
-  const { colors, typography } = useAppTheme();
-  const ink = variant === "primary" ? colors.onAction : colors.accent;
+  const { colors: themeColors, typography } = useAppTheme();
+  const photo = tone === "photo";
+  const colors = photo ? palette.dark : themeColors;
+  const showLoading = useDelayedLoading(busy);
+  const ink =
+    variant === "primary"
+      ? colors.onAction
+      : variant === "danger"
+        ? colors.danger
+        : photo && variant === "secondary"
+          ? colors.text
+          : colors.accent;
   const filled = variant === "primary";
-  const outlined = variant === "secondary";
+  const outlined = variant === "secondary" || variant === "danger";
   return (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ disabled: busy || disabled, busy, selected }}
+      hitSlop={compact ? 2 : undefined}
       disabled={busy || disabled}
       onPress={onPress}
       style={({ pressed }) => [
@@ -48,15 +64,23 @@ export function Action({
             ? colors.action
             : pressed || selected
               ? colors.raised
-              : outlined
+              : outlined && !photo
                 ? colors.surface
                 : "transparent",
           borderWidth: outlined ? 1 : 0,
-          borderColor: selected ? colors.accent : colors.line,
+          borderColor: selected
+            ? colors.accent
+            : photo
+              ? colors.muted
+              : colors.line,
           opacity: disabled || busy ? 0.6 : filled && pressed ? 0.82 : 1,
-          minHeight: 48,
-          paddingVertical: spacing.sm,
-          paddingHorizontal: filled ? spacing.page : spacing.md,
+          minHeight: compact ? 44 : 48,
+          paddingVertical: compact ? spacing.xs : spacing.sm,
+          paddingHorizontal: compact
+            ? spacing.md
+            : filled
+              ? spacing.page
+              : spacing.md,
           borderRadius: radius.control,
           borderCurve: "continuous",
           justifyContent: "center",
@@ -72,14 +96,14 @@ export function Action({
           flexDirection: "row",
           alignItems: "center",
           justifyContent: align === "leading" ? "space-between" : "center",
-          gap: spacing.sm,
-          opacity: busy ? 0 : 1,
+          gap: compact ? spacing.xs : spacing.sm,
+          opacity: showLoading ? 0 : 1,
           width: align === "leading" ? "100%" : undefined,
         }}
       >
         <Text
           style={{
-            ...typography.label,
+            ...(compact ? typography.captionStrong : typography.label),
             color: ink,
             flexShrink: 1,
             textAlign: align === "leading" ? "left" : "center",
@@ -87,11 +111,13 @@ export function Action({
         >
           {displayLabel ?? label}
         </Text>
-        {trailingIcon && <Icon name={trailingIcon} color={ink} size={18} />}
+        {trailingIcon && (
+          <Icon name={trailingIcon} color={ink} size={compact ? 16 : 18} />
+        )}
       </View>
-      {busy && (
+      {showLoading && (
         <View style={{ position: "absolute" }}>
-          <ActivityIndicator color={ink} />
+          <ParadiseCompass immediate size="small" color={ink} />
         </View>
       )}
     </Pressable>

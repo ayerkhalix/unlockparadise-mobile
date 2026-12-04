@@ -1,10 +1,10 @@
-import { Text, View, useWindowDimensions } from "react-native";
+import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
 import type { Trip } from "@/lib/api/trips";
 import { EditorialTitle } from "@/components/editorial-title";
 import { PhotoShade } from "@/components/photo-shade";
 import { TripPhoto } from "./trip-photo";
 import { tripDates } from "./model";
-import { radius, spacing, useAppTheme } from "@/theme";
+import { brand, spacing, useAppTheme } from "@/theme";
 
 export function TripBanner({ trip }: { trip: Trip }) {
   const { width } = useWindowDimensions();
@@ -13,10 +13,10 @@ export function TripBanner({ trip }: { trip: Trip }) {
   return (
     <View
       style={{
-        borderRadius: radius.sheet,
         overflow: "hidden",
-        backgroundColor: colors.raised,
-        minHeight: image ? 168 : undefined,
+        backgroundColor: image ? brand.photoInk : colors.raised,
+        minHeight: image ? 152 : undefined,
+        justifyContent: "flex-end",
       }}
     >
       {image && (
@@ -25,24 +25,25 @@ export function TripBanner({ trip }: { trip: Trip }) {
             source={image}
             label={trip.title}
             size={width - 2 * spacing.page}
-            aspectRatio={2.1}
+            style={[
+              StyleSheet.absoluteFill,
+              { height: "100%", backgroundColor: brand.photoInk },
+            ]}
+            fallbackColor={brand.photoPanel}
           />
           <PhotoShade />
         </>
       )}
       <View
         style={{
-          position: image ? "absolute" : "relative",
-          bottom: image ? 0 : undefined,
-          left: 0,
-          right: 0,
-          padding: spacing.page,
-          gap: spacing.sm,
+          paddingHorizontal: spacing.page,
+          paddingVertical: spacing.md + spacing.xs,
+          gap: spacing.xs,
         }}
       >
         <EditorialTitle
           size="title"
-          color={image ? "#ffffff" : colors.text}
+          color={image ? brand.photoPanel : colors.text}
           accessibilityRole="header"
         >
           {trip.title}
@@ -50,7 +51,7 @@ export function TripBanner({ trip }: { trip: Trip }) {
         <Text
           style={{
             ...typography.caption,
-            color: image ? "#ffffff" : colors.muted,
+            color: image ? brand.photoPanel : colors.muted,
           }}
         >
           {[trip.areas?.name, tripDates(trip.start_date, trip.end_date)]

@@ -3,7 +3,6 @@ import type { Trip } from "@/lib/api/trips";
 import { itineraryDocument, itineraryPrintHtml } from "./model";
 
 export async function exportTrip(trip: Trip, signal: AbortSignal) {
-  const content = itineraryDocument(trip);
   const modules = await Promise.all([
     import("expo-print"),
     import("expo-sharing"),
@@ -11,12 +10,15 @@ export async function exportTrip(trip: Trip, signal: AbortSignal) {
   if (signal.aborted) return;
   if (!modules || !(await modules[1].isAvailableAsync())) {
     if (!signal.aborted)
-      await Share.share({ title: trip.title, message: content });
+      await Share.share({
+        title: trip.title,
+        message: itineraryDocument(trip),
+      });
     return;
   }
   const [{ printToFileAsync }, sharing] = modules;
   const { uri } = await printToFileAsync({
-    html: itineraryPrintHtml(content),
+    html: itineraryPrintHtml(trip),
   });
   const { File } = await import("expo-file-system");
   try {

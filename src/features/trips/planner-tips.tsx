@@ -19,12 +19,12 @@ export const plannerGuide: TutorialGuide<PlannerStep> = {
     {
       key: "create",
       title: "Start an itinerary",
-      text: "Choose one area and set travel dates or a flexible number of days.",
+      text: "Choose an area and set travel dates or a flexible number of days. Use Trip notes for a description or reminders for the whole itinerary.",
     },
     {
       key: "destination",
       title: "Find your next stop",
-      text: "Search by name or explore categories in your itinerary’s area.",
+      text: "Choose multiple destinations, then use My route to find the most efficient order to visit them.",
     },
     {
       key: "day",
@@ -51,7 +51,7 @@ export const plannerGuide: TutorialGuide<PlannerStep> = {
 export const plannerTips = createTutorialController(plannerGuide, Storage);
 const initial = plannerTips.getSnapshot();
 
-export function usePlannerHelp(available: PlannerStep[], blocked = false) {
+export function usePlannerHelp(available: PlannerStep[]) {
   const guide = useSyncExternalStore(
     plannerTips.subscribe,
     plannerTips.getSnapshot,
@@ -90,12 +90,7 @@ export function usePlannerHelp(available: PlannerStep[], blocked = false) {
     if (focused && (!foreground || screenReader)) plannerTips.pause();
   }, [focused, foreground, screenReader]);
   const eligible =
-    focused &&
-    foreground &&
-    !screenReader &&
-    !keyboard &&
-    !blocked &&
-    available.length > 0;
+    focused && foreground && !screenReader && !keyboard && available.length > 0;
   const step =
     eligible && guide.session
       ? nextTutorialStep(plannerGuide, guide.session.seen, new Set(available))
@@ -105,7 +100,7 @@ export function usePlannerHelp(available: PlannerStep[], blocked = false) {
     action:
       eligible && guide.ready ? (
         <Action
-          label={guide.session ? "Close planner tips" : "Planner tips"}
+          label={guide.session ? "Close planning help" : "Planning help"}
           variant="quiet"
           onPress={() =>
             guide.session

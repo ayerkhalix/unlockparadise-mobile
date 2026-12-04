@@ -11,9 +11,19 @@ import Animated, {
 } from "react-native-reanimated";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
-import { brand, radius, spacing, tutorialMotion, useAppTheme } from "@/theme";
+import { PhotoShade } from "@/components/photo-shade";
+import {
+  brand,
+  palette,
+  radius,
+  spacing,
+  tutorialMotion,
+  useAppTheme,
+} from "@/theme";
 
-const islandPhoto = require("../../../assets/welcome/palawan-islands.webp");
+const cowrie = require("../../../assets/welcome/palawan-islands.webp");
+const calampinay = require("../../../assets/feature-previews/calampinay-river-lagoon.webp");
+const canigaran = require("../../../assets/feature-previews/canigaran-beach.webp");
 const outline = require("../../../assets/brand/palawan.svg");
 const lengths = [
   tutorialMotion.discover,
@@ -21,10 +31,11 @@ const lengths = [
   tutorialMotion.plan,
 ];
 
-function DemoPhoto({ size }: { size: number }) {
+function DemoPhoto({ size, source }: { size: number; source: number }) {
   return (
     <Image
-      source={islandPhoto}
+      source={source}
+      accessible={false}
       style={{ width: size, height: size, borderRadius: radius.control }}
       contentFit="cover"
     />
@@ -118,14 +129,38 @@ export function WelcomeArt({
         style={[frame, { backgroundColor: brand.mapWater }]}
         accessible
         accessibilityRole="image"
-        accessibilityLabel="Outrigger boats off a white-sand Palawan island"
+        accessibilityLabel="Cowrie Island, Puerto Princesa City. Outrigger boats off a white-sand beach."
       >
         <Image
-          source={islandPhoto}
+          source={cowrie}
+          accessible={false}
           style={StyleSheet.absoluteFill}
           contentFit="cover"
           contentPosition={{ top: "42%", left: "50%" }}
         />
+        <PhotoShade caption />
+        <View
+          style={{
+            position: "absolute",
+            bottom: spacing.md,
+            left: spacing.md,
+            right: spacing.md,
+          }}
+        >
+          <EditorialTitle
+            size="section"
+            maxFontSizeMultiplier={1.3}
+            style={{ color: palette.dark.text }}
+          >
+            Cowrie Island
+          </EditorialTitle>
+          <Text
+            maxFontSizeMultiplier={1.3}
+            style={{ ...typography.caption, color: palette.dark.muted }}
+          >
+            Puerto Princesa City · Islands
+          </Text>
+        </View>
       </View>
     );
 
@@ -135,7 +170,7 @@ export function WelcomeArt({
         style={[frame, { backgroundColor: brand.mapWater }]}
         accessible
         accessibilityRole="image"
-        accessibilityLabel="An El Nido area marker opens a photo preview on the Palawan map"
+        accessibilityLabel="An El Nido area marker reveals Calampinay River Lagoon, a destination in the Rivers category."
       >
         {!hidden && (
           <>
@@ -206,12 +241,17 @@ export function WelcomeArt({
                 }}
               >
                 <Animated.View style={photo}>
-                  <DemoPhoto size={thumbnail} />
+                  <DemoPhoto size={thumbnail} source={calampinay} />
                 </Animated.View>
                 <View style={{ flex: 1 }}>
-                  <EditorialTitle size="card">Island shore</EditorialTitle>
-                  <Text style={{ ...typography.caption, color: colors.muted }}>
-                    Palawan · Islands
+                  <EditorialTitle size="card" maxFontSizeMultiplier={1.25}>
+                    Calampinay River Lagoon
+                  </EditorialTitle>
+                  <Text
+                    maxFontSizeMultiplier={1.25}
+                    style={{ ...typography.caption, color: colors.muted }}
+                  >
+                    El Nido · Rivers
                   </Text>
                 </View>
               </View>
@@ -234,7 +274,7 @@ export function WelcomeArt({
       ]}
       accessible
       accessibilityRole="image"
-      accessibilityLabel="Sample island saved to a list, then organized into a day with a scheduled visit and a flexible stop"
+      accessibilityLabel="Sample Bucketlist and itinerary. Canigaran Beach is saved, then scheduled for 9 AM with Cowrie Island as a flexible stop."
     >
       {!hidden && (
         <>
@@ -248,11 +288,16 @@ export function WelcomeArt({
               backgroundColor: colors.surface,
             }}
           >
-            <DemoPhoto size={thumbnail} />
+            <DemoPhoto size={thumbnail} source={canigaran} />
             <View style={{ flex: 1 }}>
-              <EditorialTitle size="card">Island shore</EditorialTitle>
-              <Text style={{ ...typography.caption, color: colors.muted }}>
-                Preview
+              <EditorialTitle size="card" maxFontSizeMultiplier={1.25}>
+                Canigaran Beach
+              </EditorialTitle>
+              <Text
+                maxFontSizeMultiplier={1.25}
+                style={{ ...typography.caption, color: colors.muted }}
+              >
+                Bucketlist example
               </Text>
             </View>
             <View
@@ -297,15 +342,24 @@ export function WelcomeArt({
               schedule,
             ]}
           >
-            <Text style={{ ...typography.label, color: colors.accent }}>
-              Day 1 · Schedule
+            <Text
+              maxFontSizeMultiplier={1.25}
+              style={{ ...typography.label, color: colors.accent }}
+            >
+              Day 1 · Puerto Princesa City
             </Text>
-            <Text style={{ ...typography.label, color: colors.text }}>
-              Island shore · 9:00 AM
+            <Text
+              maxFontSizeMultiplier={1.25}
+              style={{ ...typography.label, color: colors.text }}
+            >
+              9:00 AM · Canigaran Beach
             </Text>
-            {height >= 220 && (
-              <Text style={{ ...typography.caption, color: colors.muted }}>
-                Coffee stop · Flexible visit
+            {height >= 205 && (
+              <Text
+                maxFontSizeMultiplier={1.25}
+                style={{ ...typography.caption, color: colors.muted }}
+              >
+                Flexible · Cowrie Island
               </Text>
             )}
           </Animated.View>

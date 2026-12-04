@@ -49,6 +49,7 @@ const tripSchema = z
     end_date: date,
     area_id: tripIdSchema.nullish(),
     notes: z.string().optional(),
+    capabilities: z.object({ reorder_days: z.boolean().optional() }).optional(),
     areas: z
       .object({
         name: z.string(),
@@ -118,6 +119,17 @@ export type Trip = z.infer<typeof tripSchema>;
 export type TripStop = z.infer<typeof stopSchema>;
 export type StopDraft = z.infer<typeof stopDraftSchema>;
 export type TripSummary = z.infer<typeof librarySchema>["data"][number];
+
+export function includesStop(trip: Trip, day: string, place: string) {
+  return trip.items.some(
+    (item) =>
+      item.day_id === day && (item.place_id ?? item.place?.id) === place,
+  );
+}
+
+export function existingStopDay(trip: Trip, place: string) {
+  return trip.itinerary_days.find(({ id }) => includesStop(trip, id, place));
+}
 type TripApi = Pick<ReturnType<typeof createApiClient>, "get" | "patch">;
 type TripWriter = Pick<ReturnType<typeof createApiClient>, "write">;
 
@@ -138,10 +150,12 @@ export function tripDuration(start: string | null, end: string | null) {
   return days >= 1 && days <= 60 ? days : null;
 }
 
+export const tripNotesLimit = 5000;
+
 export const tripSettings = z
   .object({
     title: z.string().trim().min(1).max(120),
-    notes: z.string().max(5000),
+    notes: z.string().max(tripNotesLimit),
     area_id: tripIdSchema.optional(),
     start_date: date,
     end_date: date,
@@ -161,6 +175,7 @@ const placeResult = z.object({
   image: z.string().nullable(),
   accessibility: z.array(z.string()).nullish(),
   assets: z.array(z.string()).nullish(),
+  travelMinutes: z.number().nonnegative().nullish(),
 });
 
 const areas = z.object({
@@ -173,7 +188,24 @@ export type TripMutation =
   | { action: "update"; payload: TripSettings }
   | { action: "add_day"; payload: Record<string, never> }
   | { action: "delete_day"; payload: { day_id: string } }
-  | { action: "add"; payload: { day_id: string; place_id: string } }
+  | { action: "reorder_days"; payload: { day_ids: string[] } }
+  | {
+      action: "add";
+      payload: {
+        day_id: string;
+        place_id: string;
+        start_time?: string | null;
+        end_time?: string | null;
+      };
+    }
+  | {
+      action: "restore";
+      payload: StopDraft & {
+        day_id: string;
+        place_id: string;
+        position: number;
+      };
+    }
   | { action: "move"; payload: { day_id: string; item_id: string } }
   | { action: "remove"; payload: { item_id: string } }
   | { action: "reorder"; payload: { day_id: string; item_ids: string[] } };
@@ -249,6 +281,79 @@ export async function changeTrip(
   );
   if (result.version <= trip.version)
     throw new ApiError(409, "The service did not confirm this change.");
+  if (
+    change.action === "reorder_days" &&
+    (result.itinerary_days.length !== change.payload.day_ids.length ||
+      result.itinerary_days.some(
+        ({ id, day_number }) => change.payload.day_ids[day_number - 1] !== id,
+      ))
+  )
+    throw new ApiError(
+      409,
+      "The service did not confirm the day order. Reload and try again.",
+    );
+  return result;
+}
+
+export async function addTripStop(
+  api: TripApi,
+  owner: string,
+  trip: Trip,
+  day: string,
+  place: string,
+  draft: StopDraft,
+  signal?: AbortSignal,
+) {
+  const { notes, start_time, end_time } = stopDraftSchema.parse(draft);
+  const existing = existingStopDay(trip, place);
+  if (existing)
+    throw new ApiError(
+      409,
+      `This destination is already on Day ${existing.day_number}.`,
+    );
+  if (!trip.itinerary_days.some(({ id }) => id === day))
+    throw new ApiError(409, "This day is unavailable. Reload and try again.");
+  const stop = {
+    day_id: day,
+    place_id: tripIdSchema.parse(place),
+    start_time,
+    end_time,
+  };
+  const result = await changeTrip(
+    api,
+    owner,
+    trip,
+    notes.trim()
+      ? {
+          // Restore uses the canonical add operation and sets the note in
+          // the same owner- and version-checked transaction.
+          action: "restore",
+          payload: {
+            ...stop,
+            notes,
+            position: Math.min(
+              49,
+              trip.items.filter(({ day_id }) => day_id === day).length,
+            ),
+          },
+        }
+      : { action: "add", payload: stop },
+    signal,
+  );
+  const saved = result.items.find(
+    (item) =>
+      item.day_id === day && (item.place_id ?? item.place?.id) === place,
+  );
+  if (
+    !saved ||
+    saved.start_time !== start_time ||
+    saved.end_time !== end_time ||
+    saved.notes !== (notes.trim() ? notes : "")
+  )
+    throw new ApiError(
+      409,
+      "The service did not confirm the stop details. Reload and try again.",
+    );
   return result;
 }
 

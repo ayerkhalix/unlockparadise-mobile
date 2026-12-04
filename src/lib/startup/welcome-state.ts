@@ -50,10 +50,12 @@ export function createWelcomeStore(storage: TutorialStorage, timeout = 1200) {
     record?: WelcomeRecord;
     ready: boolean;
     replay: boolean;
+    entryOffered: boolean;
     pendingRoute?: string;
   } = {
     ready: false,
     replay: false,
+    entryOffered: false,
   };
   let linked = false;
   let loadPromise: Promise<void> | undefined;
@@ -63,18 +65,19 @@ export function createWelcomeStore(storage: TutorialStorage, timeout = 1200) {
     snapshot = state;
     listeners.forEach((listen) => listen());
   };
-  function commit(record: WelcomeRecord) {
-    publish({ ...snapshot, record });
+  function commit(record: WelcomeRecord, entryOffered = false) {
+    publish({ ...snapshot, record, entryOffered });
     writes = writes
       .then(() => storage.setItem(key, JSON.stringify(record)))
       .catch(() => {});
   }
   function defer(pendingRoute?: string) {
     linked = true;
-    if (snapshot.replay || pendingRoute)
+    if (snapshot.replay || snapshot.entryOffered || pendingRoute)
       publish({
         ...snapshot,
         replay: false,
+        entryOffered: false,
         pendingRoute: pendingRoute ?? snapshot.pendingRoute,
       });
     if (snapshot.record && welcomePending(snapshot.record))
@@ -105,7 +108,13 @@ export function createWelcomeStore(storage: TutorialStorage, timeout = 1200) {
     advance(slide: WelcomeRecord["slide"], action: WelcomeAction) {
       const record = snapshot.record;
       if (!record || !welcomePending(record) || record.slide !== slide) return;
-      commit(nextWelcome(record, action));
+      const next = nextWelcome(record, action);
+      commit(next, next.state === "completed");
+    },
+    dismissEntry() {
+      if (!snapshot.entryOffered) return false;
+      publish({ ...snapshot, entryOffered: false });
+      return true;
     },
     defer,
     takePendingRoute(route: string) {

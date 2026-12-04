@@ -1,8 +1,8 @@
 import { useState } from "react";
-import { Linking, Text, View } from "react-native";
+import { Linking, Platform, Text, View } from "react-native";
 import { Action } from "@/components/action";
 import { config } from "@/lib/api/config";
-import { spacing, useAppTheme } from "@/theme";
+import { palette, spacing, useAppTheme } from "@/theme";
 
 type Destination =
   | "/about/"
@@ -10,8 +10,12 @@ type Destination =
   | "/privacy-policy/"
   | "/terms/"
   | "/refunds/"
+  | "/checkout/"
+  | `/checkout/?plan=${string}`
+  | "/join/"
   | "/merch/"
   | "/merch/cart/"
+  | `/merch/products/${string}/`
   | "account-deletion-help"
   | "membership-help";
 
@@ -20,12 +24,19 @@ const support = "support@unlockparadise.ph";
 export function WebsiteAction({
   label,
   destination,
+  variant = "secondary",
+  tone,
 }: {
   label: string;
   destination: Destination;
+  variant?: "primary" | "secondary";
+  tone?: "photo";
 }) {
   const { colors, typography } = useAppTheme();
   const [error, setError] = useState(false);
+  const [opening, setOpening] = useState(false);
+  const checkout = destination.startsWith("/checkout/");
+  if (checkout && Platform.OS !== "web") return null;
   const subject =
     destination === "account-deletion-help"
       ? "Account deletion request"
@@ -37,19 +48,31 @@ export function WebsiteAction({
     <View style={{ gap: spacing.xs }}>
       <Action
         label={label}
-        variant="secondary"
-        align="leading"
-        trailingIcon="chevron"
-        onPress={() => {
+        variant={variant}
+        tone={tone}
+        busy={opening}
+        align={variant === "primary" ? "center" : "leading"}
+        trailingIcon={checkout ? "external" : "chevron"}
+        onPress={async () => {
           setError(false);
-          void Linking.openURL(href).catch(() => setError(true));
+          setOpening(true);
+          try {
+            await Linking.openURL(href);
+          } catch {
+            setError(true);
+          } finally {
+            setOpening(false);
+          }
         }}
       />
       {error && (
         <Text
           accessibilityRole="alert"
           selectable
-          style={{ ...typography.body, color: colors.danger }}
+          style={{
+            ...typography.body,
+            color: tone === "photo" ? palette.dark.danger : colors.danger,
+          }}
         >
           {destination.startsWith("/")
             ? "The website couldn’t open. Please try again."

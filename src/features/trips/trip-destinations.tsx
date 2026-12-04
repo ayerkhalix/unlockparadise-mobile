@@ -5,30 +5,36 @@ import {
   FlatList,
   Platform,
   Pressable,
+  ScrollView,
   Text,
-  TextInput,
   View,
+  useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { StatusPanel } from "@/components/status-panel";
-import { CategoryDock } from "@/features/map/discovery-controls";
+import { CategoryCards, CategoryDock } from "@/features/map/discovery-controls";
+import { useMapCatalog } from "@/features/places/queries";
+import { assetIcon, transportIcon } from "@/features/places/travel-icons";
 import {
   useCollection,
   useCollectionAction,
 } from "@/features/saved/collection-queries";
 import { ApiError } from "@/lib/api/client";
-import { mapMetadataSchema } from "@/lib/api/contracts";
+import { compareTravelTime } from "@/lib/api/places";
+import { AddDestinationPanel } from "./add-destination-panel";
 import {
-  changeTrip,
+  addTripStop,
+  existingStopDay,
   getPlanningPlaces,
   getTrip,
   itineraryLibraryKey,
   tripIdSchema,
   tripKey,
-  type PlanningPlace,
+  stopDraftSchema,
+  type StopDraft,
   type Trip,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
@@ -36,13 +42,6 @@ import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { confirmStructure } from "./trip-feedback";
 import { TripPhoto } from "./trip-photo";
-
-export function includesStop(trip: Trip, day: string, place: string) {
-  return trip.items.some(
-    (item) =>
-      item.day_id === day && (item.place_id ?? item.place?.id) === place,
-  );
-}
 
 export function TripDayChoices({
   trip,
@@ -79,23 +78,22 @@ export function useAddTripStop(owner: string) {
   usePreventRemove(busy, ({ repeat }) => {
     if (!active.current) repeat();
   });
-  async function add(trip: Trip, day: string, place: string) {
+  async function add(trip: Trip, day: string, place: string, draft: StopDraft) {
     if (active.current) return false;
-    if (includesStop(trip, day, place)) {
-      setError("This destination is already on that day.");
-      return false;
-    }
+    if (!stopDraftSchema.safeParse(draft).success) return false;
     const controller = new AbortController();
     active.current = controller;
     const key = tripKey(owner, trip.id);
     setBusy(true);
     setError("");
     try {
-      const result = await changeTrip(
+      const result = await addTripStop(
         api,
         owner,
         trip,
-        { action: "add", payload: { day_id: day, place_id: place } },
+        day,
+        place,
+        draft,
         controller.signal,
       );
       await query.cancelQueries({ queryKey: key, exact: true });
@@ -128,7 +126,7 @@ function Catalog({
   owner,
   trip,
   initialDay,
-  explore,
+  explore: initialExplore,
 }: {
   owner: string;
   trip: Trip;
@@ -137,16 +135,17 @@ function Catalog({
 }) {
   const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const [gridHeight, setGridHeight] = useState(0);
+  const [explore, setExplore] = useState(initialExplore);
   const [text, setText] = useState("");
   const [search, setSearch] = useState("");
   const [category, setCategory] = useState("");
   const [transport, setTransport] = useState("");
   const [asset, setAsset] = useState("");
-  const [choosing, setChoosing] = useState<PlanningPlace>();
-  const [day, setDay] = useState(initialDay ?? trip.itinerary_days[0].id);
   const selectedDay =
-    trip.itinerary_days.find(({ id }) => id === day) ?? trip.itinerary_days[0];
-  const action = useAddTripStop(owner);
+    trip.itinerary_days.find(({ id }) => id === initialDay) ??
+    trip.itinerary_days[0];
   const bucket = useCollection("bucketlist");
   const bucketAction = useCollectionAction();
   const savedPlaces = new Set(bucket.data?.data.map((entry) => entry.place_id));
@@ -155,19 +154,17 @@ function Catalog({
     const timer = setTimeout(() => setSearch(term), 250);
     return () => clearTimeout(timer);
   }, [term]);
-  const map = useQuery({
-    queryKey: ["trip-explore-categories"],
-    queryFn: ({ signal }) =>
-      api.get("/api/v1/maps/", mapMetadataSchema, { signal }),
-    enabled: explore,
-    staleTime: 60000,
-  });
+  const map = useMapCatalog(explore);
   const area = trip.area_id ?? trip.areas?.id;
-  const categoryOptions = map.data?.categories.filter((entry) => {
-    const available =
-      trip.areas?.slug && map.data?.availability[trip.areas.slug];
-    return !available || (available[entry.slug] ?? 0) > 0;
-  });
+  const categories = map.data?.categories ?? [];
+  const available = trip.areas?.slug
+    ? map.data?.availability[trip.areas.slug]
+    : undefined;
+  const unavailable = new Set(
+    categories
+      .filter(({ slug }) => available && !available[slug])
+      .map(({ slug }) => slug),
+  );
   const current = explore ? Boolean(category) : !!term && search === term;
   const catalog = useQuery({
     queryKey: [
@@ -190,18 +187,42 @@ function Catalog({
       ),
     enabled: current && Boolean(area),
   });
-  const items = current ? (catalog.data?.data ?? []) : [];
+  const results = current ? (catalog.data?.data ?? []) : [];
+  const addedPlaceIds = new Set(
+    trip.items.map((item) => item.place_id ?? item.place?.id),
+  );
+  const items = explore
+    ? results.filter(({ id }) => !addedPlaceIds.has(id))
+    : results;
   const options = (key: "accessibility" | "assets") =>
     [...new Set(items.flatMap((place) => place[key] ?? []))].sort((a, b) =>
       a.localeCompare(b),
     );
-  const visible = items.filter((place) =>
-    explore
-      ? (!transport || place.accessibility?.includes(transport)) &&
-        (!asset || place.assets?.includes(asset))
-      : place.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
-  );
+  const visible = items
+    .filter((place) =>
+      explore
+        ? (!transport || place.accessibility?.includes(transport)) &&
+          (!asset || place.assets?.includes(asset))
+        : place.title.toLocaleLowerCase().includes(search.toLocaleLowerCase()),
+    )
+    .sort((a, b) => compareTravelTime(a.travelMinutes, b.travelMinutes));
   const caption = { ...typography.caption, color: colors.muted };
+  const heading = (
+    <View style={{ gap: spacing.xs }}>
+      <EditorialTitle accessibilityRole="header" size="title">
+        Add destination
+      </EditorialTitle>
+      <Text style={caption}>
+        {trip.areas?.name} · Day {selectedDay.day_number}
+      </Text>
+    </View>
+  );
+
+  function selectCategory(slug: string) {
+    setCategory(slug);
+    setTransport("");
+    setAsset("");
+  }
 
   if (!area)
     return (
@@ -209,6 +230,59 @@ function Catalog({
         title="Choose a trip area"
         message="Set the area in Edit trip to find destinations for this itinerary."
       />
+    );
+  if (explore && !category)
+    return (
+      <View style={{ flex: 1, paddingBottom: bottom }}>
+        <View
+          style={{
+            width: Math.min(width, 600),
+            alignSelf: "center",
+            paddingHorizontal: spacing.page,
+            paddingTop: spacing.page,
+          }}
+        >
+          {heading}
+          <Action
+            label="Search destinations"
+            variant="quiet"
+            trailingIcon="search"
+            compact
+            onPress={() => setExplore(false)}
+          />
+        </View>
+        <ScrollView
+          style={{ flex: 1 }}
+          onLayout={(event) => setGridHeight(event.nativeEvent.layout.height)}
+        >
+          {categories.length ? (
+            <CategoryCards
+              categories={categories}
+              onSelect={selectCategory}
+              unavailable={unavailable}
+              viewportHeight={gridHeight}
+              discovery
+            />
+          ) : (
+            <View style={{ padding: spacing.page }}>
+              <StatusPanel
+                title={
+                  map.isError
+                    ? "Couldn’t load categories"
+                    : map.isPaused
+                      ? "Connect to load categories"
+                      : map.isPending
+                        ? "Loading categories"
+                        : "No destination categories available"
+                }
+                loading={map.isPending && !map.isPaused}
+                skeleton="categories"
+                onRetry={map.isError ? () => void map.refetch() : undefined}
+              />
+            </View>
+          )}
+        </ScrollView>
+      </View>
     );
   function facets(
     title: string,
@@ -220,18 +294,24 @@ function Catalog({
     return (
       <View style={{ gap: spacing.xs }}>
         <Text style={caption}>{title}</Text>
-        <View
-          style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }}
+        <ScrollView
+          horizontal
+          showsHorizontalScrollIndicator={false}
+          contentContainerStyle={{ gap: spacing.xs }}
         >
           {choices.map((value) => (
             <Action
               key={value}
               label={value}
+              trailingIcon={
+                title === "Transport" ? transportIcon(value) : assetIcon(value)
+              }
               variant={value === selected ? "primary" : "secondary"}
+              compact
               onPress={() => onSelect(value === selected ? "" : value)}
             />
           ))}
-        </View>
+        </ScrollView>
       </View>
     );
   }
@@ -241,6 +321,7 @@ function Catalog({
       keyExtractor={(place) => place.id}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
       contentContainerStyle={{
         padding: spacing.page,
         gap: spacing.md,
@@ -248,12 +329,13 @@ function Catalog({
       }}
       ListHeaderComponent={
         <View style={{ gap: spacing.md }}>
-          <EditorialTitle accessibilityRole="header" size="title">
-            {explore ? "Explore options" : "Search destination"}
-          </EditorialTitle>
-          <Text style={caption}>
-            {trip.areas?.name} · Day {selectedDay.day_number}
-          </Text>
+          {explore ? (
+            heading
+          ) : (
+            <Text style={caption}>
+              {trip.areas?.name} · Day {selectedDay.day_number}
+            </Text>
+          )}
           {!!bucketAction.error && (
             <Text
               accessibilityLiveRegion="polite"
@@ -271,34 +353,24 @@ function Catalog({
           )}
           {explore ? (
             <>
-              {map.data ? (
-                categoryOptions?.length ? (
-                  <CategoryDock
-                    categories={categoryOptions}
-                    selected={category}
-                    onSelect={(slug) => {
-                      setCategory(slug);
-                      setTransport("");
-                      setAsset("");
-                      setChoosing(undefined);
-                    }}
-                  />
-                ) : (
-                  <Text style={caption}>
-                    No destination categories are available for this area.
-                  </Text>
-                )
-              ) : (
-                <StatusPanel
-                  title={
-                    map.isError
-                      ? "Couldn’t load categories"
-                      : "Loading categories"
-                  }
-                  loading={map.isPending && !map.isPaused}
-                  onRetry={map.isError ? () => void map.refetch() : undefined}
+              <Action
+                label="Search destinations"
+                variant="quiet"
+                trailingIcon="search"
+                compact
+                onPress={() => setExplore(false)}
+              />
+              <View style={{ marginHorizontal: -spacing.page }}>
+                <CategoryDock
+                  filters
+                  compact
+                  categories={categories.filter(
+                    ({ slug }) => !unavailable.has(slug),
+                  )}
+                  selected={category}
+                  onSelect={selectCategory}
                 />
-              )}
+              </View>
               {facets(
                 "Transport",
                 options("accessibility"),
@@ -308,55 +380,10 @@ function Catalog({
               {facets("Destination assets", options("assets"), asset, setAsset)}
             </>
           ) : (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-                paddingLeft: spacing.md,
-                borderRadius: radius.control,
-                borderWidth: 1,
-                borderColor: colors.line,
-                backgroundColor: colors.surface,
-              }}
-            >
-              <Icon name="search" size={19} color={colors.muted} />
-              <TextInput
-                accessibilityLabel="Destination name"
-                value={text}
-                onChangeText={(value) => {
-                  setText(value);
-                  setChoosing(undefined);
-                }}
-                placeholder="Search by destination name"
-                maxLength={200}
-                placeholderTextColor={colors.muted}
-                returnKeyType="search"
-                style={{
-                  ...typography.body,
-                  color: colors.text,
-                  flex: 1,
-                  minHeight: 48,
-                }}
-              />
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel="Clear search"
-                disabled={!text}
-                onPress={() => {
-                  setText("");
-                  setChoosing(undefined);
-                }}
-                style={{
-                  width: 48,
-                  height: 48,
-                  alignItems: "center",
-                  justifyContent: "center",
-                }}
-              >
-                {!!text && <Icon name="close" size={16} color={colors.muted} />}
-              </Pressable>
-            </View>
+            <AddDestinationPanel
+              search={{ value: text, onChange: setText }}
+              onExplore={() => setExplore(true)}
+            />
           )}
         </View>
       }
@@ -370,16 +397,19 @@ function Catalog({
                   ? catalog.isPaused
                     ? "Connect to load destinations"
                     : "Loading destinations"
-                  : "No matching destinations"
+                  : explore && !items.length
+                    ? "No more destinations in this category"
+                    : "No matching destinations"
             }
             loading={catalog.isPending && !catalog.isPaused}
+            skeleton="collection"
             onRetry={catalog.isError ? () => void catalog.refetch() : undefined}
           />
         ) : undefined
       }
       renderItem={({ item }) => {
-        const added = includesStop(trip, selectedDay.id, item.id);
-        const expanded = choosing?.id === item.id;
+        const added = existingStopDay(trip, item.id);
+        const isSaved = savedPlaces.has(item.id);
         return (
           <View
             style={{
@@ -392,11 +422,10 @@ function Catalog({
             <Pressable
               accessibilityRole="button"
               accessibilityLabel={`View ${item.title}`}
-              disabled={action.busy}
               onPress={() =>
                 router.push({
                   pathname: "/place/[id]",
-                  params: { id: item.id, planner: "1" },
+                  params: { id: item.id, trip: trip.id, day: selectedDay.id },
                 })
               }
               style={{
@@ -425,85 +454,55 @@ function Catalog({
               </View>
               <Icon name="chevron" size={16} color={colors.muted} />
             </Pressable>
-            {expanded && (
-              <TripDayChoices
-                trip={trip}
-                selected={selectedDay.id}
-                onSelect={setDay}
-                disabled={action.busy}
-              />
-            )}
-            {expanded && !!action.error && (
-              <Text
-                accessibilityLiveRegion="polite"
-                style={{ ...caption, color: colors.danger }}
-              >
-                {action.error}
-              </Text>
-            )}
             {added && (
-              <Text style={caption}>
-                Already on Day {selectedDay.day_number}
-              </Text>
+              <Text style={caption}>Already on Day {added.day_number}</Text>
             )}
             <View style={{ flexDirection: "row", gap: spacing.sm }}>
               <Pressable
                 accessibilityRole="button"
                 accessibilityLabel={
-                  savedPlaces.has(item.id)
+                  isSaved
                     ? `Remove ${item.title} from Bucketlist`
                     : `Add ${item.title} to Bucketlist`
                 }
                 accessibilityState={{
-                  selected: savedPlaces.has(item.id),
+                  selected: isSaved,
                   busy: bucketAction.busy === item.id,
                   disabled: !bucket.data || Boolean(bucketAction.busy),
                 }}
                 disabled={!bucket.data || Boolean(bucketAction.busy)}
-                onPress={() =>
-                  void bucketAction.change(item.id, [
-                    savedPlaces.has(item.id) ? "unsave" : "save",
-                  ])
+                onPress={(event) =>
+                  void bucketAction.change(
+                    item.id,
+                    [isSaved ? "unsave" : "save"],
+                    event.nativeEvent,
+                  )
                 }
                 style={({ pressed }) => ({
                   minWidth: 48,
                   minHeight: 48,
                   borderWidth: 1,
-                  borderColor: colors.line,
+                  borderColor: isSaved ? colors.accent : colors.line,
+                  backgroundColor: isSaved ? colors.raised : undefined,
                   borderRadius: radius.control,
                   alignItems: "center",
                   justifyContent: "center",
                   opacity: pressed || !bucket.data ? 0.55 : 1,
                 })}
               >
-                <Icon
-                  name={savedPlaces.has(item.id) ? "savedFilled" : "saved"}
-                  color={colors.accent}
-                  size={18}
-                />
+                <Icon name="bucket" color={colors.accent} size={18} />
               </Pressable>
               <Action
-                label={
-                  expanded
-                    ? `Add to Day ${selectedDay.day_number}`
-                    : "Add to Itinerary"
-                }
+                label={added ? "Already added" : "Add destination"}
                 style={{ flex: 1 }}
-                disabled={
-                  (action.busy && !expanded) ||
-                  (expanded && added) ||
-                  (!expanded && added && trip.itinerary_days.length === 1)
-                }
-                busy={expanded && action.busy}
+                disabled={!!added}
                 variant="secondary"
-                onPress={async () => {
-                  if (!expanded) {
-                    setChoosing(item);
-                    return;
-                  }
-                  if (await action.add(trip, selectedDay.id, item.id))
-                    router.back();
-                }}
+                onPress={() =>
+                  router.push({
+                    pathname: "/trip-add-place",
+                    params: { id: item.id, trip: trip.id, day: selectedDay.id },
+                  })
+                }
               />
             </View>
           </View>

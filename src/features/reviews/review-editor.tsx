@@ -172,8 +172,6 @@ export function ReviewEditor({
     <Modal
       visible
       transparent
-      statusBarTranslucent
-      navigationBarTranslucent
       animationType={reduceMotion ? "none" : "slide"}
       presentationStyle="overFullScreen"
       onRequestClose={() => {
@@ -186,7 +184,8 @@ export function ReviewEditor({
         style={{
           flex: 1,
           justifyContent: "flex-end",
-          paddingTop: insets.top + spacing.xl,
+          paddingTop:
+            Platform.OS === "ios" ? insets.top + spacing.md : spacing.md,
           backgroundColor: "rgba(7, 14, 21, 0.55)",
         }}
       >
@@ -194,6 +193,7 @@ export function ReviewEditor({
           accessibilityViewIsModal
           style={{
             maxHeight: "100%",
+            flexShrink: 1,
             width: "100%",
             maxWidth: 600,
             alignSelf: "center",
@@ -231,7 +231,6 @@ export function ReviewEditor({
             style={{ flexGrow: 0, flexShrink: 1 }}
             keyboardShouldPersistTaps="handled"
             keyboardDismissMode="on-drag"
-            automaticallyAdjustKeyboardInsets
             contentContainerStyle={{
               padding: spacing.page,
               paddingTop: spacing.sm,
@@ -274,7 +273,9 @@ export function ReviewEditor({
                     >
                       <Icon
                         name={value <= draft.rating ? "starFilled" : "star"}
-                        color={colors.accent}
+                        color={
+                          value <= draft.rating ? colors.rating : colors.muted
+                        }
                       />
                     </Pressable>
                   ))}

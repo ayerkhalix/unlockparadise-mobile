@@ -66,11 +66,11 @@ Search and the map utilities occupy one row. The area selector, category choices
 
 ## 12. S2 shared account boundary (12 November 2026)
 
-Existing password accounts use native Supabase Auth and the hosted provider’s sign-in limits. Registration and recovery open the website, which owns its additional throttling, password confirmation, terms acceptance, and email delivery. The website also owns account completion for social identities. An imported password-only account can predate the terms timestamp. The app checks its existing server-managed legacy ID before allowing that account through.
+Existing password accounts use native Supabase Auth and the hosted provider’s sign-in limits. Email registration and recovery open the website, which owns its additional throttling, password validation, and email delivery. First-time Google users review the existing policies and use the same owner-verified agreement endpoint from Profile. Older password-only accounts can predate the terms timestamp.
 
 The shared `/api/v1/me/` endpoint verifies the signed-in owner and resolves `viewer_access`. An active view rechecks every 30 seconds and on foreground, with a maximum 60-second freshness window. The existing endpoint does not return an expiry for every entitlement source, so the app uses a bounded recheck and the backend still enforces each protected read. `/api/v1/memberships/` supplies plan details and paid-through information. Public browse results remain guest-safe. Authorized users can open the full guide from its destination preview.
 
-The Google development adapter requires the configured provider, a compatible S256 crypto runtime, and a Supabase allowlist matching the development scheme and its PKCE parameters. The staging settings returned `email=true`, `mailer_autoconfirm=false`, `google=false`, and `apple=false`. Provider callbacks and verified HTTPS app links need separate deployment validation. App Store login-service requirements apply before distributing third-party sign-in. [Supabase native linking](https://supabase.com/docs/guides/auth/native-mobile-deep-linking) · [Expo WebBrowser](https://docs.expo.dev/versions/v58.0.0/sdk/webbrowser/) · [Apple login services](https://developer.apple.com/app-store/review/guidelines/#login-services)
+Installed builds use Google's shared Supabase provider through the system browser with S256 PKCE and the registered `unlockparadise://auth/callback?flow=**` return path. Expo Crypto supplies the SDK's missing Web Crypto operations when necessary. The project reported `google=true` on 1 December 2026. Expo Go and web preview delegate account access to the website. Validate the sign-in journey on each platform and meet App Store login-service requirements before submission. [Supabase native linking](https://supabase.com/docs/guides/auth/native-mobile-deep-linking) · [Expo WebBrowser](https://docs.expo.dev/versions/v58.0.0/sdk/webbrowser/) · [Apple login services](https://developer.apple.com/app-store/review/guidelines/#login-services)
 ## 13. Planner kernel (16 November 2026)
 
 S3 uses the existing itinerary library, owner detail read, and `save_changes` RPC via the website API. The adapter normalizes PostgreSQL minute-aligned values such as `08:00:00` to `08:00` and compares the returned edited fields before accepting a save. PATCH requires an expected version and receives no automatic resubmission. Staging access and an eligible owned trip remain external prerequisites for hosted write verification.
@@ -87,7 +87,7 @@ The four Map tips use separate installation-local progress and current target me
 
 The website accepts confirmed, email-only password sessions after its normal sign-in. Several staging demo profiles have neither a legacy ID nor a terms timestamp. Native now follows the website password path and keeps its profile-owner and entitlement checks. Social callback sessions still use the website’s account completion.
 
-Saved uses the existing atomic collection operations. The Portfolio operation clears the matching Bucketlist entry, and Undo restores the prior flags. Profile displays a featured place only when the stored selection matches an accessible collection entry. The native traveler labels use the same 63 combinations as the website.
+Bucketlist and Portfolio use the existing atomic collection operations, including Undo for removals. The destination star writes the same profile field independently of either collection. The shared backend migration permits a verified Explorer+ owner to feature a published destination they can access. The native traveler labels use the same 63 combinations as the website.
 
 The app reads its own avatar association through the existing RLS policy and loads approved pictures from the public avatar route. Multipart uploads use the existing moderated profile endpoint and the OS photo picker. Avatar visibility and review badge consent follow their separate server policies.
 
@@ -99,7 +99,7 @@ Planner discovery uses the trip-bound catalog. Name search filters by destinatio
 
 My route draws the selected day's authorized stops and their order on Mapbox. Its map uses a development build. Export renders the confirmed itinerary into a temporary on-device PDF and presents the platform share sheet. The installed client can share a text itinerary if its native PDF modules are unavailable.
 
-Planner tips use installation-local progress independent of Map. Instructions sit next to the real controls in their existing scroll layout and also appear in Help. Cover motion runs on visible cards with a foreground, reachable Wi-Fi or Ethernet connection and pauses for system Reduce Motion and screen-reader use.
+The empty itinerary library offers a short setup tip with installation-local progress independent of Map. The full planner walkthrough lives in Help → Feature tips. Cover motion runs on visible cards with a foreground, reachable Wi-Fi or Ethernet connection and pauses for system Reduce Motion and screen-reader use.
 
 ## S7 reviews, support, and membership
 
@@ -110,6 +110,8 @@ The review API does not currently include other authors' approved avatar IDs. Th
 Reports enter the established contact intake with the review reference. Hiding authors is local to the account on that device. Account Settings provides a support contact for deletion requests. Self-service requires an authenticated shared endpoint and lifecycle for record cleanup, required retention, and session revocation. These capabilities are prerequisites for a release verification pass.
 
 The merchandise entry opens the retailer's existing public pages in the default browser, preserving its collection photography, sizing, care, bag, and ordering status. Membership details use the existing entitlement API. Native payments require configured store products, agreed one-time access terms, and a verified server mechanism for purchase, restore, expiry, and revocation. [Apple App Review Guidelines](https://developer.apple.com/app-store/review/guidelines/) · [Google Play payments policy](https://support.google.com/googleplay/android-developer/answer/9858738) · [Google Play account deletion](https://support.google.com/googleplay/android-developer/answer/13327111)
+
+The November membership brief requests the savings shown by the current website. Derive the comparison from the live one-month pass and label Best value only when a pass has the lowest price per month. The native pass review creates no payment session. Expo web can open the existing website checkout. The website picker does not accept a preselected term in the URL, so checkout asks the customer to select and confirm the term there.
 
 ## S8 release preparation
 

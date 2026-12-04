@@ -36,7 +36,14 @@ export function parseWelcome(raw: string | null): WelcomeRecord {
   return readWelcome(raw) ?? emptyWelcome;
 }
 export type LaunchIntent = {
-  kind: "map" | "profile" | "saved" | "trips" | "auth" | "destination";
+  kind:
+    | "map"
+    | "profile"
+    | "saved"
+    | "trips"
+    | "auth"
+    | "destination"
+    | "destinations";
   route: string;
 };
 export function classifyLink(value: string): LaunchIntent {
@@ -68,13 +75,15 @@ export function classifyLink(value: string): LaunchIntent {
     const destination = /^\/place\/([a-zA-Z0-9-]{1,120})\/?$/.exec(path);
     if (destination)
       return { kind: "destination", route: `/place/${destination[1]}` };
+    if (/^\/destinations\/?$/.test(path))
+      return { kind: "destinations", route: "/destinations" };
     const trip =
       /^\/trip\/([\da-f]{8}(?:-[\da-f]{4}){3}-[\da-f]{12})\/?$/i.exec(path);
     if (trip) return { kind: "trips", route: `/trip/${trip[1].toLowerCase()}` };
     if (/^\/(trips|itineraries)\/?$/.test(path))
       return { kind: "trips", route: "/trips" };
     if (/^\/portfolio\/?$/.test(path))
-      return { kind: "saved", route: "/saved?collection=portfolio" };
+      return { kind: "saved", route: "/portfolio" };
     if (/^\/(saved|bucketlist)\/?$/.test(path))
       return { kind: "saved", route: "/saved" };
     if (/^\/(profile|account)\/?$/.test(path))

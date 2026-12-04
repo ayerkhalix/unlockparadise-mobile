@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState, type ReactNode } from "react";
 import {
+  BackHandler,
   FlatList,
+  Platform,
   Pressable,
+  ScrollView,
   Share,
+  StyleSheet,
   Text,
   View,
   useWindowDimensions,
 } from "react-native";
-import { router, useIsFocused } from "expo-router";
+import { Stack, useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import Animated, {
   FadeIn,
@@ -26,8 +30,18 @@ import { PublicPhoto, ProtectedPhoto } from "@/components/public-photo";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { PhotoShade } from "@/components/photo-shade";
-import { brand, guideSurface, motion, spacing, useAppTheme } from "@/theme";
+import {
+  brand,
+  guideSurface,
+  motion,
+  radius,
+  spacing,
+  useAppTheme,
+} from "@/theme";
 import { config } from "@/lib/api/config";
+import { destinationSharePayload } from "@/lib/destination-share";
+import { galleryPhotoId, useGalleryMedia } from "./gallery-media";
+import { GalleryViewer } from "./gallery-viewer";
 
 const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
 
@@ -94,28 +108,33 @@ export function DestinationExperience({
   title,
   context,
   photos,
+  galleryLabel,
   accountMedia,
   fromNonPremiumGuide,
   locked,
   overview,
   directions,
   reviews,
+  nearby,
   initialReviews = false,
   actions,
 }: {
   id: string;
   title: string;
   context: string;
-  photos: { source: string; x?: number; y?: number }[];
+  photos: { source: string; x?: number; y?: number; alt?: string }[];
+  galleryLabel?: string | null;
   accountMedia: boolean;
   fromNonPremiumGuide: boolean;
   locked: boolean;
   overview: ReactNode;
   directions?: ReactNode;
   reviews?: (scroll: SheetScroll) => ReactNode;
+  nearby?: ReactNode;
   initialReviews?: boolean;
   actions?: ReactNode;
 }) {
+  const router = useRouter();
   const { width, height, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const focused = useIsFocused();
@@ -123,18 +142,41 @@ export function DestinationExperience({
   const surface = guideSurface[scheme];
   const sheet = useRef<SheetControl>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
+  const [fullscreen, setFullscreen] = useState(false);
+  const [galleryIndex, setGalleryIndex] = useState(0);
+  const visiblePhoto = Math.min(photoIndex, Math.max(0, photos.length - 1));
   const [section, setSection] = useState(
     initialReviews ? "Reviews" : "Overview",
   );
   const [shareError, setShareError] = useState(false);
   const [footerHeight, setFooterHeight] = useState(actions ? 80 : 0);
   const available = Math.max(320, height - footerHeight);
-  const heroHeight = available * 0.81;
+  const heroHeight = available * 0.68;
   const Photo = accountMedia ? ProtectedPhoto : PublicPhoto;
+  const prepared = useGalleryMedia(
+    photos,
+    width,
+    false,
+    accountMedia && !locked,
+  );
+  const canOpenGallery = !locked && galleryLabel !== null && photos.length > 0;
+  const showingGallery = canOpenGallery && fullscreen;
+  useEffect(() => {
+    if (!focused || !showingGallery) return;
+    const subscription = BackHandler.addEventListener(
+      "hardwareBackPress",
+      () => {
+        setFullscreen(false);
+        return true;
+      },
+    );
+    return () => subscription.remove();
+  }, [focused, showingGallery]);
   const tabs = [
     "Overview",
     ...(directions ? ["Getting there"] : []),
     ...(reviews ? ["Reviews"] : []),
+    ...(nearby ? ["Nearby"] : []),
   ];
   const activeSection = tabs.includes(section) ? section : "Overview";
   const canShowReviews = Boolean(reviews);
@@ -145,239 +187,373 @@ export function DestinationExperience({
     setSection(tab);
     sheet.current?.snapTo(0);
   };
-  const openPhotos = () => {
-    if (!locked && photos.length)
-      router.push({
-        pathname: "/gallery/[id]",
-        params: { id, photo: String(photoIndex) },
-      });
+  const openPhotos = (index: number) => {
+    if (!canOpenGallery) return;
+    setGalleryIndex(index);
+    setFullscreen(true);
   };
-  return (
-    <View style={{ flex: 1, backgroundColor: colors.background }}>
-      {focused && <StatusBar style="light" />}
-      <View style={{ height: heroHeight, backgroundColor: brand.mapWater }}>
-        {photos.length ? (
-          <FlatList
-            key={width}
-            data={photos}
-            horizontal
-            pagingEnabled
-            initialNumToRender={2}
-            maxToRenderPerBatch={2}
-            windowSize={3}
-            removeClippedSubviews={false}
-            initialScrollIndex={Math.min(photoIndex, photos.length - 1)}
-            getItemLayout={(_, index) => ({
-              length: width,
-              offset: width * index,
-              index,
-            })}
-            showsHorizontalScrollIndicator={false}
-            keyExtractor={(photo) => photo.source}
-            onMomentumScrollEnd={({ nativeEvent }) =>
-              setPhotoIndex(
-                Math.max(
-                  0,
-                  Math.min(
-                    photos.length - 1,
-                    Math.round(nativeEvent.contentOffset.x / width),
-                  ),
-                ),
-              )
-            }
-            renderItem={({ item, index }) => (
-              <Pressable
-                onPress={openPhotos}
-                disabled={locked}
-                accessibilityRole="button"
-                accessibilityLabel={`Open ${title} photo gallery, photo ${index + 1} of ${photos.length}`}
-                style={{ width, height: heroHeight }}
-              >
-                <Photo
-                  {...item}
-                  fromNonPremiumGuide={fromNonPremiumGuide}
-                  label={title}
-                  width={width}
-                  aspectRatio={width / heroHeight}
-                />
-              </Pressable>
-            )}
-          />
-        ) : (
-          <Text
-            style={{
-              ...typography.body,
-              color: "#ffffff",
-              padding: spacing.page,
-              paddingTop: height * 0.25,
-            }}
-          >
-            Photo unavailable
-          </Text>
-        )}
-        <PhotoShade />
+  const heroActions = (
+    <View
+      pointerEvents="box-none"
+      style={{
+        position: "absolute",
+        top: insets.top + spacing.sm,
+        left: spacing.page,
+        right: spacing.page,
+        flexDirection: "row",
+        justifyContent: "space-between",
+      }}
+    >
+      <RoundAction
+        icon="back"
+        label="Back to exploring"
+        color={brand.photoPanel}
+        style={{ backgroundColor: "rgba(5,31,38,0.5)" }}
+        onPress={() =>
+          router.canGoBack() ? router.back() : router.replace("/destinations")
+        }
+      />
+      <RoundAction
+        icon="share"
+        label="Share destination"
+        color={brand.photoPanel}
+        style={{ backgroundColor: "rgba(5,31,38,0.5)" }}
+        onPress={async () => {
+          setShareError(false);
+          try {
+            await Share.share(
+              destinationSharePayload(config.apiBaseUrl, id, Platform.OS),
+            );
+          } catch {
+            setShareError(true);
+          }
+        }}
+      />
+    </View>
+  );
+  if (locked) {
+    const coverHeight = Math.min(
+      460,
+      height * (fontScale >= 1.3 || height < 640 ? 0.37 : 0.54),
+    );
+    return (
+      <View style={{ flex: 1, backgroundColor: surface.paper }}>
+        {focused && <StatusBar style="light" />}
         <View
-          pointerEvents="box-none"
           style={{
-            position: "absolute",
-            top: insets.top + spacing.sm,
-            left: spacing.page,
-            right: spacing.page,
-            flexDirection: "row",
-            justifyContent: "space-between",
+            height: coverHeight,
+            backgroundColor: brand.mapWater,
+            overflow: "hidden",
           }}
         >
-          <RoundAction
-            icon="back"
-            label="Back to exploring"
-            color="#ffffff"
-            style={{ backgroundColor: "rgba(5,31,38,0.5)" }}
-            onPress={() =>
-              router.canGoBack() ? router.back() : router.replace("/")
-            }
-          />
-          <RoundAction
-            icon="share"
-            label="Share destination"
-            color="#ffffff"
-            style={{ backgroundColor: "rgba(5,31,38,0.5)" }}
-            onPress={() => {
-              setShareError(false);
-              void Share.share({
-                message: `${title}\n${config.apiBaseUrl}/place/${id}/`,
-              }).catch(() => setShareError(true));
-            }}
-          />
+          {photos[0] && (
+            <PublicPhoto
+              {...photos[0]}
+              label={title}
+              width={width}
+              aspectRatio={width / coverHeight}
+              priority="high"
+            />
+          )}
+          <PhotoShade />
+          {heroActions}
         </View>
-        <View
-          pointerEvents="box-none"
+        <ScrollView
+          contentInsetAdjustmentBehavior="never"
           style={{
-            position: "absolute",
-            left: spacing.page,
-            right: spacing.page,
-            bottom: spacing.xl,
-            gap: spacing.sm,
+            flex: 1,
+            marginTop: -spacing.page,
+            borderTopLeftRadius: radius.sheet,
+            borderTopRightRadius: radius.sheet,
+            backgroundColor: surface.paper,
+          }}
+          contentContainerStyle={{
+            padding: spacing.page,
+            paddingBottom: Math.max(insets.bottom, spacing.page),
+            gap: spacing.md,
+            width: "100%",
+            maxWidth: 600,
+            alignSelf: "center",
           }}
         >
-          {!locked && photos.length > 0 && (
-            <Pressable
-              accessibilityRole="button"
-              accessibilityLabel="Open fullscreen photos"
-              onPress={openPhotos}
-              style={{
-                minHeight: 48,
-                alignSelf: "flex-end",
-                justifyContent: "center",
-              }}
+          <View style={{ gap: spacing.xs }}>
+            <EditorialTitle
+              size="display"
+              color={surface.ink}
+              accessibilityRole="header"
             >
-              <Text style={{ ...typography.label, color: "#ffffff" }}>
-                {photoIndex + 1} / {photos.length}
+              {title}
+            </EditorialTitle>
+            {!!context && (
+              <Text style={{ ...typography.label, color: surface.muted }}>
+                {context}
               </Text>
-            </Pressable>
-          )}
-          <EditorialTitle
-            size="display"
-            color="#ffffff"
-            accessibilityRole="header"
-          >
-            {title}
-          </EditorialTitle>
-          {!!context && (
-            <Text style={{ ...typography.body, color: "#ffffff" }}>
-              {context}
-            </Text>
-          )}
+            )}
+          </View>
+          {overview}
           {shareError && (
             <Text
               accessibilityRole="alert"
-              style={{ ...typography.body, color: "#ffffff" }}
+              style={{ ...typography.body, color: surface.danger }}
             >
               Sharing couldn’t open. Try again.
             </Text>
           )}
-          {photos.length > 1 && (
-            <View
-              accessible
-              accessibilityLabel={`Photo ${photoIndex + 1} of ${photos.length}`}
-              style={{ flexDirection: "row", gap: spacing.xs }}
+        </ScrollView>
+      </View>
+    );
+  }
+  return (
+    <View style={{ flex: 1, backgroundColor: colors.background }}>
+      <Stack.Screen options={{ gestureEnabled: !showingGallery }} />
+      {focused && <StatusBar style="light" />}
+      <View
+        style={{ flex: 1 }}
+        accessibilityElementsHidden={showingGallery}
+        importantForAccessibility={
+          showingGallery ? "no-hide-descendants" : "auto"
+        }
+      >
+        <View style={{ height: heroHeight, backgroundColor: brand.mapWater }}>
+          {photos.length ? (
+            <FlatList
+              key={width}
+              data={photos}
+              horizontal
+              pagingEnabled
+              initialNumToRender={photos.length}
+              maxToRenderPerBatch={photos.length}
+              windowSize={Math.max(3, photos.length * 2 + 1)}
+              removeClippedSubviews={false}
+              initialScrollIndex={visiblePhoto || undefined}
+              getItemLayout={(_, index) => ({
+                length: width,
+                offset: width * index,
+                index,
+              })}
+              showsHorizontalScrollIndicator={false}
+              keyExtractor={(photo) => photo.source}
+              onMomentumScrollEnd={({ nativeEvent }) =>
+                setPhotoIndex(
+                  Math.max(
+                    0,
+                    Math.min(
+                      photos.length - 1,
+                      Math.round(nativeEvent.contentOffset.x / width),
+                    ),
+                  ),
+                )
+              }
+              renderItem={({ item, index }) => (
+                <Pressable
+                  onPress={() => openPhotos(index)}
+                  disabled={galleryLabel === null}
+                  accessibilityRole={galleryLabel === null ? "image" : "button"}
+                  accessibilityLabel={
+                    galleryLabel === null
+                      ? (item.alt ?? title)
+                      : `Open ${title} photo gallery, photo ${index + 1} of ${photos.length}`
+                  }
+                  style={{ width, height: heroHeight }}
+                >
+                  <Photo
+                    {...item}
+                    fromNonPremiumGuide={fromNonPremiumGuide}
+                    label={item.alt || title}
+                    width={width}
+                    aspectRatio={width / heroHeight}
+                    priority={index === visiblePhoto ? "high" : "normal"}
+                    placeholder="hero"
+                    preparing={prepared.pending}
+                    preparedLocation={
+                      prepared.locations?.[galleryPhotoId(item.source) ?? ""]
+                    }
+                  />
+                </Pressable>
+              )}
+            />
+          ) : (
+            <Text
+              style={{
+                ...typography.body,
+                color: "#ffffff",
+                padding: spacing.page,
+                paddingTop: height * 0.25,
+              }}
             >
-              {photos.slice(0, 8).map((photo, index) => (
-                <View
-                  key={photo.source}
-                  style={{
-                    height: 4,
-                    width: index === photoIndex ? 22 : 8,
-                    borderRadius: 2,
-                    backgroundColor:
-                      index === photoIndex
-                        ? "#ffffff"
-                        : "rgba(255,255,255,0.4)",
-                  }}
+              Photo unavailable
+            </Text>
+          )}
+          <PhotoShade />
+          {heroActions}
+          <View
+            pointerEvents="box-none"
+            style={{
+              position: "absolute",
+              left: spacing.page,
+              right: spacing.page,
+              bottom: spacing.xl,
+              gap: spacing.sm,
+            }}
+          >
+            {galleryLabel !== null && photos.length > 0 && (
+              <Pressable
+                accessibilityRole="button"
+                accessibilityLabel={
+                  galleryLabel && galleryLabel !== "Gallery"
+                    ? "Open " + galleryLabel
+                    : "Open fullscreen photos"
+                }
+                onPress={() => openPhotos(visiblePhoto)}
+                style={{
+                  minWidth: 48,
+                  minHeight: 48,
+                  alignSelf: "flex-end",
+                  alignItems: "center",
+                  justifyContent: "center",
+                  borderRadius: radius.pill,
+                  paddingHorizontal: spacing.sm,
+                  backgroundColor: "rgba(5,31,38,0.5)",
+                }}
+              >
+                <Text style={{ ...typography.label, color: "#ffffff" }}>
+                  {visiblePhoto + 1} / {photos.length}
+                </Text>
+              </Pressable>
+            )}
+            <EditorialTitle
+              size="display"
+              color="#ffffff"
+              accessibilityRole="header"
+            >
+              {title}
+            </EditorialTitle>
+            {!!context && (
+              <Text style={{ ...typography.body, color: "#ffffff" }}>
+                {context}
+              </Text>
+            )}
+            {shareError && (
+              <Text
+                accessibilityRole="alert"
+                style={{ ...typography.body, color: "#ffffff" }}
+              >
+                Sharing couldn’t open. Try again.
+              </Text>
+            )}
+            {photos.length > 1 && (
+              <View
+                accessible
+                accessibilityLabel={`Photo ${photoIndex + 1} of ${photos.length}`}
+                style={{ flexDirection: "row", gap: spacing.xs }}
+              >
+                {photos.slice(0, 8).map((photo, index) => (
+                  <View
+                    key={photo.source}
+                    style={{
+                      height: 4,
+                      width: index === photoIndex ? 22 : 8,
+                      borderRadius: 2,
+                      backgroundColor:
+                        index === photoIndex
+                          ? "#ffffff"
+                          : "rgba(255,255,255,0.4)",
+                    }}
+                  />
+                ))}
+              </View>
+            )}
+          </View>
+        </View>
+        <SnapSheet
+          ref={sheet}
+          height={available}
+          top={insets.top + spacing.sm}
+          collapsed={
+            fontScale >= 1.4 ? available * 0.42 : available - heroHeight
+          }
+          middle={available * 0.58}
+          initial={height < 650 || fontScale >= 1.4 ? 1 : 2}
+          label="Destination information sheet"
+          handleColor={surface.muted}
+          scrollKey={activeSection}
+          renderScroll={activeSection === "Reviews" ? reviews : undefined}
+          header={
+            <View
+              accessibilityRole="tablist"
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                paddingHorizontal: spacing.page,
+                columnGap: spacing.md,
+                borderBottomWidth: 1,
+                borderColor: surface.line,
+              }}
+            >
+              {tabs.map((tab) => (
+                <GuideTab
+                  key={tab}
+                  label={tab}
+                  selected={activeSection === tab}
+                  onPress={() => showSection(tab)}
                 />
               ))}
             </View>
-          )}
-        </View>
-      </View>
-      <SnapSheet
-        ref={sheet}
-        height={available}
-        top={insets.top + spacing.sm}
-        collapsed={fontScale >= 1.4 ? available * 0.42 : available * 0.19}
-        middle={available * 0.58}
-        initial={height < 650 || fontScale >= 1.4 ? 1 : 2}
-        label="Destination information sheet"
-        handleColor={surface.muted}
-        scrollKey={activeSection}
-        renderScroll={activeSection === "Reviews" ? reviews : undefined}
-        header={
+          }
+        >
+          <Animated.View
+            key={activeSection}
+            entering={fadeIn}
+            style={{ padding: spacing.page, gap: spacing.lg }}
+          >
+            {activeSection === "Overview" && overview}
+            {activeSection === "Getting there" && directions}
+            {activeSection === "Nearby" && nearby}
+          </Animated.View>
+        </SnapSheet>
+        {!!actions && (
           <View
-            accessibilityRole="tablist"
+            onLayout={(event) =>
+              setFooterHeight(event.nativeEvent.layout.height)
+            }
             style={{
-              flexDirection: "row",
-              flexWrap: "wrap",
+              position: "absolute",
+              bottom: 0,
+              left: 0,
+              right: 0,
+              paddingTop: spacing.sm,
+              paddingBottom: Math.max(insets.bottom, spacing.md),
               paddingHorizontal: spacing.page,
-              columnGap: spacing.md,
-              borderBottomWidth: 1,
-              borderColor: surface.line,
+              backgroundColor: colors.surface,
+              borderTopWidth: 1,
+              borderColor: colors.line,
             }}
           >
-            {tabs.map((tab) => (
-              <GuideTab
-                key={tab}
-                label={tab}
-                selected={activeSection === tab}
-                onPress={() => showSection(tab)}
-              />
-            ))}
+            {actions}
           </View>
-        }
-      >
-        <Animated.View
-          key={activeSection}
-          entering={fadeIn}
-          style={{ padding: spacing.page, gap: spacing.lg }}
-        >
-          {activeSection === "Getting there" ? directions : overview}
-        </Animated.View>
-      </SnapSheet>
-      {!!actions && (
+        )}
+      </View>
+      {canOpenGallery && focused && (
         <View
-          onLayout={(event) => setFooterHeight(event.nativeEvent.layout.height)}
-          style={{
-            position: "absolute",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            paddingTop: spacing.sm,
-            paddingBottom: Math.max(insets.bottom, spacing.md),
-            paddingHorizontal: spacing.page,
-            backgroundColor: colors.surface,
-            borderTopWidth: 1,
-            borderColor: colors.line,
-          }}
+          style={[StyleSheet.absoluteFill, { opacity: showingGallery ? 1 : 0 }]}
+          pointerEvents={showingGallery ? "auto" : "none"}
+          accessibilityViewIsModal={showingGallery}
+          accessibilityElementsHidden={!showingGallery}
+          importantForAccessibility={
+            showingGallery ? "auto" : "no-hide-descendants"
+          }
         >
-          {actions}
+          <GalleryViewer
+            key={id + (accountMedia ? "-account" : "-public")}
+            photos={photos}
+            title={title}
+            index={Math.min(galleryIndex, photos.length - 1)}
+            onPage={setGalleryIndex}
+            protectedMedia={accountMedia}
+            fromNonPremiumGuide={fromNonPremiumGuide}
+            focused={showingGallery}
+            onClose={() => setFullscreen(false)}
+          />
         </View>
       )}
     </View>

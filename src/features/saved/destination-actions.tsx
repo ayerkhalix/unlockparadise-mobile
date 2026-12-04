@@ -1,141 +1,77 @@
-import { Alert, Text, View, useWindowDimensions } from "react-native";
-import { useState } from "react";
+import { Text, View } from "react-native";
+import { useState, type ReactNode } from "react";
 import { Action } from "@/components/action";
-import type { CollectionOperation } from "@/lib/api/collections";
 import { spacing, useAppTheme } from "@/theme";
 import { useCollection, useCollectionAction } from "./collection-queries";
 
 export function DestinationCollectionActions({
   id,
-  verifiedGuide,
   compact = false,
   inline = false,
+  children,
 }: {
   id: string;
-  verifiedGuide: boolean;
   compact?: boolean;
   inline?: boolean;
+  children?: ReactNode;
 }) {
   const { colors, typography } = useAppTheme();
-  const { width, fontScale } = useWindowDimensions();
   const bucket = useCollection("bucketlist");
-  const portfolio = useCollection("portfolio", verifiedGuide);
   const action = useCollectionAction();
-  const [undo, setUndo] = useState<CollectionOperation[]>();
+  const [undo, setUndo] = useState(false);
   const [notice, setNotice] = useState("");
-  const [pending, setPending] = useState<"bucketlist" | "portfolio">();
-  const saved = !!bucket.data?.data.some((entry) => entry.place_id === id);
-  const visited = !!portfolio.data?.data.some((entry) => entry.place_id === id);
-  const saving = action.busy === id;
-  const failed = bucket.isError || (verifiedGuide && portfolio.isError);
-  const ready =
-    !failed && !!bucket.data && (!verifiedGuide || !!portfolio.data);
-  const showIcons = !compact || (!inline && width >= 355 && fontScale < 1.3);
-  const buttonStyle = compact
-    ? { flex: 1, minWidth: 0, paddingHorizontal: spacing.sm }
-    : undefined;
-  async function update(
-    collection: "bucketlist" | "portfolio",
-    op: CollectionOperation,
-    message: string,
-    reverse?: CollectionOperation[],
-  ) {
-    setNotice("");
-    setUndo(undefined);
-    setPending(collection);
-    if (await action.change(id, [op])) {
-      setNotice(message);
-      setUndo(reverse);
-    }
-    setPending(undefined);
-  }
+  const saved = Boolean(
+    bucket.data?.data.some((entry) => entry.place_id === id),
+  );
+  const busy = action.busy === id;
   return (
-    <View style={{ gap: spacing.sm, flex: inline ? 2 : undefined }}>
+    <View style={{ gap: spacing.sm }}>
       <View
-        style={{
-          flexDirection: "row",
-          flexWrap: compact ? undefined : "wrap",
-          gap: spacing.sm,
-        }}
+        style={{ flexDirection: inline ? "row" : "column", gap: spacing.sm }}
       >
         <Action
           label={saved ? "Remove from Bucketlist" : "Add to Bucketlist"}
           displayLabel={compact ? "Bucketlist" : undefined}
-          style={buttonStyle}
           variant="secondary"
-          trailingIcon={
-            showIcons ? (saved ? "savedFilled" : "saved") : undefined
+          trailingIcon="bucket"
+          style={
+            inline ? { flex: 1, paddingHorizontal: spacing.sm } : undefined
           }
           selected={saved}
-          busy={saving && pending === "bucketlist"}
-          disabled={!ready || saving}
-          onPress={() =>
-            void (saved
-              ? update("bucketlist", "unsave", "Removed from Bucketlist.", [
-                  "save",
-                ])
-              : update("bucketlist", "save", "Added to Bucketlist."))
-          }
-        />
-        {verifiedGuide && (
-          <Action
-            label={visited ? "Remove from Portfolio" : "Add to Portfolio"}
-            displayLabel={compact ? "Portfolio" : undefined}
-            style={buttonStyle}
-            variant="secondary"
-            trailingIcon={
-              showIcons && compact ? (visited ? "check" : "photos") : undefined
+          busy={busy}
+          disabled={!bucket.data}
+          onPress={async (event) => {
+            setNotice("");
+            setUndo(false);
+            if (
+              await action.change(
+                id,
+                [saved ? "unsave" : "save"],
+                event.nativeEvent,
+              )
+            ) {
+              setNotice(
+                saved ? "Removed from Bucketlist." : "Added to Bucketlist.",
+              );
+              setUndo(saved);
             }
-            selected={visited}
-            busy={saving && pending === "portfolio"}
-            disabled={!ready || saving}
-            onPress={() => {
-              if (visited)
-                void update(
-                  "portfolio",
-                  "unvisit",
-                  "Removed from Portfolio.",
-                  saved ? ["visit", "save"] : ["visit"],
-                );
-              else if (saved)
-                Alert.alert(
-                  "Add to Portfolio?",
-                  "This moves the destination out of your Bucketlist.",
-                  [
-                    { text: "Cancel", style: "cancel" },
-                    {
-                      text: "Add to Portfolio",
-                      onPress: () =>
-                        void update(
-                          "portfolio",
-                          "visit",
-                          "Moved to Portfolio.",
-                          ["unvisit", "save"],
-                        ),
-                    },
-                  ],
-                );
-              else void update("portfolio", "visit", "Added to Portfolio.");
-            }}
-          />
-        )}
-      </View>
-      {failed && (
-        <Action
-          label="Retry saved status"
-          variant="quiet"
-          onPress={() => {
-            void bucket.refetch();
-            if (verifiedGuide) void portfolio.refetch();
           }}
+        />
+        {children}
+      </View>
+      {bucket.isError && !bucket.data && (
+        <Action
+          label="Retry Bucketlist status"
+          variant="quiet"
+          onPress={() => void bucket.refetch()}
         />
       )}
       {!!(action.error || notice) && (
         <View
           style={{
             flexDirection: "row",
-            flexWrap: "wrap",
             alignItems: "center",
+            flexWrap: "wrap",
             gap: spacing.sm,
           }}
         >
@@ -152,10 +88,10 @@ export function DestinationCollectionActions({
             <Action
               label="Undo"
               variant="quiet"
-              busy={saving}
+              busy={busy}
               onPress={async () => {
-                if (await action.change(id, undo)) {
-                  setUndo(undefined);
+                if (await action.change(id, ["save"])) {
+                  setUndo(false);
                   setNotice("Change undone.");
                 }
               }}

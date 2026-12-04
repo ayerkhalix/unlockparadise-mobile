@@ -62,6 +62,9 @@ const memberPlaceSummarySchema = summarySchema.transform((place) =>
         ...restrictPremiumSummary(place),
         title: place.title,
         preview_id: place.id,
+        travel_minutes: place.travel_minutes,
+        accessibility: place.accessibility,
+        place_media: place.place_media,
       }
     : place,
 );
@@ -75,6 +78,12 @@ export const accountPlaceDetailSchema = z.object({
         description: z.string().nullish(),
         content: z.string().nullish(),
         excerpt: z.string().nullish().catch(null),
+        weekday_crowd: z.string().nullish(),
+        weekend_crowd: z.string().nullish(),
+        guide_facts: z
+          .record(z.string(), z.string())
+          .optional()
+          .catch(undefined),
         hike_minutes: z.number().nonnegative().nullish().catch(null),
         boat_minutes: z.number().nonnegative().nullish().catch(null),
         departure_port: z.string().nullish().catch(null),
@@ -86,6 +95,26 @@ export const accountPlaceDetailSchema = z.object({
           .optional()
           .catch(undefined),
         travel_notes: z.string().nullish().catch(null),
+        travel_legs: z
+          .array(
+            z
+              .object({
+                mode: z.string().trim().min(1),
+                from: z.string().trim().min(1),
+                to: z.string().trim().min(1),
+                minutes: z.number().finite().nonnegative().nullish(),
+                max_minutes: z.number().finite().nonnegative().nullish(),
+                wait_minutes: z.number().finite().nonnegative().nullish(),
+              })
+              .refine(
+                ({ minutes, max_minutes }) =>
+                  max_minutes == null ||
+                  (minutes != null && max_minutes >= minutes),
+              ),
+          )
+          .max(20)
+          .optional()
+          .catch(undefined),
         latitude: coordinate.min(-90).max(90).nullable(),
         longitude: coordinate.min(-180).max(180).nullable(),
         starting_point: z.string().nullish(),
@@ -102,6 +131,42 @@ export const accountPlaceDetailSchema = z.object({
           .default([]),
       })
       .nullable(),
+    display: z
+      .object({
+        visible: z.record(z.string(), z.boolean()),
+        gallery: z.string(),
+        location: z.string(),
+      })
+      .optional(),
+    nearby: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          name: z.string(),
+          kind: z.enum(["food", "coffee", "stay", "activity", "tour", "other"]),
+          note: z.string(),
+          maps_url: z.url(),
+          contact_phone: z
+            .string()
+            .regex(/^\+?[0-9 ()-]{7,30}$/)
+            .optional(),
+          booking_url: z.url({ protocol: /^https$/ }).optional(),
+        }),
+      )
+      .default([]),
+    recommendations: z
+      .array(
+        z.object({
+          id: z.uuid(),
+          slug: z.string(),
+          title: z.string(),
+          area: z.string(),
+          category: z.string(),
+          image: z.string().nullable(),
+          vip: z.boolean(),
+        }),
+      )
+      .default([]),
   }),
 });
 
@@ -114,21 +179,59 @@ export const placeDetailSchema = accountPlaceDetailSchema.transform(
 );
 export type PlaceDetail = z.infer<typeof placeDetailSchema>["data"];
 export const PAGE_SIZE = 24;
+export type BrowseOrigin = readonly [longitude: number, latitude: number];
 export function placesPath(
   area: string,
   category: string,
   search: string,
   offset = 0,
+  origin?: BrowseOrigin,
+  limit = PAGE_SIZE,
 ) {
   const params = new URLSearchParams({
-    limit: String(PAGE_SIZE),
+    limit: String(limit),
     offset: String(offset),
   });
   if (area) params.set("area", area);
   if (category) params.set("category", category);
   if (search.trim()) params.set("search", search.trim().slice(0, 200));
+  if (origin) {
+    params.set("sort", "distance");
+    params.set("lng", origin[0].toFixed(3));
+    params.set("lat", origin[1].toFixed(3));
+  }
   return `/api/v1/places/?${params}`;
 }
+export function compareTravelTime(a?: number | null, b?: number | null) {
+  if (a == null) return b == null ? 0 : 1;
+  return b == null ? -1 : a - b;
+}
+
+export async function readPlacesByTravelTime(
+  fetchPage: (
+    offset: number,
+    limit: number,
+  ) => Promise<{ data: PlaceSummary[] }>,
+  expected?: number,
+) {
+  const limit = 100;
+  const places = new Map<string, PlaceSummary>();
+  let previousPageEmpty = false;
+  // The API can omit filtered rows from a page. Use the metadata count when available.
+  for (let offset = 0; offset <= 10000; offset += limit) {
+    const { data } = await fetchPage(offset, limit);
+    for (const place of data) places.set(place.id, place);
+    const hasKnownRemainder = expected !== undefined && places.size < expected;
+    if (!data.length && (!hasKnownRemainder || previousPageEmpty)) break;
+    if (data.length < limit && expected !== undefined && !hasKnownRemainder)
+      break;
+    previousPageEmpty = !data.length;
+  }
+  return [...places.values()].sort((a, b) =>
+    compareTravelTime(a.travel_minutes, b.travel_minutes),
+  );
+}
+
 export function publicPhotos(
   place: Pick<
     PlaceSummary,
@@ -168,6 +271,7 @@ export function mediaPhotos(place: Pick<PlaceSummary, "place_media">) {
       return [
         {
           source: `/api/media/${photo.media.id}/`,
+          ...(photo.media.alt ? { alt: photo.media.alt } : {}),
           x: photo.focal_x ?? 50,
           y: photo.focal_y ?? 50,
         },

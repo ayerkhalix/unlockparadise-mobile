@@ -1,11 +1,13 @@
-import { router } from "expo-router";
-import { Platform, View } from "react-native";
+import { useRouter } from "expo-router";
+import { Platform, ScrollView, View } from "react-native";
 import { Action } from "@/components/action";
 import { StatusPanel } from "@/components/status-panel";
+import { ExplorerPlusPreview } from "@/features/profile/explorer-plus-preview";
 import { useAccount } from "@/lib/query/provider";
 import { spacing } from "@/theme";
 
-export function TripAccess() {
+export function TripAccess({ inLibrary = false }: { inLibrary?: boolean }) {
+  const router = useRouter();
   const account = useAccount();
   if (Platform.OS === "web")
     return (
@@ -14,26 +16,20 @@ export function TripAccess() {
         message="Open Unlock Paradise on your phone to access your itineraries."
       />
     );
+  if (account.reconnecting && !account.verifiedOwner)
+    return (
+      <StatusPanel
+        title="Reconnecting to your account…"
+        message="Reconnect to open your itineraries."
+        onRetry={() => void account.retry()}
+      />
+    );
   if (
     account.restoring ||
-    (account.identity && !account.profile && account.checking)
+    (account.identity && !account.verifiedOwner && account.checking)
   )
     return <StatusPanel title="Checking account" loading />;
-  if (!account.identity)
-    return (
-      <View>
-        <StatusPanel
-          title="Sign in to plan a trip"
-          message="Your itineraries are available with Explorer+."
-        />
-        <Action
-          label="Sign in"
-          style={{ marginHorizontal: spacing.page }}
-          onPress={() => router.push("/sign-in")}
-        />
-      </View>
-    );
-  if (!account.verifiedOwner)
+  if (account.identity && !account.verifiedOwner)
     return (
       <View>
         <StatusPanel
@@ -48,10 +44,14 @@ export function TripAccess() {
         />
       </View>
     );
-  return (
-    <StatusPanel
-      title="Explorer+ required"
-      message="Your account needs Explorer+ to use trip planning."
-    />
+  const preview = (
+    <ExplorerPlusPreview feature="itineraries" guest={!account.identity} />
+  );
+  return inLibrary ? (
+    <View style={{ padding: spacing.page }}>{preview}</View>
+  ) : (
+    <ScrollView contentContainerStyle={{ padding: spacing.page }}>
+      {preview}
+    </ScrollView>
   );
 }

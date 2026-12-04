@@ -4,55 +4,60 @@ import {
   View,
   useWindowDimensions,
   Linking,
-  Platform,
-  PixelRatio,
 } from "react-native";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
+import { MembershipComparison } from "@/features/profile/membership-comparison";
 import { Icon } from "@/components/icon";
-import { PublicPhoto } from "@/components/public-photo";
+import { journeyLegs, journeyTotal, legDuration } from "./journey";
+import { transportIcon } from "./travel-icons";
 import { EditorialTitle } from "@/components/editorial-title";
-import { RoundAction } from "@/components/round-action";
 import { StatusPanel } from "@/components/status-panel";
 import { ApiError } from "@/lib/api/client";
 import { mediaPhotos, publicPhotos } from "@/lib/api/places";
 import { useAccount } from "@/lib/query/provider";
 import { guideText } from "@/lib/media/guide-text";
 import { useGuideCategory, usePlaceDetail, usePlaceSummary } from "./queries";
-import { DestinationOverview } from "./destination-overview";
+import {
+  DestinationOverview,
+  DestinationTravelNotes,
+} from "./destination-overview";
+import { DestinationMap } from "./destination-map";
 import { DestinationExperience } from "./destination-experience";
 import { DestinationCollectionActions } from "@/features/saved/destination-actions";
 import { DestinationReviewFeed } from "@/features/reviews/destination-reviews";
-import { brand, guideSurface, radius, spacing, useAppTheme } from "@/theme";
+import { NearbyGuide } from "./nearby-guide";
+import { guideSurface, radius, spacing, useAppTheme } from "@/theme";
 
-export function PlaceScreen({ preview = false }: { preview?: boolean }) {
+export function PlaceScreen() {
   const router = useRouter();
   const params = useLocalSearchParams<{
     id: string;
-    planner?: string;
+    trip?: string;
+    day?: string;
     section?: string;
   }>();
   const id =
     typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
       ? params.id
       : "";
-  const { colors, scheme, typography } = useAppTheme();
+  const { scheme, typography } = useAppTheme();
   const { width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const { identity, restoring, premium, verifiedOwner, checking, retry } =
     useAccount();
   const summary = usePlaceSummary(id);
-  const detail = usePlaceDetail(id, Boolean(summary?.vip_content), preview);
+  const detail = usePlaceDetail(id, Boolean(summary?.vip_content));
   const guide =
-    !preview && verifiedOwner && !detail.isError
-      ? detail.data?.data
-      : undefined;
+    verifiedOwner && !detail.isError ? detail.data?.data : undefined;
   const category = useGuideCategory(guide, summary);
   const place = guide || summary;
   const locked = Boolean(place?.vip_content && !guide);
-  const photos = guide ? mediaPhotos(guide) : place ? publicPhotos(place) : [];
+  const display = guide?.display?.visible;
+  const gallery = guide ? mediaPhotos(guide) : place ? publicPhotos(place) : [];
+  const photos = display?.gallery === false ? gallery.slice(0, 1) : gallery;
   const signInAction = !identity && !restoring && (
     <Action
       label="Sign in"
@@ -87,121 +92,6 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   const placeContext = [categoryName, areaName].filter(Boolean).join(" · ");
   const latitude = guide?.place_details?.latitude;
   const longitude = guide?.place_details?.longitude;
-  if (preview && place) {
-    return (
-      <ScrollView
-        contentInsetAdjustmentBehavior="never"
-        style={{ backgroundColor: colors.surface }}
-        contentContainerStyle={{
-          paddingHorizontal: spacing.md,
-          paddingTop: spacing.sm,
-          paddingBottom: spacing.lg + insets.bottom,
-          gap: spacing.sm,
-        }}
-      >
-        {Platform.OS === "android" && (
-          <View
-            accessible={false}
-            style={{
-              width: 36,
-              height: 4,
-              alignSelf: "center",
-              borderRadius: 2,
-              backgroundColor: colors.line,
-            }}
-          />
-        )}
-        <View
-          style={{
-            borderRadius: radius.card,
-            padding: spacing.md,
-            backgroundColor: brand.photoPanel,
-            gap: spacing.md,
-          }}
-        >
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "flex-start",
-              gap: spacing.sm,
-            }}
-          >
-            <View style={{ flex: 1, gap: spacing.xs, paddingTop: spacing.xs }}>
-              <EditorialTitle accessibilityRole="header" color={brand.photoInk}>
-                {place.title}
-              </EditorialTitle>
-              {!!placeContext && (
-                <Text
-                  style={{ ...typography.caption, color: brand.photoMuted }}
-                >
-                  {placeContext}
-                </Text>
-              )}
-            </View>
-            <RoundAction
-              icon="close"
-              label="Close preview"
-              color={brand.photoMuted}
-              onPress={() => router.back()}
-            />
-          </View>
-          {photos[0] && (
-            <PublicPhoto
-              {...photos[0]}
-              label={locked ? "Explorer+ public preview" : place.title}
-              width={Math.min(
-                width - 4 * spacing.md,
-                Math.floor(640 / PixelRatio.get()),
-              )}
-              aspectRatio={2.15}
-              style={{ borderRadius: radius.control }}
-            />
-          )}
-          {locked && !premium ? (
-            <View
-              style={{
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.sm,
-              }}
-            >
-              <Icon name="lock" size={16} color={brand.goldInk} />
-              <Text
-                style={{
-                  ...typography.caption,
-                  color: brand.photoMuted,
-                  flex: 1,
-                }}
-              >
-                Explorer+ unlocks the destination name, guide, photos and
-                location.
-              </Text>
-            </View>
-          ) : (
-            <Action
-              label="View destination"
-              trailingIcon="arrow"
-              onPress={() =>
-                router.replace({
-                  pathname: "/place/[id]",
-                  params: { id: place.id },
-                })
-              }
-            />
-          )}
-          {locked && signInAction}
-          {premium && verifiedOwner && !locked && (
-            <DestinationCollectionActions
-              key={verifiedOwner + place.id}
-              id={place.id}
-              verifiedGuide={false}
-            />
-          )}
-        </View>
-      </ScrollView>
-    );
-  }
-
   if (!place) {
     return (
       <ScrollView
@@ -240,6 +130,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                 : undefined
           }
           loading={restoring || checking || detail.isFetching}
+          skeleton="guide"
           onRetry={
             detail.isError && !unavailable
               ? () => void detail.refetch()
@@ -255,24 +146,43 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
   const supportingStyle = { ...typography.body, color: surface.muted };
   const overview = locked ? (
     <View style={{ gap: spacing.md }}>
-      <EditorialTitle
-        accessibilityRole="header"
-        color={surface.ink}
-        size="section"
-      >
-        About this destination
-      </EditorialTitle>
-      <Text style={supportingStyle}>
-        Explorer+ opens this destination’s name, guide, photos and location.
-      </Text>
-      {signInAction}
-      {premium && (
-        <Action
-          label="Retry guide"
-          variant="secondary"
-          busy={detail.isFetching}
-          onPress={() => void detail.refetch()}
+      {restoring || (!verifiedOwner && identity && checking) ? (
+        <StatusPanel
+          title="Checking account"
+          loading
+          skeleton="details"
+          inset={false}
         />
+      ) : premium ? (
+        <StatusPanel
+          title={detail.isFetching ? "Loading the guide" : "Guide unavailable"}
+          loading={detail.isFetching}
+          skeleton="details"
+          inset={false}
+          onRetry={detail.isFetching ? undefined : () => void detail.refetch()}
+        />
+      ) : identity && !verifiedOwner ? (
+        <Action label="Check account access" onPress={() => void retry()} />
+      ) : (
+        <>
+          <Text style={supportingStyle}>
+            See the destination’s name, full guide, photos, and exact location
+            with Explorer+.
+          </Text>
+          <MembershipComparison guest={!identity} />
+          <Action
+            label="View Explorer+ plans"
+            trailingIcon="arrow"
+            onPress={() => router.push("/membership-details")}
+          />
+          {!identity && (
+            <Action
+              label="Sign in to check access"
+              variant="quiet"
+              onPress={() => router.push("/sign-in")}
+            />
+          )}
+        </>
       )}
     </View>
   ) : (
@@ -281,6 +191,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
         place={place}
         detail={guide?.place_details}
         category={category}
+        display={display}
       />
       {!guide && (
         <View style={{ gap: spacing.md }}>
@@ -320,32 +231,100 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
         minutes(visitorInfo?.transport_minutes?.[mode]),
       ] as const,
   );
-  const hasJourney =
-    visitorInfo?.boat_required ||
-    visitorInfo?.departure_port?.trim() ||
-    visitorInfo?.road_minutes != null ||
-    visitorInfo?.boat_minutes != null ||
-    savedModes.some(([, value]) => value);
+  const legs = visitorInfo ? journeyLegs(visitorInfo, place.title) : [];
+  const total = journeyTotal(legs);
   const journey = (
     [
       [
         "Starting point",
-        visitorInfo?.starting_point ||
-          (hasJourney ? visitorInfo?.journey_start : undefined),
+        !legs.length ? visitorInfo?.starting_point : undefined,
       ],
-      ["Road to port", minutes(visitorInfo?.road_minutes)],
-      ["Departure or access point", visitorInfo?.departure_port],
-      ["Boat ride", minutes(visitorInfo?.boat_minutes)],
       ["Boat access", visitorInfo?.boat_required ? "Required" : undefined],
-      ...savedModes,
+      ...(display?.accessible_by === false ? [] : savedModes),
     ] as const
   ).filter(([, value]) => value?.trim());
+  const original = guideText(visitorInfo?.content);
+  const visitorNotes =
+    display?.description !== false &&
+    original &&
+    guideText(visitorInfo?.description) &&
+    original !== guideText(visitorInfo?.description) ? (
+      <>
+        <EditorialTitle size="section" color={surface.ink}>
+          Guide notes
+        </EditorialTitle>
+        <Text selectable style={bodyStyle}>
+          {original}
+        </Text>
+      </>
+    ) : undefined;
   const directions = visitorInfo && (
     <>
       <EditorialTitle size="section" color={surface.ink}>
         Getting there
       </EditorialTitle>
-      {journey.length > 0 && (
+      {display?.travel_time !== false && (
+        <DestinationTravelNotes
+          place={place}
+          detail={visitorInfo}
+          category={category}
+          display={display}
+        />
+      )}
+      {display?.travel_time !== false && !!legs.length && (
+        <View
+          style={{
+            padding: spacing.md,
+            gap: spacing.md,
+            backgroundColor: surface.quiet,
+            borderWidth: 1,
+            borderColor: surface.line,
+            borderRadius: radius.card,
+          }}
+        >
+          <EditorialTitle size="card" color={surface.ink}>
+            Travel legs
+          </EditorialTitle>
+          {legs.map((leg, index) => (
+            <View
+              key={index}
+              style={{
+                flexDirection: "row",
+                alignItems: "flex-start",
+                gap: spacing.sm,
+              }}
+            >
+              <Icon
+                name={transportIcon(leg.mode)}
+                color={surface.accent}
+                size={20}
+              />
+              <View style={{ flex: 1, gap: spacing.xs }}>
+                <Text style={{ ...typography.labelStrong, color: surface.ink }}>
+                  {leg.from} → {leg.to}
+                </Text>
+                <Text style={supportingStyle}>
+                  {leg.mode} ·{" "}
+                  {leg.minutes == null
+                    ? "Time unavailable"
+                    : legDuration(leg.minutes, leg.max_minutes ?? leg.minutes)}
+                </Text>
+                {leg.wait_minutes != null && (
+                  <Text style={{ ...typography.caption, color: surface.muted }}>
+                    Transfer wait · {legDuration(leg.wait_minutes)}
+                  </Text>
+                )}
+              </View>
+            </View>
+          ))}
+          {total && (
+            <Text style={{ ...typography.labelStrong, color: surface.ink }}>
+              {legDuration(total.min, total.max)} travel time
+            </Text>
+          )}
+        </View>
+      )}
+      {display?.travel_time !== false && journey.length > 0 && (
         <View
           style={{
             backgroundColor: surface.quiet,
@@ -368,29 +347,46 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
           ))}
         </View>
       )}
-      {visitorInfo.access_points.map((point, index) => (
-        <View key={index} style={{ gap: spacing.sm }}>
-          <Text style={bodyStyle}>{point.name}</Text>
-          {!!point.directions.trim() && (
-            <Text selectable style={supportingStyle}>
-              {point.directions}
-            </Text>
-          )}
+      {display?.area_location !== false &&
+        typeof latitude === "number" &&
+        typeof longitude === "number" && (
+          <>
+            <EditorialTitle size="card" color={surface.ink}>
+              {guide?.display?.location ?? "Location"}
+            </EditorialTitle>
+            <DestinationMap
+              destination={[longitude, latitude]}
+              accessPoints={visitorInfo.access_points}
+            />
+          </>
+        )}
+      {display?.area_location !== false &&
+        visitorInfo.access_points.map((point, index) => (
+          <View key={index} style={{ gap: spacing.sm }}>
+            <Text style={bodyStyle}>{point.name}</Text>
+            {!!point.directions.trim() && (
+              <Text selectable style={supportingStyle}>
+                {point.directions}
+              </Text>
+            )}
+            <Action
+              label={`${point.type}: Open in Maps`}
+              variant="secondary"
+              trailingIcon="pin"
+              onPress={() => void openMaps(point.latitude, point.longitude)}
+            />
+          </View>
+        ))}
+      {display?.area_location !== false &&
+        typeof latitude === "number" &&
+        typeof longitude === "number" && (
           <Action
-            label={`${point.type}: Open in Maps`}
-            variant="secondary"
+            label="Destination: Open in Maps"
             trailingIcon="pin"
-            onPress={() => void openMaps(point.latitude, point.longitude)}
+            onPress={() => void openMaps(latitude, longitude)}
           />
-        </View>
-      ))}
-      {typeof latitude === "number" && typeof longitude === "number" && (
-        <Action
-          label="Destination: Open in Maps"
-          trailingIcon="pin"
-          onPress={() => void openMaps(latitude, longitude)}
-        />
-      )}
+        )}
+      {visitorNotes}
       {!!mapsError && (
         <Text
           accessibilityRole="alert"
@@ -401,21 +397,7 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       )}
     </>
   );
-  const original = guideText(visitorInfo?.content);
-  const visitorNotes =
-    original &&
-    guideText(visitorInfo?.description) &&
-    original !== guideText(visitorInfo?.description) ? (
-      <>
-        <EditorialTitle size="section" color={surface.ink}>
-          Visitor information
-        </EditorialTitle>
-        <Text selectable style={bodyStyle}>
-          {original}
-        </Text>
-      </>
-    ) : undefined;
-  const canAddToItinerary = !!guide && params.planner !== "1";
+  const canAddToItinerary = !!guide;
   const inlineActions = canAddToItinerary && width >= 400 && fontScale < 1.2;
   return (
     <DestinationExperience
@@ -423,15 +405,11 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
       title={place.title}
       context={placeContext}
       photos={photos}
+      galleryLabel={display?.gallery === false ? null : guide?.display?.gallery}
       accountMedia={!!guide}
       fromNonPremiumGuide={guide?.vip_content === false}
       locked={locked}
-      overview={
-        <>
-          {overview}
-          {visitorNotes}
-        </>
-      }
+      overview={overview}
       directions={directions}
       initialReviews={params.section === "reviews"}
       reviews={
@@ -446,22 +424,20 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
             )
           : undefined
       }
+      nearby={
+        guide &&
+        (guide.recommendations.length > 0 || guide.nearby.length > 0) ? (
+          <NearbyGuide key={guide.id} guide={guide} />
+        ) : undefined
+      }
       actions={
         premium && verifiedOwner && !locked ? (
-          <View
-            style={{
-              flexDirection: inlineActions ? "row" : "column",
-              gap: spacing.sm,
-              alignItems: inlineActions ? "flex-start" : "stretch",
-            }}
+          <DestinationCollectionActions
+            key={verifiedOwner + place.id}
+            id={place.id}
+            compact
+            inline={inlineActions}
           >
-            <DestinationCollectionActions
-              key={verifiedOwner + place.id}
-              id={place.id}
-              verifiedGuide={!!guide}
-              compact
-              inline={inlineActions}
-            />
             {canAddToItinerary && (
               <Action
                 label="Add to Itinerary"
@@ -478,12 +454,16 @@ export function PlaceScreen({ preview = false }: { preview?: boolean }) {
                 onPress={() =>
                   router.push({
                     pathname: "/trip-add-place",
-                    params: { id: place.id },
+                    params: {
+                      id: place.id,
+                      trip: params.trip,
+                      day: params.day,
+                    },
                   })
                 }
               />
             )}
-          </View>
+          </DestinationCollectionActions>
         ) : undefined
       }
     />

@@ -1,9 +1,7 @@
-import { DateTimePicker } from "@expo/ui/community/datetime-picker";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, usePreventRemove } from "expo-router";
 import { useLayoutEffect, useRef, useState } from "react";
 import {
-  Alert,
   Keyboard,
   Platform,
   ScrollView,
@@ -13,6 +11,7 @@ import {
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
+import { useAppDialog } from "@/components/app-dialog";
 import { EditorialTitle } from "@/components/editorial-title";
 import { StatusPanel } from "@/components/status-panel";
 import { ApiError } from "@/lib/api/client";
@@ -26,6 +25,7 @@ import {
   tripDuration,
   tripIdSchema,
   tripKey,
+  tripNotesLimit,
   tripSettings,
   type Trip,
 } from "@/lib/api/trips";
@@ -33,24 +33,16 @@ import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { tripDates } from "./model";
-
-function localDate(value: string) {
-  const [year, month, day] = value.split("-").map(Number);
-  return new Date(year, month - 1, day, 12);
-}
-
-function dateValue(value: Date) {
-  return [value.getFullYear(), value.getMonth() + 1, value.getDate()]
-    .map((part, index) => String(part).padStart(index === 0 ? 4 : 2, "0"))
-    .join("-");
-}
+import { TripDatePicker } from "./trip-date-picker";
 
 function Form({ owner, initial }: { owner: string; initial?: Trip }) {
+  const showDialog = useAppDialog();
   const client = useQueryClient();
-  const { colors, scheme, typography } = useAppTheme();
+  const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const [baseline, setBaseline] = useState(initial);
   const [title, setTitle] = useState(initial?.title ?? "");
+  const [notes, setNotes] = useState(initial?.notes ?? "");
   const [area, setArea] = useState(
     initial?.area_id ?? initial?.areas?.id ?? undefined,
   );
@@ -77,7 +69,7 @@ function Form({ owner, initial }: { owner: string; initial?: Trip }) {
   const settings = tripSettings.safeParse({
     title,
     area_id: area,
-    notes: baseline?.notes ?? "",
+    notes,
     start_date: dated ? start : null,
     end_date: dated ? end : null,
     day_count: dayCount,
@@ -128,6 +120,7 @@ function Form({ owner, initial }: { owner: string; initial?: Trip }) {
         client.setQueryData(tripKey(owner, fresh.id), fresh);
         setBaseline(fresh);
         setTitle(fresh.title);
+        setNotes(fresh.notes ?? "");
         setArea(fresh.area_id ?? fresh.areas?.id ?? undefined);
         setStart(fresh.start_date);
         setEnd(fresh.end_date);
@@ -214,6 +207,21 @@ function Form({ owner, initial }: { owner: string; initial?: Trip }) {
         />
       </View>
       <View style={{ gap: spacing.sm }}>
+        <Text style={labelStyle}>Trip notes (optional)</Text>
+        <TextInput
+          accessibilityLabel="Trip notes (optional)"
+          placeholder="Add a description, reminders, or plans for the group."
+          placeholderTextColor={colors.muted}
+          value={notes}
+          onChangeText={setNotes}
+          editable={!saving}
+          maxLength={tripNotesLimit}
+          multiline
+          textAlignVertical="top"
+          style={[inputStyle, { minHeight: 96, maxHeight: 176 }]}
+        />
+      </View>
+      <View style={{ gap: spacing.sm }}>
         <Text style={labelStyle}>Area</Text>
         <Action
           label={areaLabel}
@@ -284,27 +292,22 @@ function Form({ owner, initial }: { owner: string; initial?: Trip }) {
                   start ? `Start · ${tripDates(start, start)}` : "Start date"
                 }
                 variant="secondary"
+                trailingIcon="trips"
                 onPress={() => setField("start")}
               />
               <Action
                 label={end ? `End · ${tripDates(end, end)}` : "End date"}
                 variant="secondary"
+                trailingIcon="trips"
                 onPress={() => setField("end")}
               />
             </View>
             {field && (
-              <DateTimePicker
+              <TripDatePicker
                 key={field}
-                value={localDate(
-                  (field === "start" ? start : (end ?? start)) ??
-                    dateValue(new Date()),
-                )}
-                mode="date"
-                display={Platform.OS === "ios" ? "inline" : "default"}
-                presentation="dialog"
-                themeVariant={scheme}
-                onValueChange={(_, value) => {
-                  const next = dateValue(value);
+                title={field === "start" ? "Start date" : "End date"}
+                value={field === "start" ? (start ?? end) : (end ?? start)}
+                onConfirm={(next) => {
                   if (field === "start") {
                     setStart(next);
                     if (!end || end < next) setEnd(next);
@@ -312,25 +315,9 @@ function Form({ owner, initial }: { owner: string; initial?: Trip }) {
                     setEnd(next);
                     if (!start) setStart(next);
                   }
-                  if (Platform.OS !== "ios") setField(undefined);
-                }}
-                onDismiss={() => setField(undefined)}
-              />
-            )}
-            {field && Platform.OS === "ios" && (
-              <Action
-                label="Done"
-                variant="quiet"
-                onPress={() => {
-                  const today = dateValue(new Date());
-                  if (field === "start" && !start) setStart(end ?? today);
-                  if (field === "end" && !end) setEnd(start ?? today);
-                  if (!start && !end) {
-                    setStart(today);
-                    setEnd(today);
-                  }
                   setField(undefined);
                 }}
+                onClose={() => setField(undefined)}
               />
             )}
             <Text style={{ ...typography.caption, color: colors.muted }}>
@@ -398,7 +385,7 @@ function Form({ owner, initial }: { owner: string; initial?: Trip }) {
           disabled={saving || conflict}
           trailingIcon="trash"
           onPress={() =>
-            Alert.alert(
+            showDialog(
               "Delete itinerary?",
               `“${baseline.title}” and all its stops will be permanently deleted.`,
               [

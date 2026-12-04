@@ -29,11 +29,13 @@ export function GalleryScreen() {
       ? summary
       : undefined;
   const photos =
-    guide && protectedMedia
-      ? mediaPhotos(guide)
-      : place
-        ? publicPhotos(place)
-        : [];
+    guide?.display?.visible.gallery === false
+      ? []
+      : guide && protectedMedia
+        ? mediaPhotos(guide)
+        : place
+          ? publicPhotos(place)
+          : [];
   const [page, setPage] = useState(() =>
     typeof params.photo === "string" && /^\d{1,4}$/.test(params.photo)
       ? Number(params.photo)

@@ -21,7 +21,9 @@ const entry = z.object({
     .nullable(),
 });
 export type CollectionEntry = z.infer<typeof entry>;
+
 const collection = z.object({ data: z.array(entry) });
+export type CollectionResponse = z.infer<typeof collection>;
 const result = z.object({
   data: z.object({ saved: z.boolean(), visited: z.boolean() }),
 });
@@ -66,4 +68,18 @@ export function undoRemoval(
   // The existing visit operation clears saved_at. Keep both flags for older rows
   // that deliberately carry both, including when saved again after a visit.
   return item.saved_at ? ["visit", "save"] : ["visit"];
+}
+
+export function applyBucketlistRemovals(
+  rows: CollectionEntry[],
+  kind: Collection,
+  removed: ReadonlySet<string>,
+) {
+  return kind === "bucketlist"
+    ? rows.filter((row) => !removed.has(row.place_id))
+    : rows.map((row) =>
+        row.saved_at && removed.has(row.place_id)
+          ? { ...row, saved_at: null }
+          : row,
+      );
 }

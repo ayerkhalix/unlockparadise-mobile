@@ -4,7 +4,7 @@ import { QueryClient } from "@tanstack/react-query";
 import { accountSchema } from "../src/lib/api/account";
 import { ApiError, createApiClient } from "../src/lib/api/client";
 import {
-  developmentCallback,
+  googleCallbackUrl,
   parseAuthCallback,
   stageAuthCallback,
   takeAuthCallback,
@@ -63,7 +63,7 @@ test("same-owner SDK events retain private data and account switching removes it
 
 test("native callback parsing refuses credentials, foreign URLs, duplicate fields and fragments", () => {
   const query = `?flow=${owner}&sb_flow_id=flow-123456&code=temporary-code`;
-  const callback = developmentCallback + query;
+  const callback = googleCallbackUrl + query;
   assert.equal(stageAuthCallback(callback), true);
   assert.deepEqual(takeAuthCallback(), {
     nonce: owner,
@@ -77,7 +77,7 @@ test("native callback parsing refuses credentials, foreign URLs, duplicate field
     callback + "&flow=" + other,
     callback + "&code=duplicate",
     "https://unlockparadise.ph/auth/callback" + query,
-    developmentCallback + "?code=missing-flow",
+    googleCallbackUrl + "?code=missing-flow",
   ])
     assert.equal(parseAuthCallback(value), null);
 });

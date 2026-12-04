@@ -1,7 +1,7 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useEffect, useState } from "react";
-import { Platform, ScrollView, Text, View } from "react-native";
+import { Platform, ScrollView, Text, TextInput, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
@@ -10,35 +10,39 @@ import { ApiError } from "@/lib/api/client";
 import { accountPlaceDetailSchema } from "@/lib/api/places";
 import {
   getTrip,
+  existingStopDay,
   getTripLibrary,
   itineraryLibraryKey,
   tripIdSchema,
   tripKey,
+  type StopDraft,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
-import { spacing, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import {
   useGuideCatalogEntry,
   usePlaceSummary,
 } from "@/features/places/queries";
 import { TripAccess } from "@/features/trips/access";
 import {
-  includesStop,
   TripDayChoices,
   useAddTripStop,
 } from "@/features/trips/trip-destinations";
 import { tripDates } from "@/features/trips/model";
+import { TimeEditor } from "@/features/trips/time-editor";
 
 function ChooseDay({
   owner,
   tripId,
   place,
   areaSlugs,
+  initialDay,
 }: {
   owner: string;
   tripId: string;
   place: string;
   areaSlugs: string[];
+  initialDay?: string;
 }) {
   const router = useRouter();
   const { colors, typography } = useAppTheme();
@@ -46,8 +50,14 @@ function ChooseDay({
     queryKey: tripKey(owner, tripId),
     queryFn: ({ signal }) => getTrip(api, owner, tripId, signal),
   });
-  const [selected, setSelected] = useState<string>();
+  const [selected, setSelected] = useState(initialDay);
   const [added, setAdded] = useState(false);
+  const [draft, setDraft] = useState<StopDraft>({
+    notes: "",
+    start_time: null,
+    end_time: null,
+  });
+  const [timed, setTimed] = useState(false);
   const action = useAddTripStop(owner);
   // Dismiss after the write guard has been released by the rendered state.
   useEffect(() => {
@@ -72,7 +82,7 @@ function ChooseDay({
   const day =
     current.itinerary_days.find(({ id }) => selected === id) ??
     current.itinerary_days[0];
-  const alreadyAdded = includesStop(current, day.id, place);
+  const alreadyAdded = existingStopDay(current, place);
   return (
     <View style={{ gap: spacing.md }}>
       <EditorialTitle size="section">{current.title}</EditorialTitle>
@@ -90,26 +100,119 @@ function ChooseDay({
             color: action.error ? colors.danger : colors.muted,
           }}
         >
-          {action.error || `Already on Day ${day.day_number}`}
+          {action.error || `Already on Day ${alreadyAdded?.day_number}`}
         </Text>
       )}
+      {!alreadyAdded && (
+        <>
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ ...typography.labelStrong, color: colors.text }}>
+              Visit time
+            </Text>
+            <View
+              style={{
+                flexDirection: "row",
+                flexWrap: "wrap",
+                gap: spacing.xs,
+              }}
+            >
+              <Action
+                label="Flexible"
+                compact
+                variant={timed ? "secondary" : "primary"}
+                disabled={action.busy}
+                onPress={() => {
+                  setTimed(false);
+                  setDraft((current) => ({
+                    ...current,
+                    start_time: null,
+                    end_time: null,
+                  }));
+                }}
+              />
+              <Action
+                label="Set time"
+                compact
+                variant={timed ? "primary" : "secondary"}
+                disabled={action.busy}
+                onPress={() => setTimed(true)}
+              />
+            </View>
+            {timed && (
+              <TimeEditor
+                draft={draft}
+                onChange={(change) => {
+                  if (change.start_time === null && change.end_time === null)
+                    setTimed(false);
+                  setDraft((current) => ({ ...current, ...change }));
+                }}
+              />
+            )}
+          </View>
+          <View style={{ gap: spacing.xs }}>
+            <Text style={{ ...typography.labelStrong, color: colors.text }}>
+              Note (optional)
+            </Text>
+            <TextInput
+              accessibilityLabel="Stop note"
+              multiline
+              maxLength={2000}
+              value={draft.notes}
+              editable={!action.busy}
+              onChangeText={(notes) =>
+                setDraft((current) => ({ ...current, notes }))
+              }
+              placeholder="Add a reminder or detail"
+              placeholderTextColor={colors.muted}
+              style={{
+                ...typography.body,
+                color: colors.text,
+                minHeight: 86,
+                textAlignVertical: "top",
+                padding: spacing.md,
+                borderRadius: radius.control,
+                borderWidth: 1,
+                borderColor: colors.line,
+                backgroundColor: colors.surface,
+              }}
+            />
+          </View>
+        </>
+      )}
       <Action
-        label={`Add to Day ${day.day_number}`}
-        disabled={alreadyAdded || added}
+        label="Add destination"
+        disabled={
+          !!alreadyAdded ||
+          added ||
+          (timed &&
+            (!draft.start_time ||
+              !draft.end_time ||
+              draft.start_time >= draft.end_time))
+        }
         busy={action.busy}
         onPress={async () => {
-          if (await action.add(current, day.id, place)) setAdded(true);
+          if (await action.add(current, day.id, place, draft)) setAdded(true);
         }}
       />
     </View>
   );
 }
 
-function OwnedPicker({ owner, id }: { owner: string; id: string }) {
+function OwnedPicker({
+  owner,
+  id,
+  trip,
+  day,
+}: {
+  owner: string;
+  id: string;
+  trip?: string;
+  day?: string;
+}) {
   const router = useRouter();
   const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
-  const [selected, select] = useState<string>();
+  const [selected, select] = useState(trip);
   const place = useQuery({
     queryKey: ["account", owner, "trips", "place-to-add", id],
     queryFn: ({ signal }) =>
@@ -195,6 +298,9 @@ function OwnedPicker({ owner, id }: { owner: string; id: string }) {
   ].filter((row) => areaNames.has(row.area));
   return (
     <ScrollView
+      keyboardShouldPersistTaps="handled"
+      keyboardDismissMode="on-drag"
+      automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
       contentContainerStyle={{
         padding: spacing.page,
         gap: spacing.md,
@@ -217,6 +323,7 @@ function OwnedPicker({ owner, id }: { owner: string; id: string }) {
             tripId={selected}
             place={id}
             areaSlugs={areaSlugs}
+            initialDay={selected === trip ? day : undefined}
           />
         </>
       ) : (
@@ -280,12 +387,18 @@ function OwnedPicker({ owner, id }: { owner: string; id: string }) {
 }
 
 export default function AddPlaceRoute() {
-  const { id } = useLocalSearchParams();
+  const { id, trip, day } = useLocalSearchParams();
   const { verifiedOwner: owner, premium } = useAccount();
   const place = tripIdSchema.safeParse(id);
   if (!owner || !premium || Platform.OS === "web") return <TripAccess />;
   return place.success ? (
-    <OwnedPicker key={owner + place.data} owner={owner} id={place.data} />
+    <OwnedPicker
+      key={owner + place.data}
+      owner={owner}
+      id={place.data}
+      trip={tripIdSchema.safeParse(trip).data}
+      day={tripIdSchema.safeParse(day).data}
+    />
   ) : (
     <StatusPanel title="Destination unavailable" />
   );

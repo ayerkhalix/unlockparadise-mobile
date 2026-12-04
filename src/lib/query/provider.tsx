@@ -60,6 +60,7 @@ function useAccountState(identity: Identity | null, restoring: boolean) {
     staleTime: 0,
     refetchInterval: 30000,
     refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
   });
   const [expiredAt, setExpiredAt] = useState(0);
   useEffect(() => {
@@ -93,6 +94,14 @@ function useAccountState(identity: Identity | null, restoring: boolean) {
     verifiedOwner,
     premium: Boolean(verifiedOwner && profile?.access.premium),
     checking: query.isFetching,
+    reconnecting: Boolean(
+      owner &&
+      (query.isPaused ||
+        network.isConnected === false ||
+        network.isInternetReachable === false ||
+        (query.isError &&
+          (!(query.error instanceof ApiError) || query.error.status >= 500))),
+    ),
     retry: query.refetch,
   };
 }
@@ -158,22 +167,30 @@ export function DataProvider({ children }: PropsWithChildren) {
       }),
   );
   useEffect(() => {
-    const app = AppState.addEventListener("change", (state) => {
-      focusManager.setFocused(state === "active");
-      if (state === "active") supabase?.auth.startAutoRefresh();
-      else supabase?.auth.stopAutoRefresh();
-    });
-    const network = Network.addNetworkStateListener((state) =>
+    let refreshRunning: boolean | undefined;
+    let disposed = false;
+    function syncRefresh() {
+      const next =
+        AppState.currentState === "active" && onlineManager.isOnline();
+      if (disposed || refreshRunning === next) return;
+      refreshRunning = next;
+      if (next) void supabase?.auth.startAutoRefresh();
+      else void supabase?.auth.stopAutoRefresh();
+    }
+    function setOnline(state: Network.NetworkState) {
+      if (disposed) return;
       onlineManager.setOnline(
         state.isConnected !== false && state.isInternetReachable !== false,
-      ),
-    );
+      );
+      syncRefresh();
+    }
+    const app = AppState.addEventListener("change", (state) => {
+      focusManager.setFocused(state === "active");
+      syncRefresh();
+    });
+    const network = Network.addNetworkStateListener(setOnline);
     void Network.getNetworkStateAsync()
-      .then((state) =>
-        onlineManager.setOnline(
-          state.isConnected !== false && state.isInternetReachable !== false,
-        ),
-      )
+      .then(setOnline)
       .catch(() => {});
     let previous: string | undefined;
     const auth = supabase?.auth.onAuthStateChange((event, session) => {
@@ -196,8 +213,9 @@ export function DataProvider({ children }: PropsWithChildren) {
           : null,
       );
     });
-    if (AppState.currentState === "active") supabase?.auth.startAutoRefresh();
+    syncRefresh();
     return () => {
+      disposed = true;
       app.remove();
       network.remove();
       auth?.data.subscription.unsubscribe();

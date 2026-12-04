@@ -21,12 +21,14 @@ import { travelerTypefaces } from "@/theme/typefaces";
 export function TravelerIdentityBadge({
   interests,
   heading = false,
+  compact = false,
   expanded,
   disclosureProgress,
   onToggle,
 }: {
   interests: readonly string[];
   heading?: boolean;
+  compact?: boolean;
   expanded?: boolean;
   disclosureProgress?: SharedValue<number>;
   onToggle?: () => void;
@@ -41,7 +43,8 @@ export function TravelerIdentityBadge({
     motifs.length > 1 && kind !== "wildcard"
       ? travelerBadgeStyles[motifs[1]].trim
       : design.trim;
-  const wideTitle = fontScale >= 1.4 || title.length > 31;
+  const wideTitle = fontScale >= 1.4 || title.length > 31 || compact;
+  const fontSize = compact ? 14 : design.size;
   const animate = focused && reduceMotion === false && !screenReader;
   const chevron = useAnimatedStyle(() => ({
     transform: [
@@ -54,14 +57,14 @@ export function TravelerIdentityBadge({
   const badge = (
     <View
       style={{
-        width: "100%",
+        width: compact ? undefined : "100%",
         maxWidth: badgeFrame.width,
-        minHeight: badgeFrame.minHeight,
+        minHeight: compact ? 34 : badgeFrame.minHeight,
         alignSelf: "flex-start",
         justifyContent: "center",
-        paddingVertical: spacing.md,
-        paddingHorizontal: spacing.page,
-        borderRadius: badgeFrame.radius,
+        paddingVertical: compact ? spacing.xs : spacing.md,
+        paddingHorizontal: compact ? spacing.md : spacing.page,
+        borderRadius: compact ? 9 : badgeFrame.radius,
         borderCurve: "continuous",
         backgroundColor: design.night,
         overflow: "hidden",
@@ -92,8 +95,8 @@ export function TravelerIdentityBadge({
           style={[
             StyleSheet.absoluteFill,
             {
-              borderWidth: 1,
-              borderRadius: badgeFrame.radius,
+              borderWidth: compact ? StyleSheet.hairlineWidth : 1,
+              borderRadius: compact ? 9 : badgeFrame.radius,
               borderColor: `${design.trim}${scheme === "dark" ? "c7" : "eb"}`,
               borderBottomColor: `${accent}9e`,
             },
@@ -101,7 +104,11 @@ export function TravelerIdentityBadge({
         />
       </View>
       <View
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: compact ? 6 : spacing.sm,
+        }}
       >
         <Text
           accessibilityRole={heading ? "header" : undefined}
@@ -113,10 +120,10 @@ export function TravelerIdentityBadge({
             color: badgeFrame.ink,
             maxWidth: wideTitle ? "100%" : "82%",
             flexShrink: 1,
-            flexGrow: onToggle ? 1 : 0,
-            fontSize: design.size,
-            lineHeight: Math.ceil(design.size * 1.2),
-            letterSpacing: design.tracking,
+            flexGrow: onToggle && !compact ? 1 : 0,
+            fontSize,
+            lineHeight: Math.ceil(fontSize * (compact ? 1.3 : 1.2)),
+            letterSpacing: compact ? design.tracking * 0.7 : design.tracking,
             textTransform: design.uppercase ? "uppercase" : "none",
             textShadowColor: "rgba(0,0,0,0.72)",
             textShadowOffset: { width: 0, height: 1 },
@@ -130,17 +137,19 @@ export function TravelerIdentityBadge({
             style={[
               {
                 marginLeft: "auto",
-                width: 28,
-                height: 28,
+                width: compact ? 18 : 28,
+                height: compact ? 18 : 28,
                 alignItems: "center",
                 justifyContent: "center",
-                backgroundColor: "rgba(7, 14, 21, 0.64)",
+                backgroundColor: compact
+                  ? "rgba(7, 14, 21, 0.42)"
+                  : "rgba(7, 14, 21, 0.64)",
                 borderRadius: 14,
               },
               chevron,
             ]}
           >
-            <Icon name="down" size={16} color={badgeFrame.ink} />
+            <Icon name="down" size={compact ? 12 : 16} color={badgeFrame.ink} />
           </Animated.View>
         )}
       </View>
@@ -151,10 +160,13 @@ export function TravelerIdentityBadge({
       accessibilityRole="button"
       accessibilityLabel={title}
       accessibilityHint="Shows or hides your traveler interests"
-      aria-expanded={expanded}
+      accessibilityState={{ expanded }}
       onPress={onToggle}
       style={({ pressed }) => ({
         maxWidth: badgeFrame.width,
+        alignSelf: compact ? "flex-start" : undefined,
+        minHeight: compact ? 48 : undefined,
+        justifyContent: "center",
         opacity: pressed ? 0.8 : 1,
       })}
     >

@@ -1,14 +1,8 @@
-import { useState } from "react";
-import {
-  FlatList,
-  Platform,
-  Pressable,
-  ScrollView,
-  Text,
-  View,
-} from "react-native";
-import { router, useLocalSearchParams } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { useCallback, useState } from "react";
+import { BackHandler, Platform, Text, View } from "react-native";
+import { router, useFocusEffect } from "expo-router";
+import Animated from "react-native-reanimated";
+import { useTabHeader } from "@/components/tab-header";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { StatusPanel } from "@/components/status-panel";
@@ -18,51 +12,186 @@ import {
   type CollectionEntry,
 } from "@/lib/api/collections";
 import { useAccount } from "@/lib/query/provider";
-import { spacing, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { CollectionCard } from "./collection-card";
 import { TravelerScenery } from "@/features/profile/traveler-scenery";
-import {
-  useTraveler,
-  useProfileWrite,
-} from "@/features/profile/profile-queries";
+import { ExplorerPlusPreview } from "@/features/profile/explorer-plus-preview";
+import { useTraveler } from "@/features/profile/profile-queries";
 import { resolveTravelerTheme } from "@/lib/traveler-theme";
 import { useCollection, useCollectionAction } from "./collection-queries";
 
 const labels = { bucketlist: "Bucketlist", portfolio: "Portfolio" };
 
+function BucketlistHeading({ children }: React.PropsWithChildren) {
+  return (
+    <View
+      style={{
+        paddingHorizontal: spacing.page,
+        paddingTop: spacing.sm,
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: spacing.sm,
+      }}
+    >
+      <EditorialTitle
+        size="title"
+        accessibilityRole="header"
+        style={{ flexShrink: 1 }}
+      >
+        Bucketlist
+      </EditorialTitle>
+      {children}
+    </View>
+  );
+}
+
 function CollectionList({ kind }: { kind: Collection }) {
   const { colors, typography } = useAppTheme();
-  const { profile } = useAccount();
+  const { headerInset, onScroll } = useTabHeader();
   const query = useCollection(kind);
-  const { busy, error, change } = useCollectionAction();
-  const feature = useProfileWrite();
-  const [undo, setUndo] = useState<CollectionEntry>();
+  const { busy, error, change, changeMany } = useCollectionAction();
+  const [undo, setUndo] = useState<CollectionEntry[]>([]);
+  const [selection, setSelection] = useState<Set<string>>();
+  const [refreshing, setRefreshing] = useState(false);
   const traveler = useTraveler();
   const scenery = resolveTravelerTheme(
     traveler.isError ? undefined : traveler.data?.interests,
   );
-  const rows = query.isError ? [] : (query.data?.data ?? []);
+  const rows = query.data?.data ?? [];
+  const bucketlist = kind === "bucketlist";
+  const selecting = selection !== undefined;
+  const selectedRows = selection
+    ? rows.filter((row) => selection.has(row.place_id))
+    : [];
+  const selectedCount = selectedRows.length;
+  const heading = bucketlist && (
+    <BucketlistHeading>
+      {(selecting || rows.length > 0) && (
+        <Action
+          label={selecting ? "Done" : "Select"}
+          compact
+          variant="quiet"
+          disabled={!!busy}
+          onPress={() => setSelection(selecting ? undefined : new Set())}
+        />
+      )}
+    </BucketlistHeading>
+  );
+
+  useFocusEffect(
+    useCallback(() => {
+      if (!selecting) return;
+      const back = BackHandler.addEventListener("hardwareBackPress", () => {
+        if (!busy) setSelection(undefined);
+        return true;
+      });
+      return () => back.remove();
+    }, [busy, selecting]),
+  );
+
+  function toggle(id: string) {
+    if (busy) return;
+    setSelection((previous) => {
+      const next = new Set(previous);
+      if (next.has(id)) next.delete(id);
+      else next.add(id);
+      return next;
+    });
+  }
+
+  async function removeSelected() {
+    const removed = await changeMany(
+      selectedRows.map(({ place_id: id }) => ({ id, operations: ["unsave"] })),
+    );
+    if (!removed.size) return;
+    setUndo(selectedRows.filter((row) => removed.has(row.place_id)));
+    const remaining = selectedRows.filter((row) => !removed.has(row.place_id));
+    setSelection(
+      remaining.length
+        ? new Set(remaining.map((row) => row.place_id))
+        : undefined,
+    );
+  }
+
   if (query.isPending)
     return (
-      <StatusPanel
-        title={
-          query.isPaused
-            ? "Connect to load your saved places"
-            : "Loading " + labels[kind]
-        }
-        loading={!query.isPaused}
-      />
+      <View
+        style={{
+          paddingTop: headerInset + (bucketlist ? 0 : spacing.page),
+          alignSelf: "center",
+          width: "100%",
+          maxWidth: bucketlist ? 600 : undefined,
+        }}
+      >
+        {heading}
+        <View
+          style={{
+            paddingHorizontal: spacing.page,
+            paddingTop: bucketlist ? spacing.sm : 0,
+          }}
+        >
+          <StatusPanel
+            title={
+              query.isPaused
+                ? "Connect to load your saved places"
+                : "Loading " + labels[kind]
+            }
+            inset={false}
+            loading={!query.isPaused}
+            skeleton={bucketlist ? "collection-cover" : "collection"}
+          />
+        </View>
+      </View>
     );
-  if (query.isError)
+  if (query.isError && !query.data)
     return (
-      <StatusPanel
-        title={`Couldn’t load your ${labels[kind]}`}
-        onRetry={() => void query.refetch()}
-      />
+      <View style={{ paddingTop: headerInset }}>
+        {heading}
+        <StatusPanel
+          title={`Couldn’t load your ${labels[kind]}`}
+          onRetry={() => void query.refetch()}
+        />
+      </View>
     );
-  return (
+  const notice =
+    error || (query.isRefetchError ? `Couldn’t refresh ${labels[kind]}.` : "");
+  const listHeader = (
     <>
-      {(error || feature.error) && (
+      {heading}
+      {selecting && (
+        <View
+          style={{
+            borderRadius: radius.card,
+            backgroundColor: colors.raised,
+            marginHorizontal: spacing.page,
+            marginTop: spacing.sm,
+            paddingStart: spacing.md,
+            paddingEnd: spacing.xs,
+            flexDirection: "row",
+            alignItems: "center",
+            flexWrap: "wrap",
+            gap: spacing.sm,
+          }}
+        >
+          <Text
+            accessibilityLiveRegion="polite"
+            style={{ ...typography.label, flexGrow: 1, color: colors.text }}
+          >
+            {selectedCount} selected
+          </Text>
+          <Action
+            label={`Remove ${selectedCount} ${selectedCount === 1 ? "destination" : "destinations"}`}
+            displayLabel="Remove"
+            trailingIcon="trash"
+            variant="danger"
+            busy={!!busy}
+            disabled={!selectedCount}
+            onPress={() => void removeSelected()}
+          />
+        </View>
+      )}
+      {!!notice && (
         <Text
           accessibilityRole="alert"
           style={{
@@ -71,13 +200,14 @@ function CollectionList({ kind }: { kind: Collection }) {
             paddingHorizontal: spacing.page,
           }}
         >
-          {error || feature.error}
+          {notice}
         </Text>
       )}
-      {undo && (
+      {undo.length > 0 && (
         <View
           style={{
             paddingHorizontal: spacing.page,
+            marginTop: spacing.sm,
             flexDirection: "row",
             alignItems: "center",
             gap: spacing.sm,
@@ -88,179 +218,163 @@ function CollectionList({ kind }: { kind: Collection }) {
             accessibilityLiveRegion="polite"
             style={{ ...typography.body, flex: 1, color: colors.text }}
           >
-            Removed from {labels[kind]}.
+            {undo.length === 1
+              ? `Removed from ${labels[kind]}.`
+              : `${undo.length} destinations removed.`}
           </Text>
           <Action
             label="Undo"
             variant="quiet"
             busy={!!busy}
             onPress={async () => {
-              if (await change(undo.place_id, undoRemoval(kind, undo)))
-                setUndo(undefined);
+              const restored = await changeMany(
+                undo.map((row) => ({
+                  id: row.place_id,
+                  operations: undoRemoval(kind, row),
+                })),
+              );
+              setUndo((rows) =>
+                rows.filter((row) => !restored.has(row.place_id)),
+              );
             }}
           />
         </View>
       )}
-      <FlatList
-        data={rows}
-        keyExtractor={(item) => item.place_id}
-        contentContainerStyle={{ padding: spacing.page, gap: spacing.md }}
-        refreshing={query.isRefetching}
-        onRefresh={() => void query.refetch()}
-        renderItem={({ item }) => (
-          <CollectionCard
-            item={item}
-            busy={!!busy || feature.busy}
-            featured={item.place_id === profile?.data.featured_place_id}
-            onFeature={
-              item.place
-                ? () =>
-                    void feature.save({
-                      featured_place_id:
-                        item.place_id === profile?.data.featured_place_id
-                          ? null
-                          : item.place_id,
-                    })
-                : undefined
-            }
-            onRemove={async () => {
-              if (
-                await change(item.place_id, [
-                  kind === "bucketlist" ? "unsave" : "unvisit",
-                ])
-              )
-                setUndo(item);
-            }}
-          />
-        )}
-        ListEmptyComponent={
-          <View
-            style={{
-              gap: spacing.sm,
-              minHeight: 230,
-              backgroundColor: colors.raised,
-              borderRadius: 16,
-              padding: spacing.page,
-              overflow: "hidden",
-            }}
-          >
-            <TravelerScenery theme={scenery} />
-            <StatusPanel
-              inset={false}
-              title={
-                kind === "portfolio"
-                  ? "Build up your portfolio"
-                  : "Your Bucketlist is empty"
-              }
-            />
-            <Action
-              label="Find destinations"
-              variant="secondary"
-              onPress={() => router.navigate("/")}
-            />
-          </View>
-        }
-      />
     </>
   );
-}
-
-export function SavedScreen() {
-  const { colors, typography } = useAppTheme();
-  const insets = useSafeAreaInsets();
-  const params = useLocalSearchParams<{ collection?: string }>();
-  const kind = params.collection === "portfolio" ? "portfolio" : "bucketlist";
-  const { verifiedOwner, identity, premium, restoring, checking } =
-    useAccount();
-  const access = !!verifiedOwner && premium;
   return (
-    <View style={{ flex: 1 }}>
-      <View
-        style={{
-          paddingHorizontal: spacing.page,
-          paddingTop: insets.top + spacing.page,
-          gap: spacing.md,
-        }}
-      >
-        <EditorialTitle size="display" accessibilityRole="header">
-          Saved places
-        </EditorialTitle>
+    <Animated.FlatList
+      ListHeaderComponent={listHeader}
+      ListHeaderComponentStyle={
+        bucketlist
+          ? { marginHorizontal: -spacing.page, paddingBottom: spacing.sm }
+          : undefined
+      }
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      data={rows}
+      style={
+        bucketlist
+          ? { flex: 1, alignSelf: "center", width: "100%", maxWidth: 600 }
+          : { flex: 1 }
+      }
+      keyExtractor={(item) => item.place_id}
+      contentContainerStyle={{
+        paddingHorizontal: spacing.page,
+        paddingBottom: spacing.page,
+        paddingTop: headerInset + (bucketlist ? 0 : spacing.page),
+        gap: bucketlist ? spacing.md : spacing.xs,
+      }}
+      refreshing={refreshing}
+      onRefresh={async () => {
+        setRefreshing(true);
+        try {
+          await query.refetch();
+        } finally {
+          setRefreshing(false);
+        }
+      }}
+      renderItem={({ item }) => (
+        <CollectionCard
+          item={item}
+          cover={bucketlist}
+          checked={selection?.has(item.place_id)}
+          onSelect={bucketlist ? () => toggle(item.place_id) : undefined}
+          removeLabel={
+            item.place?.title
+              ? `Remove ${item.place.title} from ${labels[kind]}`
+              : undefined
+          }
+          busy={!!busy}
+          onRemove={
+            bucketlist
+              ? undefined
+              : async () => {
+                  if (await change(item.place_id, ["unvisit"])) setUndo([item]);
+                }
+          }
+        />
+      )}
+      ListEmptyComponent={
         <View
-          accessibilityRole="tablist"
           style={{
-            flexDirection: "row",
-            borderBottomWidth: 1,
-            borderColor: colors.line,
+            gap: spacing.sm,
+            minHeight: 230,
+            backgroundColor: colors.raised,
+            borderRadius: 16,
+            padding: spacing.page,
+            overflow: "hidden",
           }}
         >
-          {(Object.keys(labels) as Collection[]).map((option) => (
-            <Pressable
-              key={option}
-              accessibilityRole="tab"
-              accessibilityState={{ selected: option === kind }}
-              onPress={() => router.setParams({ collection: option })}
-              style={({ pressed }) => ({
-                flex: 1,
-                minHeight: 48,
-                padding: spacing.sm,
-                justifyContent: "center",
-                borderBottomWidth: 2,
-                borderBottomColor:
-                  option === kind ? colors.accent : "transparent",
-                backgroundColor: pressed ? colors.raised : "transparent",
-              })}
-            >
-              <Text
-                style={{
-                  ...typography.label,
-                  textAlign: "center",
-                  color: option === kind ? colors.accent : colors.muted,
-                }}
-              >
-                {labels[option]}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      </View>
-      {access ? (
-        <CollectionList key={verifiedOwner + kind} kind={kind} />
-      ) : (
-        <ScrollView
-          contentContainerStyle={{ padding: spacing.page, gap: spacing.sm }}
-        >
+          <TravelerScenery theme={scenery} />
           <StatusPanel
             inset={false}
             title={
-              restoring || (identity && checking)
-                ? "Checking account"
-                : identity && !verifiedOwner
-                  ? "Check your account"
-                  : labels[kind] + " is an Explorer+ feature"
+              kind === "portfolio"
+                ? "No visits yet"
+                : "Your Bucketlist is empty"
             }
-            loading={restoring || (!!identity && checking && !verifiedOwner)}
             message={
-              Platform.OS === "web"
-                ? "Open the mobile app to use your saved collections."
+              kind === "portfolio"
+                ? "Your verified visits will appear here."
                 : undefined
             }
           />
-          {!restoring &&
-            Platform.OS !== "web" &&
-            (!identity ? (
-              <Action label="Sign in" onPress={() => router.push("/sign-in")} />
-            ) : (
+          {kind === "bucketlist" && (
+            <Action
+              label="Find destinations"
+              variant="secondary"
+              onPress={() => router.navigate("/destinations")}
+            />
+          )}
+        </View>
+      }
+    />
+  );
+}
+
+export function SavedScreen({ kind = "bucketlist" }: { kind?: Collection }) {
+  const { verifiedOwner, identity, premium, restoring, checking } =
+    useAccount();
+  const access = !!verifiedOwner && premium;
+  const { headerInset, onScroll } = useTabHeader();
+  return (
+    <View style={{ flex: 1 }}>
+      {access ? (
+        <CollectionList key={verifiedOwner + kind} kind={kind} />
+      ) : (
+        <Animated.ScrollView
+          onScroll={onScroll}
+          scrollEventThrottle={16}
+          contentContainerStyle={{
+            padding: spacing.page,
+            paddingTop: headerInset + spacing.sm,
+            gap: spacing.sm,
+          }}
+        >
+          {kind === "bucketlist" && (
+            <EditorialTitle size="title" accessibilityRole="header">
+              Bucketlist
+            </EditorialTitle>
+          )}
+          {restoring || (identity && !verifiedOwner && checking) ? (
+            <StatusPanel inset={false} title="Checking account" loading />
+          ) : identity && !verifiedOwner ? (
+            <>
+              <StatusPanel inset={false} title="Check your account" />
               <Action
-                label={verifiedOwner ? "Membership details" : "Open Profile"}
+                label="Open Profile"
                 variant="secondary"
-                onPress={() =>
-                  verifiedOwner
-                    ? router.push("/membership-details")
-                    : router.navigate("/profile")
-                }
+                onPress={() => router.navigate("/profile")}
               />
-            ))}
-        </ScrollView>
+            </>
+          ) : (
+            <ExplorerPlusPreview
+              feature={kind}
+              guest={!identity && Platform.OS !== "web"}
+            />
+          )}
+        </Animated.ScrollView>
       )}
     </View>
   );

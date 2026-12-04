@@ -1,15 +1,11 @@
-import { router } from "expo-router";
 import { ScrollView, Text, View } from "react-native";
-import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
-import { mapGuide, mapTips } from "@/features/map/map-guide";
+import { mapGuide } from "@/features/map/map-guide";
 import { plannerGuide } from "@/features/trips/planner-tips";
-import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { radius, spacing, useAppTheme } from "@/theme";
 
 export default function FeatureTips() {
   const { colors, typography } = useAppTheme();
-  const { screenReader } = useAccessibilityPreferences();
   return (
     <ScrollView
       contentContainerStyle={{
@@ -19,7 +15,7 @@ export default function FeatureTips() {
       }}
     >
       <EditorialTitle accessibilityRole="header" size="title">
-        Map tips
+        Tips
       </EditorialTitle>
       {mapGuide.steps.map(({ key, title, text }) => (
         <View
@@ -39,25 +35,11 @@ export default function FeatureTips() {
           </Text>
           <Text style={{ ...typography.body, color: colors.muted }}>
             {text}
-            {key === "marker"
-              ? " In the map preview, choose an area from the selector."
-              : ""}
           </Text>
         </View>
       ))}
-      {!screenReader && (
-        <Action
-          label="Show tips on Map"
-          variant="secondary"
-          trailingIcon="arrow"
-          onPress={() => {
-            mapTips.requestReplay();
-            router.navigate("/");
-          }}
-        />
-      )}
       <EditorialTitle accessibilityRole="header" size="title">
-        Planner tips
+        Planning help
       </EditorialTitle>
       {plannerGuide.steps.map(({ key, title, text }) => (
         <View

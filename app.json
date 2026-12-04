@@ -4,7 +4,7 @@
     "slug": "unlock-paradise-mobile",
     "version": "0.1.0",
     "orientation": "default",
-    "icon": "./assets/brand/mark.png",
+    "icon": "./assets/brand/app-icon.png",
     "scheme": "unlockparadise",
     "userInterfaceStyle": "automatic",
     "ios": {
@@ -13,9 +13,12 @@
     },
     "android": {
       "package": "ph.unlockparadise.mobile",
+      "versionCode": 6,
       "adaptiveIcon": {
-        "foregroundImage": "./assets/brand/mark.png",
-        "backgroundColor": "#081823"
+        "foregroundImage": "./assets/brand/app-icon-foreground.png",
+        "backgroundImage": "./assets/brand/app-icon-background.png",
+        "monochromeImage": "./assets/brand/app-icon-foreground.png",
+        "backgroundColor": "#008b88"
       },
       "blockedPermissions": [
         "android.permission.CAMERA",
@@ -34,9 +37,13 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#081823",
+          "backgroundColor": "#f6f8f7",
           "image": "./assets/brand/mark.png",
-          "imageWidth": 76
+          "imageWidth": 76,
+          "dark": {
+            "backgroundColor": "#081a27",
+            "image": "./assets/brand/mark.png"
+          }
         }
       ],
       "expo-secure-store",

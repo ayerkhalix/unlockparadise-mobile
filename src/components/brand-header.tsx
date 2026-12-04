@@ -1,40 +1,148 @@
 import { Image } from "expo-image";
-import { Text, View } from "react-native";
-import type { ReactNode } from "react";
-import { spacing, useAppTheme } from "@/theme";
+import { useRouter } from "expo-router";
+import { useState } from "react";
+import {
+  StyleSheet,
+  View,
+  useWindowDimensions,
+  type ViewProps,
+} from "react-native";
+import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { signOutCurrentDevice } from "@/lib/auth/actions";
+import { useAccount } from "@/lib/query/provider";
+import { brand, spacing, useAppTheme } from "@/theme";
+import { ChoiceDialog } from "./choice-dialog";
+import { BrandWordmark } from "./brand-wordmark";
+import { RoundAction } from "./round-action";
+
+const menu = [
+  { label: "Membership", route: "/membership-details" },
+  { label: "Merchandise", route: "/merchandise" },
+  { label: "Settings", route: "/profile-settings" },
+  { label: "Help", route: "/help" },
+] as const;
 
 export function BrandHeader({
-  actions,
-  inverted = false,
+  overPhoto = false,
+  compact = false,
+  onLayout,
 }: {
-  actions?: ReactNode;
-  inverted?: boolean;
+  overPhoto?: boolean;
+  compact?: boolean;
+  onLayout?: ViewProps["onLayout"];
 }) {
-  const { colors, typography } = useAppTheme();
+  const router = useRouter();
+  const { colors } = useAppTheme();
+  const { identity } = useAccount();
+  const titleColor = overPhoto ? brand.photoPanel : colors.text;
+  const insets = useSafeAreaInsets();
+  const { width } = useWindowDimensions();
+  const markSize = compact ? 28 : 34;
+  const brandWidth =
+    width -
+    insets.left -
+    insets.right -
+    2 * (spacing.page + spacing.sm) -
+    markSize -
+    48;
+  const [menuOpen, setMenuOpen] = useState(false);
+  const [signingOut, setSigningOut] = useState(false);
+  const [signOutError, setSignOutError] = useState<string>();
+
+  async function signOut() {
+    if (signingOut) return;
+    setSigningOut(true);
+    setSignOutError(undefined);
+    const failure = await signOutCurrentDevice();
+    setSigningOut(false);
+    if (failure) setSignOutError(failure);
+    else setMenuOpen(false);
+  }
+
   return (
     <View
-      style={{
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.md,
-        minHeight: 48,
-      }}
+      onLayout={onLayout}
+      pointerEvents="box-none"
+      style={[
+        {
+          paddingTop:
+            (compact && !overPhoto ? 0 : insets.top) +
+            (compact ? spacing.xs : spacing.sm),
+          paddingBottom: compact ? spacing.xs : spacing.sm,
+          paddingLeft: insets.left + spacing.page,
+          paddingRight: insets.right + spacing.page,
+        },
+        overPhoto && styles.overPhoto,
+      ]}
     >
-      <Image
-        source={require("../../assets/brand/mark.png")}
-        style={{ width: 34, height: 34, borderRadius: 11 }}
-        accessible={false}
-      />
-      <Text
-        style={{
-          ...typography.wordmark,
-          color: inverted ? "#ffffff" : colors.text,
-          flex: 1,
-        }}
-      >
-        Unlock Paradise
-      </Text>
-      {actions}
+      {overPhoto && <View pointerEvents="none" style={styles.shade} />}
+      <View pointerEvents="box-none" style={styles.row}>
+        <Image
+          source={require("../../assets/brand/mark.png")}
+          style={{
+            width: markSize,
+            height: markSize,
+            borderRadius: compact ? 9 : 11,
+          }}
+          accessible={false}
+        />
+        <BrandWordmark
+          width={brandWidth}
+          color={titleColor}
+          taglineColor={overPhoto ? brand.photoPanel : colors.muted}
+        />
+        <RoundAction
+          icon="menu"
+          label="Open menu"
+          color={titleColor}
+          expanded={menuOpen}
+          onPress={() => setMenuOpen(true)}
+        />
+      </View>
+      {menuOpen && (
+        <ChoiceDialog
+          title="Menu"
+          drawer
+          message={identity ? signOutError : undefined}
+          onClose={() => setMenuOpen(false)}
+          options={[
+            ...menu.map(({ label, route }) => ({
+              label,
+              onPress: () => router.push(route),
+            })),
+            ...(identity
+              ? [
+                  {
+                    label: "Sign out",
+                    tone: "destructive" as const,
+                    busy: signingOut,
+                    keepOpen: true,
+                    onPress: () => void signOut(),
+                  },
+                ]
+              : []),
+          ]}
+        />
+      )}
     </View>
   );
 }
+
+const styles = StyleSheet.create({
+  overPhoto: { position: "absolute", top: 0, left: 0, right: 0 },
+  shade: {
+    position: "absolute",
+    top: 0,
+    left: 0,
+    right: 0,
+    bottom: -spacing.lg,
+    experimental_backgroundImage:
+      "linear-gradient(180deg, rgba(9,26,39,0.72) 0%, rgba(9,26,39,0.46) 57%, rgba(9,26,39,0) 100%)",
+  },
+  row: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    minHeight: 48,
+  },
+});

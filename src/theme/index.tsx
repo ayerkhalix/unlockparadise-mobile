@@ -23,6 +23,17 @@ export const motion = {
   feedback: 110,
   reveal: 180,
 } as const;
+export const loadingMotion = {
+  indicatorDelay: 180,
+  compassCycle: 2200,
+  skeletonPulse: 1250,
+  contentFade: 180,
+  mapReveal: 370,
+  mapBreath: 2100,
+  markerReveal: 205,
+  markerStagger: 50,
+  detailTransition: 220,
+} as const;
 export const tutorialMotion = {
   discover: 700,
   explore: 1650,
@@ -48,6 +59,8 @@ export const palette = {
     action: "#80ded4",
     onAction: "#082733",
     gold: "#dfc18a",
+    rating: "#ffd16b",
+    liked: "#ff7787",
     danger: "#ffb4a9",
   },
   light: {
@@ -61,6 +74,8 @@ export const palette = {
     action: "#087472",
     onAction: "#ffffff",
     gold: "#71511b",
+    rating: "#855900",
+    liked: "#ae2342",
     danger: "#a3352f",
   },
 } as const;
@@ -71,6 +86,7 @@ export const brand = {
   photoInk: "#10263a",
   photoMuted: "#495e71",
   mapWater: "#092c40",
+  mapOcean: "#07111d",
   mapPin: "#079d9b",
   goldWash: "#f8e2b5",
   goldInk: "#66450e",

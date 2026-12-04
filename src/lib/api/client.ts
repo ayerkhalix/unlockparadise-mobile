@@ -38,6 +38,7 @@ export function createApiClient({
     mutation?: {
       method: "PATCH" | "POST" | "PUT" | "DELETE";
       body: string | FormData;
+      headers?: Record<string, string>;
     },
   ) {
     const controller = new AbortController();
@@ -58,6 +59,7 @@ export function createApiClient({
       const send = (bearer: string | null) => {
         checkAbort();
         const headers: Record<string, string> = {
+          ...mutation?.headers,
           Accept: redirect === "manual" ? "image/*" : "application/json",
         };
         if (bearer) headers.Authorization = `Bearer ${bearer}`;
@@ -164,6 +166,39 @@ export function createApiClient({
       return write("PATCH", path, decoder, payload, owner, signal);
     },
     write,
+    registerEmail<T>(
+      decoder: Decoder<T>,
+      payload: {
+        email: string;
+        password: string;
+        confirm_password: string;
+        terms: true;
+      },
+      signal?: AbortSignal,
+    ) {
+      const { email, password, confirm_password, terms } = payload;
+      return request(
+        new URL("/api/auth/join/", origin),
+        { auth: "none", signal },
+        json(decoder),
+        "error",
+        {
+          method: "POST",
+          headers: { Origin: origin },
+          body: JSON.stringify({ email, password, confirm_password, terms }),
+        },
+      );
+    },
+    async acceptAccountTerms<T>(decoder: Decoder<T>, owner: string) {
+      if (!owner) throw new Error("An account is required.");
+      return request(
+        new URL("/api/auth/complete-account/", origin),
+        { auth: "required", owner },
+        json(decoder),
+        "error",
+        { method: "POST", body: JSON.stringify({ terms: true }) },
+      );
+    },
     async uploadProfilePhoto<T>(
       body: FormData,
       decoder: Decoder<T>,

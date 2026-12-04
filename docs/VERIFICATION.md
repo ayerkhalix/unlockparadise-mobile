@@ -1,5 +1,98 @@
 # Verification ledger
 
+## Compact interface polish, 24 November 2026
+
+- The signed Android 16 emulator preview was compared with the approved four-screen captures. The Map header and bottom tab regions matched pixel-for-pixel. The four refined tabs kept their card and tile proportions. At a 335dp viewport with 135% system text, the Profile name and membership date wrapped and all five labels fit on the compact bar. Profile and Bucketlist were inspected in dark appearance.
+- Android verified area/category browsing, header collapse and reveal, retained El Nido Beaches filtering across tab switches, traveler disclosure, Portfolio and Bucketlist previews, and Android Back from Bucketlist selection. Itinerary editing opened from its overflow menu. Deleting a temporary test itinerary through the library was confirmed by a fresh staging read.
+- At 384 kbit/s with 250ms emulated network latency, itinerary cover frames stayed in place while their images loaded. The Destinations scroll sample recorded 136 rendered frames and 12 marked janky. Emulator timing does not establish a physical-device frame rate. Display scaling and network settings were restored.
+- Type checking, lint, 58 tests, read-only staging checks, APK signing and alignment, and iOS and web exports passed. Captures and the signed APK are in ignored `artifacts/compact-polish/`. iOS device testing is pending.
+
+## Compact navigation and planner gestures, 24 November 2026
+
+- The signed Android 16 emulator build matched the previous Map header, labels, controls, and bottom tabs in paired captures. Destinations hid and revealed its compact header with scrolling and retained the El Nido Beaches filter across tab switches. Bayog Beach swiped from photo one to two and back. Bucketlist selection exited with Android Back.
+- Explore options showed the two-column, eight-category grid for the selected trip area and day. Android verified the return to Categories, the Profile traveler disclosure, and Back from Edit profile. The compact Profile was inspected in both appearances and on a narrow viewport at 1.35× text.
+- A hold-and-drag reordered two stops in a temporary Explorer+ itinerary. A fresh staging read confirmed the order, notes, and slot assignments. The temporary itinerary was removed. Row measurements merge on the UI thread so consecutive layout events retain every measurement.
+- Type checking, lint, 57 tests, the read-only staging checks, the release scan, APK signing and alignment, and iOS and web exports passed. The APK and captures are in ignored `artifacts/planner-reorder/`. iOS device execution is pending.
+
+## Guest and Explorer visual polish, 23 November 2026
+
+- The signed Android build rendered the photographic guest Profile, the illustrated itinerary and Bucketlist examples, marked destination cards, and the annual pass summary. The example captions came from the public catalog covers bundled with the build.
+- Signing in as a free Explorer preserved the selected annual term. The updated profile showed a separate Bucketlist icon beside the collection shortcut, and that shortcut opened Membership on the final signed APK.
+- The web preview verified guest Profile, annual pass review, the website checkout entry, and the two sample captions and plans action at a 320-pixel dark viewport. Type checking, lint, 55 tests, the release scan, read-only staging checks, Android signing, and iOS and web exports passed. Captures and the APK are in ignored `artifacts/explorer-polish/`. iOS device verification is pending.
+
+## Guest and free Explorer refinement, 23 November 2026
+
+- The signed Android emulator build showed guest Profile, the sample Itineraries and Bucketlist, and an opaque destination preview with the plans action visible alongside its cover. A guest selected the annual term and opened its saved price and purchase availability.
+- Signing in from that review preserved the selected term. The free Explorer account showed a named public recommendation, one compact collection preview, and a direct plan entry from Itineraries and Bucketlist. The Explorer+ demo retained the itinerary library, Bucketlist selection, and destination actions.
+- An appearance change exposed an unbound imperative router in the shared menu. The rebuilt APK uses route-scoped navigation. The free Explorer itinerary preview rendered in dark appearance at 320 dp with 1.3× text and opened Profile settings from the menu.
+- The web preview passed guest Profile, annual pass review, and the checkout handoff entry. Type checking, lint, scoped formatting, 55 tests, the credential scan, read-only staging API checks, signed Android packaging, and iOS and web exports passed. The APK and captures are in ignored `artifacts/explorer-refinement/`. iOS device verification is pending.
+
+## Bucketlist selection and removal, 23 November 2026
+
+- The signed Android build verified long press and Select, toggling checkboxes, Back to exit selection, and removing one or two destinations while the remaining rows stayed visible. Undo restored both destinations on staging. The test restored the original demo Bucketlist and verified the Portfolio snapshot.
+- Type checking, lint, scoped formatting, 55 tests, the release scan, the read-only staging check, Android signing, and iOS and web exports passed. The APK and screenshots are in ignored `artifacts/bucketlist-selection/`. iOS device verification is pending.
+
+## Branded interactions and planner controls, 23 November 2026
+
+- The signed Android 16 emulator build displayed the transparent map header and the right-side drawer below the system status indicators. The Map Portfolio shortcut was absent. Web smoke checks also verified the drawer, Help navigation, and the header’s light and dark appearances.
+- The Explorer+ demo session exercised trip options, the branded delete confirmation and cancel action, the calendar, and the stop-time dial. The dial applied 2:16 PM to the draft, and discarding the draft preserved the original itinerary.
+- The Android recording showed the paper plane fly toward the Bucketlist tab after saving a destination. The saved-bookmark control removed that destination, Undo restored it, and the test restored the original Bucketlist.
+- Type checking, lint, 54 tests, the release scan, read-only staging API checks, Android release signing, and iOS and web exports passed. The iOS device run is pending. The APK and drawer capture are in ignored `artifacts/branded-interactions-final/`. The remaining interaction captures are in `artifacts/branded-interactions/`.
+
+## Fixed tab header, 23 November 2026
+
+- The signed Android build displayed one brand header in the same position on Map, Destinations, Itineraries, Bucketlist, and Profile. The itinerary cards moved underneath it while scrolling. The shared menu opened Settings and Back returned to the itinerary library.
+- The web preview verified the same header placement across all five tabs, scrolling in Destinations, and the Help menu link. Type checking, lint, 54 tests, the release scan, the staging backend check, and iOS and web exports passed.
+
+## Explore Palawan opening layout, 23 November 2026
+
+- The signed Android build showed the full Puerto Princesa City label beside its pin. Tapping it ran the area flight and opened a sheet with all eight category cards visible in four rows. Tapping Beaches, returning to the grid, and closing the sheet passed.
+- The web fallback showed all four rows and passed the category and close interactions. Type checking, lint, 54 tests, the release scan, the staging backend check, and iOS and web exports passed.
+
+## Destinations category layout, 23 November 2026
+
+- The follow-up removed the Destinations search field. The signed Android build and web preview confirmed its absence in the category grid and filtered results. All eight photo tiles filled the Android content area, and area and category changes remained usable. Type checking, lint, 54 tests, the staging backend check, and iOS and web exports passed.
+
+- A signed Android 16 emulator build showed eight photo tiles above the tab bar. The category strip stayed above search while switching to El Nido beaches and returning to the photo grid. Browse all was absent.
+- Web checks verified that the tall grid filled the viewport and the short grid scrolled under the fixed category strip. Search recovery, type checking, lint, 54 tests, the release scan, read-only staging checks, and iOS and web exports passed.
+
+## Marked reference screens, 22 November 2026
+
+- The signed staging APK was installed on the Android 16 emulator with the existing Explorer+ demo session. The Map menu opened Help, and the trophy opened Portfolio. The wider overview showed all four pins clear of the controls. Tapping El Nido opened its area sheet, and closing it returned to the overview. In Destinations, selecting El Nido and Beaches returned Bayog Beach with the published travel time and transport. The photo count advanced, and Android Back from the itinerary picker returned to the same result. In Itineraries, the menu exposed Edit and Delete, and Add itinerary opened the form.
+- Type checking, lint, formatting for the changed code, 54 tests, the release scan, read-only staging backend and discovery checks, and iOS and web exports passed. A 360-point web viewport exercised the area menu, category results, and no-results search with recovery. That local run proxied public staging catalog responses to supply the preview origin header. iOS runtime remains unverified.
+
+## Profile and Trip Planner refinement — 21 November 2026
+
+- The populated Profile opened the Featured Place picker from the card’s pencil and opened the destination guide from the photograph. Bucketlist and Portfolio switched with the plain selector, and their headings kept photographs in focus.
+- The Android planner displayed the cover, utility actions, and tabs in one panel. Schedule, My route, and Details opened from it. The header retained visible controls at 320 dp with 1.3× text. Captures and the signed build are in ignored `artifacts/profile-planner-refinement/`.
+- Typecheck, lint, formatting, 53 tests, the release scan, read-only staging checks, Android packaging and signing, and iOS/web bundle exports passed.
+
+## Featured Place shortcut — 21 November 2026
+
+- The signed Android 16 build showed Set as Featured Place after saving Bayog Beach to the Bucketlist. The guide confirmed the selection, Profile displayed the place, and Saved showed its labeled action. Staging confirmed the selection before the test restored the isolated demo’s original profile and collection. Captures and APK are in ignored `artifacts/featured-place/`.
+- Typecheck, lint, formatting, 53 tests, the release scan, Android release packaging, iOS/web exports, and the read-only staging checks passed.
+
+## Explorer+ membership refinement — 21 November 2026
+
+- On the signed Android 16 build, the guest hero measured 196 dp and the three-column plan cards measured 114 dp, down from about 141 dp. Both appearances show the live offers. The 320 dp guest viewport with 1.3× text and system animations disabled used the stacked layout. Selecting the annual pass showed its term and ₱420 in native Plan details. Captures and the signed APK are in ignored `artifacts/membership-refinement/`. Before captures are in `artifacts/membership-redesign/`.
+- The browser check verified live prices, savings, checked state, retained selection on Back, and the website checkout handoff. Existing staging accounts verified free and active access through the profile and private history endpoints. Expired status was exercised with a lapsed history fixture because the tested staging accounts had no ended passes.
+- Android sign-in with the free Explorer demo returned to the selected annual pass and replaced the sign-in action with the signed-in flow. The active Explorer+ demo showed verified status, expanded the pass comparison, and returned to Profile.
+- Typecheck, lint, formatting, 53 tests, the release scan, read-only staging checks, Android release signing and alignment, and iOS and web exports passed. The scoped Impeccable detector had no findings on the refined membership screen and surface.
+
+## Explorer+ membership and pass review — 21 November 2026
+
+- The signed Android 16 build displayed the guest membership page in light and dark, and carried the selected annual pass into native review with the ₱420 total. The native review showed its one-time terms and payment availability. A 320 dp window with 1.3× system text reached the stacked plan selector. Captures and the signed APK are in ignored `artifacts/membership-redesign/`.
+- The signed-in Explorer+ demo showed its verified active status and could expand the collapsed pass comparison. The visible emulator returned to the demo Profile.
+- The browser build displayed live prices and savings, exposed the selected radio state, preserved selection on Back, and stacked the plans at 320 px in dark mode. The review opened the configured website checkout URL. Payment submission was outside this verification.
+- Typecheck, lint, formatting, 50 tests, the release scan, read-only staging, Android release signing and alignment, and iOS and web exports passed. The Frontend Design Premium static audit reported two pre-existing trip-form findings and no findings on the membership routes.
+
+## Guest membership plans — 21 November 2026
+
+- Staging returned three active plans through an anonymous read of the same catalog used by web checkout. The personal membership endpoint returned 401 without a session.
+- The signed Android 16 build opened the plan list from both guest Profile and Profile settings. All three durations and prices were visible before sign-in. The signed APK and guest screenshots are under ignored `artifacts/guest-membership/`.
+- The Explorer+ demo account showed its membership status alongside the same plan list in Profile settings.
+- Typecheck, lint, formatting, 50 tests, the release scan, and read-only staging checks passed. Android release signing and alignment passed. The iOS and web bundle exports passed.
+
 ## Android itinerary save crash — 20 November 2026
 
 - Reproduced a process crash immediately after Create itinerary on the previous signed APK. The server had already saved the record. Android’s mount log showed the button label moving out of its native container while the screen was closing.
@@ -277,3 +370,43 @@ S0 does not include the interactive Mapbox map, real account sign-in/refresh/log
 The existing website tooling was not changed by this isolated mobile phase, so it was not rebuilt for the mobile-only commit. Existing website edits remain in their own repository. Backend validation is read-only; no schema, storage, account, SMTP, or payment configuration was changed.
 
 Dependency note: the audit reports 12 moderate advisories, 0 high, and 0 critical, through Expo CLI/fingerprint and lint dependency chains (including glob/minimatch). Its suggested force fix includes an incompatible Expo downgrade. Do not run `npm audit fix --force`. Preserve SDK/lock compatibility and reassess supported patches; no zero-vulnerability claim is made.
+
+## Client refinements, 25 November 2026
+
+- Type checking, Expo lint, 62 tests, read-only staging backend and discovery checks, and Expo exports for Android, iOS, and web passed.
+- The x86_64 Android release built locally and installed as an update on the Android 16 emulator with the existing beta signing key. The guest signup comparison, Map category sheet and return to its grid, Browse area selection, and Browse search were exercised. The Mapbox tile fallback supplied the area choices in this run.
+- The Android demo account signed in and restored after a force-stop. With Wi-Fi and mobile data disabled, the planner displayed a reconnecting state. The same account regained planner access when connectivity returned.
+- The emulator verified the day hold-to-delete affordance, search before Explore options, the stop form's note field and flexible or timed controls, and PDF export opening Android's share sheet. The review field and submit action remained reachable with the keyboard visible. The planner and review checks opened forms without writing a trip change or publishing a review.
+- Whole-day reorder and distance order await server support. Physical Galaxy A55 and iPhone runtime checks remain pending.
+
+## Website Android beta 4, 25 November 2026
+
+- The published APK contains arm64-v8a and x86_64. Android Build Tools verified its v2 and v3 signatures against the existing beta certificate and checked 16 KB ZIP alignment. Archive checks verified all 60 native libraries, including their ELF alignment, and confirmed the embedded JavaScript matches the emulator QA build.
+- Android 16 accepted the APK as an update with each ABI selected. The app launched on the emulator and opened the Explorer+ demo profile. Physical Galaxy A55 installation remains pending.
+- The public release downloaded all 125,231,386 bytes and matched the signed file's SHA-256. The existing website download section serves beta 4. [Website download](https://unlockparadise-staging.vercel.app/#android-app) · [GitHub release](https://github.com/ayerkhalix/unlockparadise/releases/tag/android-v0.1.0-beta.4)
+- The emulator screenshots show the keyboard covering the review field on opening and the day-delete button overlapping the day label. Those layout issues are visible in beta 4.
+
+## Loading and transitions, 26 November 2026
+
+- Type checking, Expo lint, 67 tests, the read-only staging backend check, and iOS and web exports passed. A signed Android release with both ARM64 and x86-64 installed on the Android 16 x86-64 emulator.
+- On Android, cold launches restored Map and Profile. The map restored all four area-marker positions to the same pixels after panning and relaunching. Returning from a destination guide preserved the open area sheet.
+- An offline launch reused cached satellite tiles and explained that a connection was needed for area data. The four areas returned after reconnecting. The map remained usable after backgrounding and resuming and at a 900 × 1920 viewport with animations disabled.
+- A separate Android emulator instance with empty app storage opened Welcome, displayed the bundled coastline offline, exposed Retry map, and restored the map when connectivity returned. With bandwidth and latency throttled, guest Membership showed its pass skeleton and then rendered all three public plans. A warmed Profile remained visible through rapid tab switches.
+- Native app launches and map frames were reviewed from device recordings. Android reported 3.2 seconds for Profile, 4.6 seconds for Map, and 10.0 seconds for Map while a second emulator was running. These are emulator launch measurements, separate from tile readiness. The final signed build rendered satellite colors on the main emulator and reconnected automatically on the isolated software-rendered emulator, which showed desaturated tiles. Physical-device frame rate, memory, and iOS runtime remain unmeasured.
+
+### Automatic map recovery
+
+- A fresh Android install stayed offline through the map renderer's 12-second deadline and showed the bundled coastline with an automatic reconnect message. Restoring network access brought back the live map, controls, and area pins without a tap. The Puerto Princesa City pin opened its area sheet afterward.
+- Type checking, Expo lint, 67 tests, the read-only staging backend check, the signed dual-ABI Android build, and iOS and web exports passed. iOS runtime remains unverified.
+
+## Welcome and Bucketlist, 1 December 2026
+
+- The signed local Android QA build loaded all three welcome scenes and the Nagtabon Beach account invitation with Wi-Fi and mobile data disabled. Sign in and Register opened the existing account routes. Continue as guest and Skip independently reached Map. Help replay returned to Help. Relaunch after completion returned directly to Map.
+- The Explorer+ Bucketlist rendered full-width photography. Select and long press selected a saved destination and exposed the Remove action. Tapping the card opened its guide and Back returned to Bucketlist. The check did not remove or change a saved destination.
+- The browser completed the guest path at 320 px and 393 px widths. Type checking, lint, 68 tests, the read-only staging backend check, and both iOS and web exports passed. The Android QA build used local Gradle overrides to disable minification and resource shrinking. iOS runtime remains unverified.
+
+## Website Android Beta 6, 1 December 2026
+
+- The optimized APK was generated with Android version code 6 and signed with the existing beta certificate. Android Build Tools verified the v2 and v3 signatures and 16 KB ZIP alignment. The archive passed CRC, embedded-bundle comparison, and ELF alignment checks for 30 ARM64 and 30 x86-64 libraries.
+- A fresh Android 16 emulator accepted Beta 6 over the published Beta 5 and kept completed welcome progress. A separate fresh launch of Beta 6 rendered the welcome tour and both Google and Apple placeholders on the welcome and sign-in screens. Continue as guest opened Map.
+- GitHub served all 125,801,291 bytes with SHA-256 `50ddda79a3224b46e450aaceb6eb74237178ac5d667f321faa69186d3cad269a`. The live homepage points to that APK. [Website download](https://unlockparadise-staging.vercel.app/#android-app) · [GitHub release](https://github.com/ayerkhalix/unlockparadise/releases/tag/android-v0.1.0-beta.6)

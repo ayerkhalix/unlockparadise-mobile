@@ -1,48 +1,60 @@
 import { router, useIsFocused } from "expo-router";
-import { useInfiniteQuery } from "@tanstack/react-query";
+import { useInfiniteQuery, useQueryClient } from "@tanstack/react-query";
 import { NetworkStateType, useNetworkState } from "expo-network";
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import {
   AppState,
-  FlatList,
   useWindowDimensions,
   Platform,
   Pressable,
-  ScrollView,
+  StyleSheet,
   Text,
   View,
   type FlatListProps,
 } from "react-native";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { BrandHeader } from "@/components/brand-header";
+import Animated, {
+  LinearTransition,
+  ReduceMotion,
+} from "react-native-reanimated";
 import { PhotoShade } from "@/components/photo-shade";
 import { Action } from "@/components/action";
+import { useAppDialog } from "@/components/app-dialog";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
+import { RoundAction } from "@/components/round-action";
 import { StatusPanel } from "@/components/status-panel";
+import { useTabHeader } from "@/components/tab-header";
 import { ApiError } from "@/lib/api/client";
 import {
   getTripLibrary,
+  getTrip,
+  deleteTrip,
   itineraryLibraryKey,
+  tripKey,
   type TripSummary,
 } from "@/lib/api/trips";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { api, useAccount } from "@/lib/query/provider";
-import { radius, spacing, useAppTheme } from "@/theme";
+import { brand, radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { tripDates } from "./model";
 import { TripCover } from "./trip-cover";
+import { isTripPhotoSource } from "./trip-photo";
 import { PlannerHint, usePlannerHelp } from "./planner-tips";
 
 const viewabilityConfig = {
   itemVisiblePercentThreshold: 70,
   minimumViewTime: 180,
 };
+const tripReflow = LinearTransition.duration(160).reduceMotion(
+  ReduceMotion.System,
+);
 
-function AddItinerary() {
+function AddItinerary({ empty = false }: { empty?: boolean }) {
   return (
     <Action
-      label="Add itinerary"
+      label={empty ? "Start planning" : "Add itinerary"}
+      compact
       trailingIcon="add"
       onPress={() => router.push("/trip-form")}
     />
@@ -50,112 +62,181 @@ function AddItinerary() {
 }
 
 function LibraryHeader() {
-  const insets = useSafeAreaInsets();
   return (
     <View
-      style={{
-        padding: spacing.page,
-        paddingTop: insets.top + spacing.page,
-        gap: spacing.xs,
-      }}
+      style={{ paddingHorizontal: spacing.page, paddingVertical: spacing.sm }}
     >
-      <BrandHeader />
-      <EditorialTitle accessibilityRole="header" size="display">
+      <EditorialTitle accessibilityRole="header" size="title">
         My itineraries
       </EditorialTitle>
     </View>
   );
 }
 
-function TripRow({ trip, animate }: { trip: TripSummary; animate: boolean }) {
+function TripRow({
+  trip,
+  animate,
+  onManage,
+  pending,
+}: {
+  trip: TripSummary;
+  animate: boolean;
+  onManage: () => void;
+  pending: boolean;
+}) {
   const { colors, typography } = useAppTheme();
   const { width } = useWindowDimensions();
-  const dates = tripDates(trip.start_date, trip.end_date);
+  const [coverHeight, setCoverHeight] = useState(0);
+  const cardWidth = width - 2 * spacing.page;
+  const minimumCoverHeight = Math.min(154, Math.max(100, cardWidth / 2.8));
+  const dates = tripDates(trip.start_date, trip.end_date, true);
   const count = `${trip.day_count} ${trip.day_count === 1 ? "day" : "days"} · ${trip.stop_count} ${trip.stop_count === 1 ? "stop" : "stops"}`;
-  const hasPhoto = Boolean(trip.image || trip.images?.length);
+  const hasPhoto = [trip.image, ...(trip.images ?? [])].some(isTripPhotoSource);
   return (
-    <Pressable
-      accessibilityRole="button"
-      accessibilityLabel={[trip.title, trip.area, dates, count].join(", ")}
-      onPress={() =>
-        router.push({ pathname: "/trip/[id]", params: { id: trip.id } })
-      }
-      style={({ pressed }) => ({
+    <View
+      style={{
         marginHorizontal: spacing.page,
-        marginBottom: spacing.page,
+        marginBottom: spacing.sm,
         borderRadius: radius.card,
-        overflow: "hidden",
+        borderWidth: 1,
+        borderColor: colors.line,
         backgroundColor: colors.surface,
-        opacity: pressed ? 0.86 : 1,
-      })}
+        overflow: "hidden",
+      }}
     >
-      <View
-        style={{
-          minHeight: hasPhoto ? 176 : undefined,
-          backgroundColor: colors.raised,
-        }}
+      <Pressable
+        accessibilityRole="button"
+        accessibilityLabel={[trip.title, trip.area, dates, count].join(", ")}
+        disabled={pending}
+        onLongPress={onManage}
+        onPress={() =>
+          router.push({ pathname: "/trip/[id]", params: { id: trip.id } })
+        }
+        style={({ pressed }) => ({
+          opacity: pressed ? 0.94 : 1,
+          backgroundColor: pressed ? colors.raised : colors.surface,
+        })}
       >
-        {hasPhoto && (
-          <>
-            <TripCover
-              trip={trip}
-              animate={animate}
-              size={width - 2 * spacing.page}
-              aspectRatio={2.1}
-            />
-            <PhotoShade />
-          </>
-        )}
         <View
+          onLayout={
+            hasPhoto
+              ? (event) => setCoverHeight(event.nativeEvent.layout.height)
+              : undefined
+          }
           style={{
-            position: hasPhoto ? "absolute" : "relative",
-            bottom: 0,
-            left: 0,
-            right: 0,
-            padding: spacing.page,
-            gap: spacing.sm,
+            minHeight: hasPhoto ? minimumCoverHeight : undefined,
+            justifyContent: hasPhoto ? "flex-end" : "center",
+            padding: spacing.md,
+            paddingEnd: 48 + spacing.md + spacing.sm,
+            backgroundColor: hasPhoto ? brand.photoInk : colors.raised,
           }}
         >
-          <EditorialTitle
-            size="title"
-            color={hasPhoto ? "#ffffff" : colors.text}
-          >
-            {trip.title}
-          </EditorialTitle>
-          <Text
+          {hasPhoto && (
+            <View pointerEvents="none" style={StyleSheet.absoluteFill}>
+              <TripCover
+                trip={trip}
+                animate={animate}
+                size={cardWidth}
+                aspectRatio={cardWidth / (coverHeight || minimumCoverHeight)}
+              />
+              <PhotoShade />
+            </View>
+          )}
+          <View
             style={{
-              ...typography.body,
-              color: hasPhoto ? "#ffffff" : colors.muted,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
             }}
           >
-            {trip.area}
-          </Text>
+            {!hasPhoto && <Icon name="trips" size={22} color={colors.accent} />}
+            <View style={{ flex: 1, gap: 2 }}>
+              <EditorialTitle
+                size="card"
+                color={hasPhoto ? brand.photoPanel : colors.text}
+              >
+                {trip.title}
+              </EditorialTitle>
+              {!!trip.area && (
+                <Text
+                  style={{
+                    ...typography.caption,
+                    color: hasPhoto ? brand.photoPanel : colors.muted,
+                  }}
+                >
+                  {trip.area}
+                </Text>
+              )}
+            </View>
+          </View>
         </View>
-      </View>
-      <View
+        <View
+          style={{
+            paddingHorizontal: spacing.md,
+            paddingVertical: spacing.sm,
+            gap: spacing.sm,
+            flexDirection: "row",
+            alignItems: "center",
+          }}
+        >
+          <View
+            style={{
+              flex: 1,
+              flexDirection: "row",
+              flexWrap: "wrap",
+              alignItems: "baseline",
+              columnGap: spacing.sm,
+              rowGap: 2,
+            }}
+          >
+            <Text
+              style={{
+                ...typography.caption,
+                color: colors.muted,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {dates}
+            </Text>
+            <Text
+              style={{
+                ...typography.captionStrong,
+                color: colors.text,
+                fontVariant: ["tabular-nums"],
+              }}
+            >
+              {count}
+            </Text>
+          </View>
+          <Icon name="chevron" size={18} color={colors.accent} />
+        </View>
+      </Pressable>
+      <RoundAction
+        icon="more"
+        label={`Manage ${trip.title}`}
+        onPress={onManage}
+        busy={pending}
+        color={colors.accent}
         style={{
-          padding: spacing.md,
-          gap: spacing.xs,
-          flexDirection: "row",
-          alignItems: "center",
+          position: "absolute",
+          top: spacing.sm,
+          right: spacing.sm,
+          backgroundColor: colors.surface,
         }}
-      >
-        <View style={{ flex: 1, gap: spacing.xs }}>
-          <Text style={{ ...typography.caption, color: colors.muted }}>
-            {dates}
-          </Text>
-          <Text style={{ ...typography.label, color: colors.text }}>
-            {count}
-          </Text>
-        </View>
-        <Icon name="chevron" size={18} color={colors.accent} />
-      </View>
-    </Pressable>
+      />
+    </View>
   );
 }
 
 function OwnedLibrary({ owner }: { owner: string }) {
+  const { headerInset, onScroll } = useTabHeader();
+  const showDialog = useAppDialog();
+  const client = useQueryClient();
+  const active = useRef<AbortController | null>(null);
+  const [deleting, setDeleting] = useState<string>();
+  useEffect(() => () => active.current?.abort(), []);
   const focused = useIsFocused();
+  const { height } = useWindowDimensions();
   const { colors } = useAppTheme();
   const network = useNetworkState();
   const { reduceMotion, screenReader } = useAccessibilityPreferences();
@@ -166,7 +247,14 @@ function OwnedLibrary({ owner }: { owner: string }) {
   const onViewableItemsChanged = useCallback<
     NonNullable<FlatListProps<TripSummary>["onViewableItemsChanged"]>
   >(({ viewableItems }) => {
-    setVisible(new Set(viewableItems.map(({ item }) => item.id)));
+    setVisible((current) => {
+      if (
+        current.size === viewableItems.length &&
+        viewableItems.every(({ item }) => current.has(item.id))
+      )
+        return current;
+      return new Set(viewableItems.map(({ item }) => item.id));
+    });
   }, []);
   useEffect(() => {
     const listener = AppState.addEventListener("change", (next) =>
@@ -198,7 +286,7 @@ function OwnedLibrary({ owner }: { owner: string }) {
     [401, 403].includes(query.error.status)
   )
     return (
-      <View>
+      <View style={{ paddingTop: headerInset }}>
         <LibraryHeader />
         <StatusPanel
           title="Itineraries unavailable"
@@ -214,42 +302,123 @@ function OwnedLibrary({ owner }: { owner: string }) {
       ),
     ).values(),
   ];
+  async function remove(trip: TripSummary) {
+    if (active.current) return;
+    const controller = new AbortController();
+    active.current = controller;
+    setDeleting(trip.id);
+    try {
+      const current = await getTrip(api, owner, trip.id, controller.signal);
+      await deleteTrip(api, owner, current, controller.signal);
+      client.removeQueries({ queryKey: tripKey(owner, trip.id), exact: true });
+      await client.invalidateQueries({ queryKey: itineraryLibraryKey(owner) });
+    } catch (error) {
+      if (!controller.signal.aborted)
+        showDialog(
+          "Couldn’t delete itinerary",
+          error instanceof ApiError
+            ? error.message
+            : "Try again when you’re connected.",
+        );
+    } finally {
+      active.current = null;
+      if (!controller.signal.aborted) setDeleting(undefined);
+    }
+  }
+  function confirmDelete(trip: TripSummary) {
+    if (active.current) return;
+    showDialog(
+      "Delete itinerary?",
+      `“${trip.title}” and all of its stops will be deleted.`,
+      [
+        { text: "Cancel", style: "cancel" },
+        {
+          text: "Delete itinerary",
+          style: "destructive",
+          onPress: () => void remove(trip),
+        },
+      ],
+    );
+  }
+  function manage(trip: TripSummary) {
+    if (active.current) return;
+    const edit = () =>
+      router.push({ pathname: "/trip-form", params: { id: trip.id } });
+    showDialog(trip.title, undefined, [
+      { text: "Edit", onPress: edit },
+      {
+        text: "Delete",
+        style: "destructive",
+        onPress: () => confirmDelete(trip),
+      },
+      { text: "Cancel", style: "cancel" },
+    ]);
+  }
   return (
-    <FlatList
-      contentContainerStyle={{ paddingBottom: spacing.xl }}
+    <Animated.FlatList
+      itemLayoutAnimation={tripReflow}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+      contentContainerStyle={{
+        paddingTop: headerInset,
+        paddingBottom: spacing.xl,
+        flexGrow: empty ? 1 : undefined,
+      }}
       data={rows}
       keyExtractor={(row) => row.id}
       renderItem={({ item }) => (
-        <TripRow trip={item} animate={animated && visible.has(item.id)} />
+        <TripRow
+          trip={item}
+          animate={animated && visible.has(item.id)}
+          pending={deleting === item.id}
+          onManage={() => manage(item)}
+        />
       )}
       onViewableItemsChanged={onViewableItemsChanged}
       viewabilityConfig={viewabilityConfig}
       ListHeaderComponent={
         <View>
           <LibraryHeader />
-          {!!rows.length && (
+          {(rows.length > 0 || (query.isPending && !query.isPaused)) && (
             <View
               style={{
                 paddingHorizontal: spacing.page,
-                paddingBottom: spacing.md,
+                paddingBottom: spacing.sm,
                 alignItems: "flex-start",
               }}
             >
-              <AddItinerary />
+              {query.isPending ? (
+                <View
+                  accessibilityElementsHidden
+                  importantForAccessibility="no-hide-descendants"
+                  style={{
+                    width: 128,
+                    height: 44,
+                    borderRadius: radius.control,
+                    backgroundColor: colors.raised,
+                  }}
+                />
+              ) : (
+                <AddItinerary />
+              )}
             </View>
           )}
         </View>
       }
       ListEmptyComponent={
         query.isPending ? (
-          <StatusPanel
-            title={
-              query.isPaused
-                ? "Connect to load itineraries"
-                : "Loading itineraries"
-            }
-            loading={!query.isPaused}
-          />
+          <View style={{ marginHorizontal: spacing.page }}>
+            <StatusPanel
+              title={
+                query.isPaused
+                  ? "Connect to load itineraries"
+                  : "Loading itineraries"
+              }
+              inset={false}
+              loading={!query.isPaused}
+              skeleton="itineraries"
+            />
+          </View>
         ) : query.isError ? (
           <StatusPanel
             title="Couldn’t load itineraries"
@@ -263,6 +432,9 @@ function OwnedLibrary({ owner }: { owner: string }) {
               padding: spacing.lg,
               borderRadius: radius.card,
               backgroundColor: colors.surface,
+              alignItems: "center",
+              justifyContent: "center",
+              minHeight: height * 0.48,
             }}
           >
             <View
@@ -281,8 +453,8 @@ function OwnedLibrary({ owner }: { owner: string }) {
               No itineraries yet
             </EditorialTitle>
             <PlannerHint step={help.step} target="create" />
-            <View style={{ alignItems: "flex-start" }}>
-              <AddItinerary />
+            <View style={{ alignItems: "center" }}>
+              <AddItinerary empty />
               {help.action}
             </View>
           </View>
@@ -310,12 +482,17 @@ function OwnedLibrary({ owner }: { owner: string }) {
 
 export function TripLibraryScreen() {
   const { verifiedOwner: owner, premium } = useAccount();
+  const { headerInset, onScroll } = useTabHeader();
   return owner && premium && Platform.OS !== "web" ? (
     <OwnedLibrary key={owner} owner={owner} />
   ) : (
-    <ScrollView>
+    <Animated.ScrollView
+      contentContainerStyle={{ paddingTop: headerInset }}
+      onScroll={onScroll}
+      scrollEventThrottle={16}
+    >
       <LibraryHeader />
-      <TripAccess />
-    </ScrollView>
+      <TripAccess inLibrary />
+    </Animated.ScrollView>
   );
 }

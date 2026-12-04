@@ -5,38 +5,45 @@ import { Platform } from "react-native";
 import { z } from "zod";
 import { config } from "@/lib/api/config";
 import {
-  developmentCallback,
+  googleCallbackUrl,
   parseAuthCallback,
   type AuthCallback,
 } from "./callback";
-import { authStorage, supabase } from "./supabase";
+import { authStorage, setSessionPersistence, supabase } from "./supabase";
+import { preparePkceCrypto } from "./pkce-crypto";
 
 const pendingKey = "upd.oauth.pending";
 const pendingSchema = z.object({
   nonce: z.string(),
   flowId: z.string(),
   expiresAt: z.number(),
+  remember: z.boolean(),
 });
 let completion:
   { nonce: string; flowId: string; promise: Promise<boolean> } | undefined;
 
-// Production needs a verified HTTPS return link and configured login services.
+// A standalone app or development client registers the app's return scheme.
 export const nativeGoogleEnabled =
-  __DEV__ &&
   Platform.OS !== "web" &&
   !isRunningInExpoGo() &&
-  process.env.EXPO_PUBLIC_NATIVE_GOOGLE_ENABLED === "true" &&
-  Boolean(globalThis.crypto?.subtle && globalThis.crypto?.getRandomValues);
+  process.env.EXPO_PUBLIC_NATIVE_GOOGLE_ENABLED !== "false" &&
+  Boolean(supabase);
 
 export async function openAccountWebsite(
-  path:
-    | "/join/"
-    | "/forgot-password/"
-    | "/login/"
-    | "/auth/complete-account/"
-    | "/account/",
+  path: "/join/" | "/forgot-password/" | "/login/" | "/account/",
 ) {
   await WebBrowser.openBrowserAsync(new URL(path, config.apiBaseUrl).href);
+}
+
+export async function signOutCurrentDevice() {
+  if (!supabase) return "Sign-out is unavailable in this build.";
+  try {
+    const { error } = await supabase.auth.signOut({ scope: "local" });
+    if (error)
+      return "Sign-out couldn’t finish. Check your connection and try again.";
+  } catch {
+    return "Sign-out couldn’t finish. Try again.";
+  }
 }
 
 export function completeGoogleCallback(callback: AuthCallback | null) {
@@ -60,6 +67,7 @@ export function completeGoogleCallback(callback: AuthCallback | null) {
       return false;
     await authStorage.removeItem(pendingKey);
     if (!callback.code || (await auth.getSession()).data.session) return false;
+    await setSessionPersistence(pending.data.remember);
     const { data, error } = await auth.exchangeCodeForSession(callback.code, {
       flowId: callback.flowId,
     });
@@ -69,11 +77,16 @@ export function completeGoogleCallback(callback: AuthCallback | null) {
   return promise;
 }
 
-export async function signInWithGoogle() {
-  if (!nativeGoogleEnabled || !supabase || !config.supabaseUrl)
+export async function signInWithGoogle(remember: boolean) {
+  if (
+    !nativeGoogleEnabled ||
+    !supabase ||
+    !config.supabaseUrl ||
+    !preparePkceCrypto()
+  )
     return "unavailable";
   const nonce = randomUUID();
-  const redirect = `${developmentCallback}?flow=${encodeURIComponent(nonce)}`;
+  const redirect = `${googleCallbackUrl}?flow=${encodeURIComponent(nonce)}`;
   const { data, error } = await supabase.auth.signInWithOAuth({
     provider: "google",
     options: {
@@ -92,26 +105,29 @@ export async function signInWithGoogle() {
     authorize.pathname !== "/auth/v1/authorize" ||
     authorize.username ||
     authorize.password ||
+    authorize.searchParams.get("provider") !== "google" ||
+    !authorize.searchParams.get("code_challenge") ||
     authorize.searchParams.get("code_challenge_method") !== "s256" ||
     !flowId ||
     !/^[a-zA-Z0-9_-]{8,64}$/.test(flowId) ||
-    !returnTo.href.startsWith(developmentCallback + "?") ||
+    !returnTo.href.startsWith(googleCallbackUrl + "?") ||
     returnTo.searchParams.get("flow") !== nonce
   )
     return "failed";
   await authStorage.setItem(
     pendingKey,
-    JSON.stringify({ nonce, flowId, expiresAt: Date.now() + 600000 }),
+    JSON.stringify({ nonce, flowId, expiresAt: Date.now() + 600000, remember }),
   );
-  const result = await WebBrowser.openAuthSessionAsync(
-    authorize.href,
-    developmentCallback,
-  );
-  if (result.type !== "success") {
+  try {
+    const result = await WebBrowser.openAuthSessionAsync(
+      authorize.href,
+      googleCallbackUrl,
+    );
+    if (result.type !== "success") return "cancelled";
+    return (await completeGoogleCallback(parseAuthCallback(result.url)))
+      ? "signed-in"
+      : "failed";
+  } finally {
     await authStorage.removeItem(pendingKey);
-    return "cancelled";
   }
-  return (await completeGoogleCallback(parseAuthCallback(result.url)))
-    ? "signed-in"
-    : "failed";
 }

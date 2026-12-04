@@ -49,6 +49,9 @@ test("welcome preserves committed slide, ignores stale taps, and keeps replay ou
   welcome.advance(0, "continue");
   welcome.advance(1, "continue");
   welcome.advance(2, "continue");
+  assert.equal(welcome.getSnapshot().entryOffered, true);
+  assert.equal(welcome.dismissEntry(), true);
+  assert.equal(welcome.dismissEntry(), false);
   welcome.beginReplay();
   welcome.defer();
   await new Promise<void>((resolve) => setImmediate(resolve));
@@ -60,6 +63,7 @@ test("welcome preserves committed slide, ignores stale taps, and keeps replay ou
     slide: 2,
   });
   assert.equal(welcome.getSnapshot().replay, false);
+  assert.equal(reopened.getSnapshot().entryOffered, false);
 });
 
 test("all slides can skip, first Back exits, and a failed write cannot keep the tour open", async () => {
@@ -84,6 +88,18 @@ test("all slides can skip, first Back exits, and a failed write cannot keep the 
   await store.load();
   store.advance(0, "skip");
   assert.equal(welcomePending(store.getSnapshot().record), false);
+  assert.equal(store.getSnapshot().entryOffered, false);
+});
+
+test("an incoming app link closes the optional account screen and preserves tour completion", async () => {
+  const store = createWelcomeStore(memory());
+  await store.load();
+  for (const slide of [0, 1, 2] as const) store.advance(slide, "continue");
+  assert.equal(store.getSnapshot().entryOffered, true);
+  store.defer("/destinations");
+  assert.equal(store.getSnapshot().entryOffered, false);
+  assert.equal(store.getSnapshot().record?.state, "completed");
+  assert.equal(store.takePendingRoute("/destinations"), true);
 });
 
 test("recognized links bypass eligibility during hydration and invalid storage falls open", async () => {

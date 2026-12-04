@@ -1,5 +1,10 @@
-import { ActivityIndicator, Text, View } from "react-native";
+import { Text, View } from "react-native";
 import { Action } from "./action";
+import { ParadiseCompass } from "./paradise-compass";
+import {
+  SkeletonPlaceholder,
+  type SkeletonLayout,
+} from "./skeleton-placeholder";
 import { spacing, useAppTheme } from "@/theme";
 
 export function StatusPanel({
@@ -8,14 +13,28 @@ export function StatusPanel({
   loading,
   onRetry,
   inset = true,
+  skeleton,
+  skeletonHeight,
 }: {
   title: string;
   message?: string;
   loading?: boolean;
   onRetry?: () => void;
   inset?: boolean;
+  skeleton?: SkeletonLayout;
+  skeletonHeight?: number;
 }) {
   const { colors, typography } = useAppTheme();
+  if (loading && skeleton)
+    return (
+      <View style={{ padding: inset ? spacing.page : 0 }}>
+        <SkeletonPlaceholder
+          label={title}
+          layout={skeleton}
+          photoHeight={skeletonHeight}
+        />
+      </View>
+    );
   return (
     <View
       accessibilityLiveRegion="polite"
@@ -28,9 +47,7 @@ export function StatusPanel({
           gap: spacing.sm,
         }}
       >
-        {loading && (
-          <ActivityIndicator color={colors.accent} accessible={false} />
-        )}
+        {loading && <ParadiseCompass />}
         <Text
           accessibilityRole="header"
           style={{ ...typography.section, color: colors.text, flexShrink: 1 }}

@@ -1,55 +1,52 @@
-import { View, Text, ScrollView } from "react-native";
-import { router } from "expo-router";
-import { useSafeAreaInsets } from "react-native-safe-area-context";
+import Animated from "react-native-reanimated";
+import { useRouter } from "expo-router";
 import { useAccount } from "@/lib/query/provider";
-import { BrandHeader } from "@/components/brand-header";
-import { RoundAction } from "@/components/round-action";
+import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
+import { useTabHeader } from "@/components/tab-header";
+import { SkeletonPlaceholder } from "@/components/skeleton-placeholder";
 import { AccountPanel } from "./account-panel";
 import { MemberProfile } from "./member-profile";
-import { TravelerScenery } from "./traveler-scenery";
-import { radius, spacing, useAppTheme } from "@/theme";
+import { spacing } from "@/theme";
 
 export function ProfileFoundation() {
-  const { colors, typography } = useAppTheme();
-  const { verifiedOwner, identity } = useAccount();
-  const insets = useSafeAreaInsets();
+  const router = useRouter();
+  const { verifiedOwner, identity, restoring, checking, reconnecting } =
+    useAccount();
+  const { headerInset, onScroll } = useTabHeader();
   if (verifiedOwner) return <MemberProfile key={verifiedOwner} />;
   return (
-    <ScrollView
+    <Animated.ScrollView
+      onScroll={onScroll}
+      scrollEventThrottle={16}
       contentContainerStyle={{
+        width: "100%",
+        maxWidth: 600,
+        alignSelf: "center",
         padding: spacing.page,
-        paddingTop: insets.top + spacing.sm,
-        gap: spacing.xl,
+        paddingTop: headerInset + spacing.sm,
+        gap: spacing.lg,
       }}
     >
-      <BrandHeader
-        actions={
-          <RoundAction
-            icon="settings"
-            label="Profile settings"
-            onPress={() => router.push("/profile-settings")}
-          />
-        }
+      {restoring || (identity && checking && !reconnecting) ? (
+        <SkeletonPlaceholder layout="profile" label="Loading your profile" />
+      ) : (
+        identity && (
+          <>
+            <EditorialTitle size="display" accessibilityRole="header">
+              Your Palawan story
+            </EditorialTitle>
+            <AccountPanel key={identity.id} />
+          </>
+        )
+      )}
+      <Action
+        label="Membership plans"
+        variant="secondary"
+        align="leading"
+        trailingIcon="chevron"
+        onPress={() => router.push("/membership-details")}
       />
-      <View style={{ gap: spacing.md, paddingVertical: spacing.xl }}>
-        <EditorialTitle size="display">Your Palawan story</EditorialTitle>
-        <Text style={{ ...typography.body, color: colors.muted }}>
-          Save places you want to see. Keep the ones you’ve discovered.
-        </Text>
-      </View>
-      <View
-        style={{
-          backgroundColor: colors.raised,
-          borderRadius: radius.card,
-          minHeight: 180,
-          justifyContent: "center",
-          overflow: "hidden",
-        }}
-      >
-        <TravelerScenery theme="neutral" />
-        <AccountPanel key={identity?.id ?? "guest"} />
-      </View>
-    </ScrollView>
+    </Animated.ScrollView>
   );
 }

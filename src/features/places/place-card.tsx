@@ -1,114 +1,254 @@
-import { Pressable, Text, View } from "react-native";
-import type { ReactNode } from "react";
-import { PublicPhoto } from "@/components/public-photo";
+import { useCallback, useRef, useState, type ReactNode } from "react";
+import {
+  FlatList,
+  Platform,
+  Pressable,
+  Text,
+  View,
+  type FlatListProps,
+} from "react-native";
+import { useReducedMotion } from "react-native-reanimated";
 import { EditorialTitle } from "@/components/editorial-title";
-import { Icon } from "@/components/icon";
-import { publicPhotos, type PlaceSummary } from "@/lib/api/places";
+import { Icon, type IconName } from "@/components/icon";
+import { ProtectedPhoto, PublicPhoto } from "@/components/public-photo";
+import { mediaPhotos, publicPhotos, type PlaceSummary } from "@/lib/api/places";
+import { guideText } from "@/lib/media/guide-text";
+import { transportIcon } from "./travel-icons";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
+import { galleryPhotoId, useGalleryMedia } from "./gallery-media";
+
+const viewabilityConfig = { itemVisiblePercentThreshold: 60 };
 
 export function PlaceCard({
   place,
-  locked,
   width,
   onPress,
-  layout = "feature",
-  action,
+  actions,
+  accountMedia = false,
+  restricted = false,
+  compact = false,
+  prioritizeCover = false,
+  preloadGallery = false,
+  onGalleryIntent,
+  aspectRatio,
 }: {
   place: PlaceSummary;
-  locked: boolean;
   width: number;
   onPress: () => void;
-  layout?: "feature" | "shelf" | "row";
-  action?: ReactNode;
+  actions?: ReactNode;
+  accountMedia?: boolean;
+  restricted?: boolean;
+  compact?: boolean;
+  prioritizeCover?: boolean;
+  preloadGallery?: boolean;
+  onGalleryIntent?: () => void;
+  aspectRatio: number;
 }) {
-  const { typography } = useAppTheme();
-  const photo = publicPhotos(place)[0];
-  const area = place.place_areas[0]?.areas.name;
-  const category = place.place_categories[0]?.categories.name;
-  const row = layout === "row";
-  const compact = layout !== "feature";
-  const photoWidth = row ? 76 : width;
-  const context =
-    (layout === "shelf" && area
-      ? area
-      : [area, category].filter(Boolean).join(" · ")) ||
-    (locked ? "Public preview" : "Palawan");
+  const { colors, typography } = useAppTheme();
+  const [page, setPage] = useState(0);
+  const [displayedCover, setDisplayedCover] = useState<string>();
+  const reduceMotion = useReducedMotion();
+  const title = restricted
+    ? "Explorer+"
+    : guideText(place.title) || place.title;
+  const authorizedPhotos =
+    accountMedia && place.vip_content && Platform.OS !== "web"
+      ? mediaPhotos(place)
+      : [];
+  const photos = authorizedPhotos.length
+    ? authorizedPhotos
+    : publicPhotos(place);
+  const Photo = authorizedPhotos.length ? ProtectedPhoto : PublicPhoto;
+  const prepared = useGalleryMedia(
+    photos,
+    width,
+    false,
+    preloadGallery && authorizedPhotos.length > 0,
+  );
+  const photoIndex = Math.min(page, Math.max(0, photos.length - 1));
+  const firstSource = photos[0]?.source;
+  const hasDisplayed = firstSource != null && displayedCover === firstSource;
+  const gallery = useRef<FlatList<(typeof photos)[number]>>(null);
+  const onViewableItemsChanged = useCallback<
+    NonNullable<
+      FlatListProps<(typeof photos)[number]>["onViewableItemsChanged"]
+    >
+  >(({ viewableItems }) => {
+    const index = viewableItems[0]?.index;
+    if (index != null) setPage(index);
+  }, []);
+
+  function changePhoto(direction: number) {
+    onGalleryIntent?.();
+    gallery.current?.scrollToIndex({
+      index: (photoIndex + direction + photos.length) % photos.length,
+      animated: !reduceMotion,
+    });
+  }
+
+  const renderPhoto = (
+    photo: (typeof photos)[number] | undefined,
+    index: number,
+  ) => (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={`Open ${title}`}
+      accessible={!restricted}
+      accessibilityElementsHidden={restricted}
+      importantForAccessibility={restricted ? "no-hide-descendants" : "auto"}
+      onPress={onPress}
+      style={({ pressed }) => ({
+        width,
+        height: width / aspectRatio,
+        opacity: pressed ? 0.85 : 1,
+        backgroundColor: colors.raised,
+      })}
+    >
+      {(preloadGallery ||
+        index === photoIndex ||
+        (hasDisplayed && Math.abs(index - photoIndex) === 1)) && (
+        <Photo
+          {...photo}
+          label={title}
+          width={width}
+          preparing={prepared.pending}
+          preparedLocation={
+            prepared.locations?.[galleryPhotoId(photo?.source) ?? ""]
+          }
+          aspectRatio={aspectRatio}
+          priority={
+            index === photoIndex ? (prioritizeCover ? "high" : "normal") : "low"
+          }
+          onDisplay={
+            index === photoIndex && !hasDisplayed
+              ? () => setDisplayedCover(firstSource)
+              : undefined
+          }
+        />
+      )}
+    </Pressable>
+  );
+  const context = [
+    place.place_areas[0]?.areas.name,
+    place.place_categories[0]?.categories.name,
+  ]
+    .filter(Boolean)
+    .join(" · ");
+  const travelFacts = [
+    {
+      icon: "clock",
+      text:
+        place.travel_minutes == null
+          ? ""
+          : `${place.travel_minutes} min travel`,
+    },
+    ...place.accessibility.map((text) => ({ icon: transportIcon(text), text })),
+  ] satisfies { icon: IconName; text: string }[];
   return (
-    <View style={{ width }}>
-      <Pressable
-        accessibilityRole="button"
-        accessibilityLabel={`${place.title}. ${locked ? "View Explorer+ preview" : "View destination"}`}
-        onPress={onPress}
-        style={({ pressed }) => ({
-          width,
-          flexDirection: row ? "row" : "column",
-          alignItems: row ? "center" : "stretch",
-          borderRadius: radius.card,
-          borderCurve: "continuous",
-          overflow: "hidden",
-          backgroundColor: brand.photoPanel,
-          opacity: pressed ? 0.82 : 1,
-        })}
-      >
-        <View style={row ? { width: photoWidth } : undefined}>
-          <PublicPhoto
-            {...photo}
-            label={
-              place.vip_content ? "Explorer+ destination preview" : place.title
-            }
-            width={photoWidth}
-            aspectRatio={row ? 1 : compact ? 1.85 : 1.65}
+    <View
+      style={{
+        borderRadius: radius.sheet,
+        borderCurve: "continuous",
+        overflow: "hidden",
+        backgroundColor: colors.surface,
+      }}
+    >
+      <View style={{ height: width / aspectRatio }}>
+        {photos.length > 1 ? (
+          <FlatList
+            key={width}
+            ref={gallery}
+            data={photos}
+            renderItem={({ item, index }) => renderPhoto(item, index)}
+            keyExtractor={(_, index) => String(index)}
+            getItemLayout={(_, index) => ({
+              length: width,
+              offset: width * index,
+              index,
+            })}
+            initialScrollIndex={photoIndex}
+            initialNumToRender={1}
+            windowSize={preloadGallery ? photos.length * 2 + 1 : 3}
+            maxToRenderPerBatch={preloadGallery ? photos.length : 2}
+            onScrollBeginDrag={onGalleryIntent}
+            horizontal
+            pagingEnabled
+            directionalLockEnabled
+            nestedScrollEnabled
+            showsHorizontalScrollIndicator={false}
+            onViewableItemsChanged={onViewableItemsChanged}
+            viewabilityConfig={viewabilityConfig}
           />
-          {place.vip_content && !row && (
-            <View
+        ) : (
+          renderPhoto(photos[0], 0)
+        )}
+        {photos.length > 1 && (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Change photo, ${photoIndex + 1} of ${photos.length}`}
+            accessibilityActions={[
+              { name: "increment", label: "Next photo" },
+              { name: "decrement", label: "Previous photo" },
+            ]}
+            onAccessibilityAction={({ nativeEvent }) =>
+              changePhoto(nativeEvent.actionName === "decrement" ? -1 : 1)
+            }
+            onPress={() => changePhoto(1)}
+            style={({ pressed }) => ({
+              position: "absolute",
+              right: spacing.sm,
+              bottom: spacing.sm,
+              minHeight: 44,
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.xs,
+              paddingHorizontal: spacing.md,
+              borderRadius: radius.pill,
+              backgroundColor: `${brand.photoInk}DD`,
+              opacity: pressed ? 0.78 : 1,
+            })}
+          >
+            <Icon name="photos" size={16} color={brand.photoPanel} />
+            <Text
               style={{
-                position: "absolute",
-                top: spacing.sm,
-                right: action ? spacing.xxl + spacing.md : spacing.sm,
-                backgroundColor: brand.goldWash,
-                borderRadius: radius.pill,
-                paddingHorizontal: layout === "shelf" ? spacing.xs : spacing.sm,
-                paddingVertical: spacing.xs,
-                flexDirection: "row",
-                alignItems: "center",
-                gap: spacing.xs,
+                ...typography.captionStrong,
+                color: brand.photoPanel,
+                fontVariant: ["tabular-nums"],
               }}
             >
-              <Icon
-                name={locked ? "lock" : "starFilled"}
-                size={13}
-                color={brand.goldInk}
-              />
-              {layout !== "shelf" && (
-                <Text style={{ ...typography.caption, color: brand.goldInk }}>
-                  Explorer+
-                </Text>
-              )}
-            </View>
-          )}
-        </View>
-        <View
-          style={{
-            padding: compact ? spacing.md : spacing.page,
-            paddingRight: row && action ? spacing.xxl + spacing.sm : undefined,
-            gap: spacing.xs,
-            flex: row ? 1 : undefined,
-          }}
+              {photoIndex + 1} / {photos.length}
+            </Text>
+          </Pressable>
+        )}
+      </View>
+      <View
+        style={{
+          padding: compact ? spacing.sm : spacing.md,
+          gap: compact ? spacing.sm : spacing.md,
+        }}
+      >
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            restricted
+              ? "Preview locked Explorer+ destination"
+              : `View ${title}`
+          }
+          onPress={onPress}
+          style={({ pressed }) => ({
+            flexDirection: "row",
+            flexWrap: restricted ? "wrap" : undefined,
+            alignItems: "center",
+            gap: spacing.sm,
+            opacity: pressed ? 0.72 : 1,
+          })}
         >
-          <EditorialTitle
-            size={compact ? "card" : "section"}
-            numberOfLines={compact ? 2 : undefined}
-            color={brand.photoInk}
-          >
-            {place.title}
-          </EditorialTitle>
-          <Text
-            numberOfLines={compact ? 1 : undefined}
-            style={{ ...typography.caption, color: brand.photoMuted }}
-          >
-            {context}
-          </Text>
-          {!row && !place.vip_content && place.travel_minutes != null && (
+          <View style={{ flex: 1, gap: spacing.xs }}>
+            {!!context && (
+              <Text style={{ ...typography.caption, color: colors.muted }}>
+                {context}
+              </Text>
+            )}
             <View
               style={{
                 flexDirection: "row",
@@ -116,30 +256,90 @@ export function PlaceCard({
                 gap: spacing.xs,
               }}
             >
-              <Icon name="clock" size={14} color={brand.photoMuted} />
-              <Text style={{ ...typography.caption, color: brand.photoMuted }}>
-                {place.travel_minutes} min travel
+              {restricted && <Icon name="lock" color={colors.gold} size={19} />}
+              <EditorialTitle
+                size={compact ? "card" : "section"}
+                style={{ flexShrink: 1 }}
+              >
+                {title}
+              </EditorialTitle>
+            </View>
+          </View>
+          {restricted ? (
+            <View
+              style={{
+                minHeight: 48,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.xs,
+                paddingHorizontal: spacing.md,
+                backgroundColor: colors.raised,
+                borderRadius: radius.pill,
+              }}
+            >
+              <Text style={{ ...typography.labelStrong, color: colors.accent }}>
+                Preview
               </Text>
+              <Icon name="chevron" size={16} color={colors.accent} />
+            </View>
+          ) : (
+            <View
+              style={{
+                width: 44,
+                height: 44,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: radius.pill,
+                backgroundColor: colors.raised,
+              }}
+            >
+              <Icon name="arrow" color={colors.accent} size={19} />
             </View>
           )}
-        </View>
-        {row && !action && (
-          <View style={{ paddingRight: spacing.md }}>
-            <Icon name="chevron" size={18} color={brand.photoMuted} />
+        </Pressable>
+        {travelFacts.some(({ text }) => text) && (
+          <View
+            style={{
+              flexDirection: "row",
+              flexWrap: "wrap",
+              columnGap: spacing.md,
+              rowGap: spacing.xs,
+            }}
+          >
+            {travelFacts
+              .filter(({ text }) => text)
+              .map(({ icon, text }) => (
+                <View
+                  key={icon}
+                  style={{
+                    flexDirection: "row",
+                    alignItems: "center",
+                    gap: spacing.xs,
+                    maxWidth: "100%",
+                  }}
+                >
+                  <Icon name={icon} size={16} color={colors.muted} />
+                  <Text
+                    style={{
+                      ...typography.caption,
+                      ...(compact
+                        ? {
+                            fontFamily: typography.label.fontFamily,
+                            fontWeight: typography.label.fontWeight,
+                          }
+                        : undefined),
+                      color: colors.muted,
+                      flexShrink: 1,
+                    }}
+                  >
+                    {text}
+                  </Text>
+                </View>
+              ))}
           </View>
         )}
-      </Pressable>
-      {action && (
-        <View
-          style={{
-            position: "absolute",
-            right: spacing.sm,
-            top: row ? spacing.xs : spacing.sm,
-          }}
-        >
-          {action}
-        </View>
-      )}
+        {actions}
+      </View>
     </View>
   );
 }

@@ -1,11 +1,20 @@
-import { useEffect, useRef, useState, type ComponentRef } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import { View } from "react-native";
 import { StatusPanel } from "@/components/status-panel";
+import { Action } from "@/components/action";
 import { hasMapToken, NativeMap } from "@/features/map/native-mapbox";
-import { brand } from "@/theme";
+import { brand, spacing, useAppTheme } from "@/theme";
 import type { RoutePoint } from "./route-map";
 
 export function RouteMap({ points }: { points: RoutePoint[] }) {
+  const { colors } = useAppTheme();
+  const zoom = useRef(12);
   const camera =
     useRef<ComponentRef<typeof import("@rnmapbox/maps").Camera>>(null);
   const [ready, setReady] = useState(false);
@@ -13,7 +22,7 @@ export function RouteMap({ points }: { points: RoutePoint[] }) {
   const [attempt, setAttempt] = useState(0);
   const coordinates = points.map((point) => point.coordinates);
   const signature = JSON.stringify(coordinates);
-  useEffect(() => {
+  const fitRoute = useCallback(() => {
     if (!ready) return;
     const positions: [number, number][] = JSON.parse(signature);
     if (!positions.length) return;
@@ -39,6 +48,7 @@ export function RouteMap({ points }: { points: RoutePoint[] }) {
         0,
       );
   }, [ready, signature]);
+  useEffect(fitRoute, [fitRoute]);
   if (!NativeMap || !hasMapToken)
     return (
       <StatusPanel
@@ -66,6 +76,11 @@ export function RouteMap({ points }: { points: RoutePoint[] }) {
         scaleBarEnabled={false}
         rotateEnabled={false}
         pitchEnabled={false}
+        zoomEnabled
+        scrollEnabled
+        onCameraChanged={({ properties }) => {
+          zoom.current = properties.zoom;
+        }}
         onDidFinishLoadingMap={() => setReady(true)}
         onMapLoadingError={() => {
           if (!ready) setError(true);
@@ -127,6 +142,35 @@ export function RouteMap({ points }: { points: RoutePoint[] }) {
           />
         </NativeMap.ShapeSource>
       </NativeMap.MapView>
+      <View
+        style={{
+          position: "absolute",
+          top: spacing.xs,
+          right: spacing.xs,
+          flexDirection: "row",
+          gap: spacing.xs,
+        }}
+      >
+        <Action
+          variant="secondary"
+          label="Zoom out"
+          displayLabel="−"
+          style={{ backgroundColor: colors.surface }}
+          onPress={() =>
+            camera.current?.zoomTo(Math.max(3, zoom.current - 1), 0)
+          }
+        />
+        <Action
+          variant="secondary"
+          label="Zoom in"
+          displayLabel="+"
+          style={{ backgroundColor: colors.surface }}
+          onPress={() =>
+            camera.current?.zoomTo(Math.min(20, zoom.current + 1), 0)
+          }
+        />
+        <Action variant="secondary" label="Fit route" onPress={fitRoute} />
+      </View>
     </View>
   );
 }

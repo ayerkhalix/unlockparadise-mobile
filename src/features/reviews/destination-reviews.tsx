@@ -1,6 +1,5 @@
 import { useEffect, useRef, useState } from "react";
 import {
-  Alert,
   Modal,
   Pressable,
   ScrollView,
@@ -15,6 +14,7 @@ import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { z } from "zod";
 import { Action } from "@/components/action";
+import { useAppDialog } from "@/components/app-dialog";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { RoundAction } from "@/components/round-action";
@@ -152,7 +152,7 @@ function ReviewCard({
       {!!review.rating && (
         <Text
           accessibilityLabel={`${review.rating} out of five stars`}
-          style={{ ...typography.label, color: colors.accent }}
+          style={{ ...typography.label, color: colors.rating }}
         >
           {"★".repeat(review.rating)}
           {"☆".repeat(5 - review.rating)}
@@ -202,7 +202,7 @@ function ReviewCard({
           <Icon
             name={engagement.liked ? "heartFilled" : "heart"}
             size={18}
-            color={colors.accent}
+            color={engagement.liked ? colors.liked : colors.accent}
           />
           <Text style={{ ...typography.label, color: colors.text }}>
             {engagement.likes}
@@ -222,6 +222,7 @@ export function DestinationReviewFeed({
   place: string;
   scroll: SheetScroll;
 }) {
+  const showDialog = useAppDialog();
   const { colors, typography } = useAppTheme();
   const { top, bottom } = useSafeAreaInsets();
   const { identity, premium, profile } = useAccount();
@@ -346,7 +347,7 @@ export function DestinationReviewFeed({
     if (busy) return;
     const cancel = { text: "Cancel", style: "cancel" as const };
     if (review.user_id === owner) {
-      Alert.alert("Manage your review", undefined, [
+      showDialog("Manage your review", undefined, [
         ...(canWrite && review.updated_at
           ? [{ text: "Edit", onPress: () => setEditor(review) }]
           : []),
@@ -354,7 +355,7 @@ export function DestinationReviewFeed({
           text: "Delete",
           style: "destructive",
           onPress: () =>
-            Alert.alert(
+            showDialog(
               "Delete this review?",
               "The review and its likes will be removed.",
               [
@@ -383,7 +384,7 @@ export function DestinationReviewFeed({
       return;
     }
     const author = review.user_id;
-    Alert.alert("Review options", undefined, [
+    showDialog("Review options", undefined, [
       {
         text: "Report",
         onPress: () => {
@@ -450,7 +451,7 @@ export function DestinationReviewFeed({
                     borderColor: colors.line,
                   }}
                 >
-                  <Icon name="star" size={24} color={colors.accent} />
+                  <Icon name="star" size={24} color={colors.rating} />
                   <EditorialTitle accessibilityRole="header" size="section">
                     {showWrite
                       ? "Be the first to share your experience"
@@ -487,7 +488,7 @@ export function DestinationReviewFeed({
                     gap: spacing.sm,
                   }}
                 >
-                  <Icon name="starFilled" size={20} color={colors.accent} />
+                  <Icon name="starFilled" size={20} color={colors.rating} />
                   <Text
                     style={{ ...typography.labelStrong, color: colors.text }}
                   >

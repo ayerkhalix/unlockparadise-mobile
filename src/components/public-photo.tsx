@@ -9,11 +9,20 @@ import {
   type ViewStyle,
 } from "react-native";
 import { config } from "@/lib/api/config";
-import { preparedWidth, publicImageUrl } from "@/lib/media/public-image";
+import {
+  displayPhotoDensity,
+  preparedWidth,
+  publicImageUrl,
+} from "@/lib/media/public-image";
 import { protectedImageLocation } from "@/lib/media/protected-image";
 import { api, useAccount } from "@/lib/query/provider";
 import { useQuery } from "@tanstack/react-query";
-import { spacing, useAppTheme } from "@/theme";
+import { brand, loadingMotion, spacing, useAppTheme } from "@/theme";
+import { useReducedLoadingMotion } from "@/lib/loading-motion";
+import { Icon, type IconName } from "./icon";
+import { ParadiseCompass } from "./paradise-compass";
+
+export type PhotoPriority = "low" | "normal" | "high";
 
 type PhotoProps = {
   source?: string;
@@ -24,10 +33,14 @@ type PhotoProps = {
   x?: number;
   y?: number;
   fit?: "cover" | "contain";
+  priority?: PhotoPriority;
+  fullDetail?: boolean;
   style?: StyleProp<ViewStyle>;
   onDisplay?: () => void;
   onImageSize?: (size: { width: number; height: number }) => void;
+  placeholder?: "hero";
   fallbackColor?: string;
+  fallbackIcon?: IconName;
 };
 
 export function PublicPhoto({
@@ -36,6 +49,7 @@ export function PublicPhoto({
   aspectRatio = 4 / 3,
   sourceAspectRatio,
   fit = "cover",
+  fullDetail = false,
   ...props
 }: PhotoProps) {
   const uri = source
@@ -45,7 +59,7 @@ export function PublicPhoto({
         fit === "cover" && sourceAspectRatio
           ? Math.max(width, (width / aspectRatio) * sourceAspectRatio)
           : width,
-        PixelRatio.get(),
+        displayPhotoDensity(PixelRatio.get(), fullDetail),
       )
     : null;
   return (
@@ -54,8 +68,11 @@ export function PublicPhoto({
       uri={uri}
       aspectRatio={aspectRatio}
       fit={fit}
+      fullDetail={fullDetail}
       cachePolicy={
-        source?.startsWith("/api/previews/") ? "memory" : "memory-disk"
+        uri && new URL(uri).pathname.startsWith("/api/previews/")
+          ? "memory"
+          : "memory-disk"
       }
     />
   );
@@ -65,15 +82,40 @@ export function ProtectedPhoto({
   source,
   width,
   fromNonPremiumGuide = false,
+  fullDetail = false,
+  aspectRatio = 4 / 3,
+  sourceAspectRatio,
+  fit = "cover",
+  preparedLocation,
+  preparing = false,
   ...props
-}: PhotoProps & { fromNonPremiumGuide?: boolean }) {
+}: PhotoProps & {
+  fromNonPremiumGuide?: boolean;
+  preparedLocation?: string;
+  preparing?: boolean;
+}) {
   const { verifiedOwner: owner, premium } = useAccount();
   const eligible = Boolean(owner && (premium || fromNonPremiumGuide));
-  const id = /^\/api\/media\/([0-9a-f-]{36})\/$/i.exec(source || "")?.[1];
-  const size = preparedWidth(width, PixelRatio.get());
+  const [unavailableLocation, setUnavailableLocation] = useState<string>();
+  const prepared =
+    preparedLocation !== unavailableLocation ? preparedLocation : undefined;
+  const id = /^\/api\/media\/([0-9a-f-]{36})\/(?:\?[^#]*)?$/i.exec(
+    source || "",
+  )?.[1];
+  const size = preparedWidth(
+    fit === "cover" && sourceAspectRatio
+      ? Math.max(width, (width / aspectRatio) * sourceAspectRatio)
+      : width,
+    displayPhotoDensity(PixelRatio.get(), fullDetail),
+  );
   const query = useQuery({
     queryKey: ["account", owner, "private-media", id, size],
-    enabled: eligible && Boolean(id) && Platform.OS !== "web",
+    enabled:
+      eligible &&
+      Boolean(id) &&
+      Platform.OS !== "web" &&
+      !preparing &&
+      !prepared,
     queryFn: async ({ signal }) => {
       if (!owner || !id) return null;
       return protectedImageLocation(
@@ -81,16 +123,28 @@ export function ProtectedPhoto({
         config.supabaseUrl,
       );
     },
-    staleTime: 0,
-    gcTime: 0,
+    // The server signs these URLs for 60 seconds. Reuse briefly inside the
+    // existing account scope (cleared on sign-out or entitlement loss).
+    staleTime: 20_000,
+    gcTime: 25_000,
     retry: false,
   });
   return (
     <PhotoFrame
       {...props}
-      uri={eligible && !query.isError ? (query.data ?? null) : null}
+      uri={
+        eligible
+          ? (prepared ?? (!query.isError ? query.data : null) ?? null)
+          : null
+      }
       cachePolicy="none"
-      loading={query.isFetching}
+      aspectRatio={aspectRatio}
+      fit={fit}
+      fullDetail={fullDetail}
+      loading={query.isFetching || preparing}
+      onSourceError={
+        prepared ? () => setUnavailableLocation(prepared) : undefined
+      }
     />
   );
 }
@@ -104,24 +158,37 @@ function PhotoFrame({
   x = 50,
   y = 50,
   fit = "cover",
+  priority = "normal",
+  fullDetail = false,
   style,
   onDisplay,
   onImageSize,
   fallbackColor,
+  fallbackIcon,
+  placeholder,
+  onSourceError,
 }: Omit<PhotoProps, "source" | "width" | "sourceAspectRatio"> & {
   uri: string | null;
   cachePolicy: "none" | "memory" | "memory-disk";
   loading?: boolean;
+  onSourceError?: () => void;
 }) {
   const { colors, typography } = useAppTheme();
+  const reduced = useReducedLoadingMotion();
   const [failed, setFailed] = useState<string | null>(null);
+  const [displayed, setDisplayed] = useState<string | null>(null);
+  const heroPending =
+    placeholder === "hero" &&
+    priority === "high" &&
+    (loading || (uri && uri !== failed && uri !== displayed));
   return (
     <View
       style={[
         {
           width: "100%",
           aspectRatio,
-          backgroundColor: colors.raised,
+          backgroundColor:
+            placeholder === "hero" ? brand.mapWater : colors.raised,
           overflow: "hidden",
           justifyContent: "center",
           alignItems: "center",
@@ -129,16 +196,44 @@ function PhotoFrame({
         style,
       ]}
     >
-      {!uri || failed === uri ? (
-        <Text
-          style={{
-            ...typography.caption,
-            color: fallbackColor ?? colors.muted,
-            padding: spacing.md,
-          }}
+      {heroPending && (
+        <View
+          pointerEvents="none"
+          accessible
+          accessibilityLabel="Loading photo"
+          accessibilityState={{ busy: true }}
+          style={{ position: "absolute", top: "40%", alignSelf: "center" }}
         >
-          {loading ? "Loading photo…" : "Photo unavailable"}
-        </Text>
+          <ParadiseCompass size="medium" color={brand.photoPanel} />
+        </View>
+      )}
+      {!uri && loading ? (
+        <View
+          accessible
+          accessibilityLabel="Loading photo"
+          accessibilityState={{ busy: true }}
+          style={{ width: "100%", height: "100%" }}
+        />
+      ) : !uri || failed === uri ? (
+        fallbackIcon ? (
+          <Icon
+            name={fallbackIcon}
+            color={fallbackColor ?? colors.muted}
+            size={18}
+          />
+        ) : (
+          <Text
+            style={{
+              ...typography.caption,
+              color:
+                fallbackColor ??
+                (placeholder === "hero" ? brand.photoPanel : colors.muted),
+              padding: spacing.md,
+            }}
+          >
+            Photo unavailable
+          </Text>
+        )
       ) : (
         <Image
           source={{ uri }}
@@ -147,9 +242,18 @@ function PhotoFrame({
           contentFit={fit}
           contentPosition={{ left: `${x}%`, top: `${y}%` }}
           recyclingKey={uri}
+          priority={priority}
+          allowDownscaling={!fullDetail}
+          transition={reduced ? 0 : loadingMotion.contentFade}
           cachePolicy={cachePolicy}
-          onError={() => setFailed(uri)}
-          onDisplay={onDisplay}
+          onError={() => {
+            setFailed(uri);
+            onSourceError?.();
+          }}
+          onDisplay={() => {
+            if (placeholder === "hero") setDisplayed(uri);
+            onDisplay?.();
+          }}
           onLoad={onImageSize ? ({ source }) => onImageSize(source) : undefined}
         />
       )}

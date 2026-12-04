@@ -38,6 +38,7 @@ export function SnapSheet({
   children,
   footer,
   scroll = true,
+  scrollAtMiddle = false,
   label,
   onChange,
   handleColor,
@@ -54,6 +55,7 @@ export function SnapSheet({
   children: ReactNode;
   footer?: ReactNode;
   scroll?: boolean;
+  scrollAtMiddle?: boolean;
   label: string;
   onChange?: (index: number) => void;
   handleColor?: string;
@@ -69,6 +71,7 @@ export function SnapSheet({
   const moved = useSharedValue(false);
   const headerEnd = useSharedValue(84);
   const fromContent = useSharedValue(false);
+  const canScroll = index === 0 || (scrollAtMiddle && index === 1);
   const scrollOwnsDrag = Boolean(renderScroll);
   const spring = { ...motion.sheet, reduceMotion: ReduceMotion.System };
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -101,17 +104,20 @@ export function SnapSheet({
     .activeOffsetY([-12, 12])
     .failOffsetX([-24, 24])
     .simultaneousWithExternalGesture(nativeScroll)
-    .onStart((event) => {
-      cancelAnimation(position);
-      start.set(position.get());
+    .onBegin((event) => {
       moved.set(false);
       fromContent.set(event.y > headerEnd.get());
+    })
+    .onStart(() => {
+      start.set(position.get());
+      if (!scrollAtMiddle || !canScroll || !fromContent.get())
+        cancelAnimation(position);
     })
     .onUpdate((event) => {
       if (
         fromContent.get() &&
-        start.get() <= minimum + 1 &&
-        (scrollOwnsDrag || offset.get() > 1)
+        ((scrollAtMiddle && canScroll) ||
+          (start.get() <= minimum + 1 && (scrollOwnsDrag || offset.get() > 1)))
       )
         return;
       moved.set(true);
@@ -144,6 +150,8 @@ export function SnapSheet({
             right: 0,
             top: 0,
             height: height - stops[0],
+            // In the map sheet, keep the scroll viewport inside the visible detent.
+            paddingBottom: scrollAtMiddle ? stops[index] - stops[0] : 0,
             backgroundColor: colors.surface,
             borderTopLeftRadius: radius.sheet,
             borderTopRightRadius: radius.sheet,
@@ -193,13 +201,13 @@ export function SnapSheet({
         {renderScroll ? (
           renderScroll({
             gesture: nativeScroll,
-            enabled: index === 0,
+            enabled: canScroll,
             onScroll,
           })
         ) : scroll ? (
           <GestureDetector key={scrollKey} gesture={nativeScroll}>
             <Animated.ScrollView
-              scrollEnabled={index === 0}
+              scrollEnabled={canScroll}
               nestedScrollEnabled
               keyboardShouldPersistTaps="handled"
               scrollEventThrottle={16}
