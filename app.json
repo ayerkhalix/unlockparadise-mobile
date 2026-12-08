@@ -12,12 +12,13 @@
       "buildNumber": "10",
       "bundleIdentifier": "ph.unlockparadise.mobile",
       "infoPlist": {
-        "CADisableMinimumFrameDurationOnPhone": true
+        "CADisableMinimumFrameDurationOnPhone": true,
+        "MGLMapboxMetricsEnabledSettingShownInApp": true
       }
     },
     "android": {
       "package": "ph.unlockparadise.mobile",
-      "versionCode": 10,
+      "versionCode": 11,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/app-icon-foreground.png",
         "backgroundImage": "./assets/brand/app-icon-background.png",

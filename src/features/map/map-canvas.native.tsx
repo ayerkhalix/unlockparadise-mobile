@@ -16,6 +16,7 @@ import { discoveryAreaLabels, type MapCanvasProps } from "./map-canvas.types";
 import { brand, loadingMotion, palette, spacing } from "@/theme";
 import { overviewCamera, type MapCamera } from "./map-camera";
 import { PalawanMapPlaceholder } from "./palawan-map-placeholder";
+import { MapCredits } from "./map-credits";
 import { hasMapToken, NativeMap } from "./native-mapbox";
 
 const areaZoom = 13;
@@ -45,7 +46,6 @@ export function MapCanvas({
   startup,
   location,
   visible,
-  overlayTop,
   overlayBottom,
 }: MapCanvasProps) {
   const camera =
@@ -64,10 +64,7 @@ export function MapCanvas({
   const showSatellite = launching ? openingSurface === "satellite" : ready;
   const { online } = startup;
   const [viewport, setViewport] = useState<LayoutRectangle>();
-  const [initial, setInitial] = useState<{
-    camera: MapCamera;
-    inset: { top: number; bottom: number; left: number; right: number };
-  }>();
+  const [initial, setInitial] = useState<MapCamera>();
   const renderedAttempt = useRef<number>(undefined);
   const { reduceMotion } = useAccessibilityPreferences();
   const lastView = useRef<MapState["properties"] | null>(null);
@@ -76,13 +73,7 @@ export function MapCanvas({
   const longitude = selected?.coords[0];
   const latitude = selected?.coords[1];
   if (!initial && viewport?.width && viewport.height && visible) {
-    const inset = {
-      top: Math.min(overlayTop + spacing.lg, viewport.height * 0.25),
-      bottom: spacing.xl,
-      left: spacing.page,
-      right: spacing.page,
-    };
-    setInitial({ camera: overviewCamera(viewport, inset), inset });
+    setInitial(overviewCamera(viewport));
   }
 
   // Preparing and rasterizing the coastline competes with the satellite
@@ -137,12 +128,6 @@ export function MapCanvas({
         zoomLevel: zoom,
         pitch,
         heading,
-        padding: {
-          paddingTop: overlayTop + spacing.lg,
-          paddingBottom: spacing.xl,
-          paddingLeft: 32,
-          paddingRight: 32,
-        },
         animationMode: "flyTo",
         animationDuration: reduceMotion === false ? 850 : 0,
       });
@@ -175,7 +160,6 @@ export function MapCanvas({
     latitude,
     longitude,
     onAreaReveal,
-    overlayTop,
     ready,
     reduceMotion,
     selectedArea,
@@ -225,6 +209,7 @@ export function MapCanvas({
       />
     );
   const { MapView, Camera, ShapeSource, CircleLayer, SymbolLayer } = NativeMap;
+  const ornamentBottom = overlayBottom + spacing.sm;
   const showCoast =
     coastPainted ||
     openingSurface === "coast" ||
@@ -331,20 +316,14 @@ export function MapCanvas({
               pitchEnabled={ready}
               rotateEnabled={ready}
               logoPosition={{
-                bottom: overlayBottom + spacing.sm,
+                bottom: ornamentBottom,
                 left: spacing.md,
               }}
-              attributionPosition={{
-                bottom: overlayBottom + spacing.sm,
-                right: spacing.md,
-              }}
+              attributionEnabled={false}
               scaleBarEnabled={false}
               compassEnabled
-              compassFadeWhenNorth
-              compassPosition={{
-                top: overlayTop + spacing.sm,
-                right: spacing.page,
-              }}
+              compassFadeWhenNorth={false}
+              compassPosition={{ bottom: ornamentBottom, right: spacing.md }}
               onMapLoadingError={(error) => {
                 if (
                   renderedAttempt.current !== mapAttempt &&
@@ -357,7 +336,7 @@ export function MapCanvas({
                 // The idle frame includes the final camera, tiles and pin labels.
                 if (
                   renderedAttempt.current !== mapAttempt &&
-                  Math.abs(properties.zoom - initial.camera.zoom) < 0.05
+                  Math.abs(properties.zoom - initial.zoom) < 0.05
                 ) {
                   renderedAttempt.current = mapAttempt;
                   setReadyAttempt(mapAttempt);
@@ -368,16 +347,10 @@ export function MapCanvas({
               <Camera
                 ref={camera}
                 defaultSettings={{
-                  centerCoordinate: initial.camera.center,
-                  zoomLevel: initial.camera.zoom,
-                  heading: initial.camera.bearing,
-                  pitch: initial.camera.pitch,
-                  padding: {
-                    paddingTop: initial.inset.top,
-                    paddingBottom: initial.inset.bottom,
-                    paddingLeft: initial.inset.left,
-                    paddingRight: initial.inset.right,
-                  },
+                  centerCoordinate: initial.center,
+                  zoomLevel: initial.zoom,
+                  heading: initial.bearing,
+                  pitch: initial.pitch,
                 }}
               />
               <ShapeSource
@@ -408,13 +381,31 @@ export function MapCanvas({
                 </ShapeSource>
               )}
             </MapView>
+            {showSatellite && (
+              <MapCredits
+                bottom={ornamentBottom + spacing.lg}
+                feedbackUrl={() => {
+                  const {
+                    center: [longitude, latitude],
+                    zoom,
+                  } = lastView.current ?? initial;
+                  return (
+                    "https://apps.mapbox.com/feedback/#/" +
+                    longitude.toFixed(5) +
+                    "/" +
+                    latitude.toFixed(5) +
+                    "/" +
+                    zoom.toFixed(2)
+                  );
+                }}
+              />
+            )}
           </View>
           {showCoast && (
             <PalawanMapPlaceholder
               key={mapAttempt}
-              camera={initial.camera}
+              camera={initial}
               view={viewport}
-              inset={initial.inset}
               revealed={showSatellite}
               immediately={launching && showSatellite}
               visible={visible}

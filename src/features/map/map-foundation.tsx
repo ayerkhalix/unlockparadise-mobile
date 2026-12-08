@@ -266,7 +266,6 @@ export function MapFoundation() {
         startup={{ online, catalogSettled: !catalog.isPending }}
         visible={focused}
         location={location}
-        overlayTop={toolbarHeight}
         overlayBottom={
           sheetOpen ? height - stops[sheetIndex ?? initialSheetIndex] : 0
         }

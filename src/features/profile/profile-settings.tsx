@@ -16,6 +16,7 @@ import { AccountPanel } from "./account-panel";
 import { Action } from "@/components/action";
 import { useAccount } from "@/lib/query/provider";
 import { useAppTheme, spacing, radius } from "@/theme";
+import { hasMapToken, NativeMap } from "@/features/map/native-mapbox";
 
 export function ProfileSettings() {
   const router = useRouter();
@@ -24,6 +25,7 @@ export function ProfileSettings() {
   const insets = useSafeAreaInsets();
   const { identity, verifiedOwner } = useAccount();
   const [emailError, setEmailError] = useState(false);
+  const [telemetryOff, setTelemetryOff] = useState(false);
   const group = { backgroundColor: colors.surface, borderRadius: radius.card };
   const row = {
     minHeight: 52,
@@ -130,6 +132,27 @@ export function ProfileSettings() {
           </Pressable>
         </View>
       </View>
+      {NativeMap && hasMapToken && (
+        <View style={{ gap: spacing.sm }}>
+          <Text accessibilityRole="header" style={heading}>
+            Map privacy
+          </Text>
+          <Action
+            label={
+              telemetryOff
+                ? "Mapbox telemetry is off"
+                : "Opt out of Mapbox telemetry"
+            }
+            variant="secondary"
+            align="leading"
+            disabled={telemetryOff}
+            onPress={() => {
+              NativeMap?.setTelemetryEnabled(false);
+              setTelemetryOff(true);
+            }}
+          />
+        </View>
+      )}
       <View style={{ gap: spacing.sm }}>
         <Text accessibilityRole="header" style={heading}>
           Support

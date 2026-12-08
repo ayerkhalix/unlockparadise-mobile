@@ -9,9 +9,10 @@ type MapPadding = { top: number; bottom: number; left: number; right: number };
 
 export const coastBounds = [114, 5, 124, 15.5] as const;
 
-// The published area bounds frame the same part of the island before
-// the catalog is fetched. Live map pins still come from the catalog.
-const islandBounds = [117.4, 8.28, 120.04, 11.94] as const;
+// Calibrated to the reference portrait view using the four public area pins.
+const openingViewport = { width: 440, height: 873 };
+const openingZoom = 6.563;
+const zeroPadding: MapPadding = { top: 0, bottom: 0, left: 0, right: 0 };
 
 const radians = Math.PI / 180;
 const worldY = (latitude: number) =>
@@ -46,26 +47,17 @@ export function parseMapCamera(raw?: string | null): MapCamera | null {
   }
 }
 
-export function overviewCamera(
-  view: MapViewport,
-  inset: MapPadding,
-): MapCamera {
-  const [west, south, east, north] = islandBounds;
+export function overviewCamera(view: MapViewport): MapCamera {
+  const scale = Math.min(
+    1,
+    Math.max(1, view.width) / openingViewport.width,
+    Math.max(1, view.height) / openingViewport.height,
+  );
   return {
-    center: [(west + east) / 2, (south + north) / 2],
-    zoom: Math.min(
-      6.45,
-      Math.log2(
-        Math.min(
-          Math.max(72, view.width - inset.left - inset.right) /
-            ((512 * (east - west)) / 360),
-          Math.max(72, view.height - inset.top - inset.bottom) /
-            (512 * (worldY(south) - worldY(north))),
-        ),
-      ),
-    ),
+    center: [118.6841, 10.4115],
+    zoom: openingZoom + Math.log2(scale),
     pitch: 0,
-    bearing: 0,
+    bearing: 5.3,
   };
 }
 
@@ -86,7 +78,7 @@ export function canProjectCoast(camera: MapCamera, view: MapViewport) {
 export function mapProjection(
   camera: MapCamera,
   view: MapViewport,
-  inset: MapPadding,
+  inset: MapPadding = zeroPadding,
 ) {
   const world = 512 * 2 ** camera.zoom;
   const longitude = camera.center[0];

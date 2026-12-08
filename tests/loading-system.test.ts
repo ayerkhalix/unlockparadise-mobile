@@ -13,16 +13,34 @@ const inset = { top: 114, bottom: 32, left: 32, right: 32 };
 
 test("the initial Palawan camera can project the coast on standard and narrow screens", () => {
   for (const view of [phone, { width: 320, height: 635 }]) {
-    const camera = overviewCamera(view, inset);
+    const camera = overviewCamera(view);
     assert.ok(canProjectCoast(camera, view));
-    const project = mapProjection(camera, view, inset);
+    const project = mapProjection(camera, view);
     assert.deepEqual(project(...camera.center), [
       view.width / 2,
-      (view.height + inset.top - inset.bottom) / 2,
+      view.height / 2,
     ]);
     const elNido = project(119.453714279, 11.180920243);
     const puertoSouth = project(118.598878, 9.6139);
     assert.ok(elNido[0] > puertoSouth[0] && elNido[1] < puertoSouth[1]);
+  }
+});
+
+test("the reference portrait keeps the four area pins in the supplied composition", () => {
+  const view = { width: 440, height: 873 };
+  const project = mapProjection(overviewCamera(view), view);
+  const reference = [
+    { coordinates: [119.453714279, 11.180920243], pixels: [940, 966] },
+    { coordinates: [118.938119, 10.096134], pixels: [774, 1429] },
+    { coordinates: [118.703272, 9.928504], pixels: [686, 1506] },
+    { coordinates: [118.598878, 9.6139], pixels: [656, 1638] },
+  ];
+  for (const {
+    coordinates: [longitude, latitude],
+    pixels: [expectedX, expectedY],
+  } of reference) {
+    const [x, y] = project(longitude, latitude);
+    assert.ok(Math.hypot(x - expectedX / 3, y - expectedY / 3) < 2);
   }
 });
 
@@ -42,7 +60,7 @@ test("a restored bearing rotates the coastline about the same padded camera cent
 });
 
 test("invalid settings and more detailed, tilted, or distant views use a safe fallback", () => {
-  const camera = overviewCamera(phone, inset);
+  const camera = overviewCamera(phone);
   assert.equal(
     parseMapCamera('{"center":[null,10],"pitch":0,"bearing":0,"zoom":7}'),
     null,

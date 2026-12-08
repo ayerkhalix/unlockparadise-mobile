@@ -22,6 +22,5 @@ export type MapCanvasProps = {
   startup: { online: boolean; catalogSettled: boolean };
   location?: [number, number];
   visible: boolean;
-  overlayTop: number;
   overlayBottom: number;
 };

@@ -38,7 +38,6 @@ function encodeSvg(svg: string) {
 export function PalawanMapPlaceholder({
   camera,
   view,
-  inset,
   revealed,
   immediately,
   visible,
@@ -47,7 +46,6 @@ export function PalawanMapPlaceholder({
 }: {
   camera: Projection[0];
   view: Projection[1];
-  inset: Projection[2];
   revealed: boolean;
   immediately: boolean;
   visible: boolean;
@@ -59,7 +57,7 @@ export function PalawanMapPlaceholder({
   const landOpacity = useSharedValue(1);
   const drawing = useMemo(() => {
     if (retired || !canProjectCoast(camera, view)) return undefined;
-    const point = mapProjection(camera, view, inset);
+    const point = mapProjection(camera, view);
     const paths = (land as number[][][][])
       .flatMap((polygon) =>
         polygon.map(
@@ -90,7 +88,7 @@ export function PalawanMapPlaceholder({
       paths +
       '"/></svg>';
     return { uri: "data:image/svg+xml;base64," + encodeSvg(svg) };
-  }, [camera, inset, retired, view]);
+  }, [camera, retired, view]);
 
   useEffect(() => {
     if (!revealed || retired) return;
