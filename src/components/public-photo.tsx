@@ -50,8 +50,9 @@ export function PublicPhoto({
   sourceAspectRatio,
   fit = "cover",
   fullDetail = false,
+  original = false,
   ...props
-}: PhotoProps) {
+}: PhotoProps & { original?: boolean }) {
   const uri = source
     ? publicImageUrl(
         source,
@@ -60,6 +61,7 @@ export function PublicPhoto({
           ? Math.max(width, (width / aspectRatio) * sourceAspectRatio)
           : width,
         displayPhotoDensity(PixelRatio.get(), fullDetail),
+        original,
       )
     : null;
   return (

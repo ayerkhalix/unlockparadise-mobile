@@ -17,7 +17,7 @@ export const mapGuide: TutorialGuide<MapTip> = {
     {
       key: "marker",
       title: "Return to the island view",
-      text: "Close Explore Palawan to return to your previous view of the map.",
+      text: "Close the area sheet to return to your previous view of the map.",
     },
     {
       key: "results",

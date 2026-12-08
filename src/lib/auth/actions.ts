@@ -11,6 +11,10 @@ import {
 } from "./callback";
 import { authStorage, setSessionPersistence, supabase } from "./supabase";
 import { preparePkceCrypto } from "./pkce-crypto";
+import {
+  disconnectDevicePush,
+  pushAvailable,
+} from "@/features/notifications/device-push";
 
 const pendingKey = "upd.oauth.pending";
 const pendingSchema = z.object({
@@ -38,6 +42,10 @@ export async function openAccountWebsite(
 export async function signOutCurrentDevice() {
   if (!supabase) return "Sign-out is unavailable in this build.";
   try {
+    if (pushAvailable) {
+      const owner = (await supabase.auth.getSession()).data.session?.user.id;
+      if (owner) await disconnectDevicePush(owner).catch(() => {});
+    }
     const { error } = await supabase.auth.signOut({ scope: "local" });
     if (error)
       return "Sign-out couldn’t finish. Check your connection and try again.";

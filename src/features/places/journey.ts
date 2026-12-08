@@ -35,5 +35,12 @@ export function journeyTotal(legs: Leg[]) {
 }
 
 export function legDuration(min: number, max = min) {
-  return min === max ? `${min} min` : `${min}–${max} min`;
+  if (max < 60) return min === max ? `${min} min` : `${min}–${max} min`;
+  function duration(value: number) {
+    if (value < 60) return `${value} min`;
+    const hours = Math.floor(value / 60);
+    const remainder = value % 60;
+    return remainder ? `${hours} hr ${remainder} min` : `${hours} hr`;
+  }
+  return min === max ? duration(min) : `${duration(min)} – ${duration(max)}`;
 }

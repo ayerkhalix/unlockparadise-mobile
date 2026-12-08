@@ -16,6 +16,7 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { StatusPanel } from "@/components/status-panel";
 import { CategoryCards, CategoryDock } from "@/features/map/discovery-controls";
+import { categoriesForArea } from "@/lib/api/contracts";
 import { useMapCatalog } from "@/features/places/queries";
 import { assetIcon, transportIcon } from "@/features/places/travel-icons";
 import {
@@ -156,7 +157,7 @@ function Catalog({
   }, [term]);
   const map = useMapCatalog(explore);
   const area = trip.area_id ?? trip.areas?.id;
-  const categories = map.data?.categories ?? [];
+  const categories = categoriesForArea(map.data, trip.areas?.slug);
   const available = trip.areas?.slug
     ? map.data?.availability[trip.areas.slug]
     : undefined;
@@ -228,7 +229,7 @@ function Catalog({
     return (
       <StatusPanel
         title="Choose a trip area"
-        message="Set the area in Edit trip to find destinations for this itinerary."
+        message="Set a trip area from the itinerary to browse destinations nearby."
       />
     );
   if (explore && !category)

@@ -23,7 +23,6 @@ import {
   signInWithGoogle,
 } from "@/lib/auth/actions";
 import { setSessionPersistence, supabase } from "@/lib/auth/supabase";
-import { WebsiteAction } from "./website-action";
 import { SignInProviders } from "./sign-in-providers";
 import { PhotoAccountForm } from "./photo-account-form";
 import { useAccount } from "@/lib/query/provider";
@@ -37,7 +36,10 @@ export function SignInScreen() {
   const { identity, restoring } = useAccount();
   const navigation = useNavigation();
   const focused = useIsFocused();
-  const { provider } = useLocalSearchParams<{ provider?: string }>();
+  const { provider, plan } = useLocalSearchParams<{
+    provider?: string;
+    plan?: string;
+  }>();
   const providerStarted = useRef(false);
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const pending = useRef(false);
@@ -48,9 +50,14 @@ export function SignInScreen() {
   const [remember, setRemember] = useState(true);
   const [message, setMessage] = useState("");
   const [focusedField, setFocusedField] = useState<"email" | "password">();
-  const finish = () => {
+  const finish = (signedIn = false) => {
     if (navigation.isFocused()) {
-      if (router.canGoBack()) router.back();
+      if (signedIn && plan)
+        router.dismissTo({
+          pathname: "/membership-checkout",
+          params: { plan },
+        });
+      else if (router.canGoBack()) router.back();
       else router.replace("/profile");
     }
   };
@@ -71,7 +78,7 @@ export function SignInScreen() {
     try {
       if (method === "google") {
         const result = await signInWithGoogle(remember);
-        if (result === "signed-in") finish();
+        if (result === "signed-in") finish(true);
         else if (result !== "cancelled")
           setMessage(
             "Google sign-in couldn’t finish. Try again or sign in with email.",
@@ -83,7 +90,7 @@ export function SignInScreen() {
         email: address,
         password,
       });
-      if (!result.error && result.data.session) finish();
+      if (!result.error && result.data.session) finish(true);
       else if (result.error?.status === 429)
         setMessage("Too many attempts. Wait a moment and try again.");
       else if (
@@ -134,7 +141,7 @@ export function SignInScreen() {
     backgroundColor: colors.surface,
   };
   return (
-    <PhotoAccountForm onBack={finish}>
+    <PhotoAccountForm onBack={() => finish()}>
       <EditorialTitle
         size="display"
         accessibilityRole="header"
@@ -171,7 +178,7 @@ export function SignInScreen() {
           )}
         </>
       ) : identity ? (
-        <Action label="Continue" tone="photo" onPress={finish} />
+        <Action label="Continue" tone="photo" onPress={() => finish()} />
       ) : (
         <>
           <Text style={{ ...typography.body, color: colors.muted }}>
@@ -271,7 +278,7 @@ export function SignInScreen() {
           )}
           {supabase ? (
             <Action
-              label="Sign in with email"
+              label="Sign in"
               tone="photo"
               busy={restoring || busy !== null}
               onPress={() => void signIn("email")}
@@ -303,18 +310,6 @@ export function SignInScreen() {
             tone="photo"
             onPress={() => router.push("/sign-up")}
           />
-          <View style={{ gap: spacing.xs }}>
-            <WebsiteAction
-              label="Privacy Policy"
-              destination="/privacy-policy/"
-              tone="photo"
-            />
-            <WebsiteAction
-              label="Terms and Conditions"
-              destination="/terms/"
-              tone="photo"
-            />
-          </View>
         </>
       )}
     </PhotoAccountForm>

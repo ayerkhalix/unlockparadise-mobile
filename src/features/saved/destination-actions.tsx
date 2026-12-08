@@ -31,9 +31,10 @@ export function DestinationCollectionActions({
       >
         <Action
           label={saved ? "Remove from Bucketlist" : "Add to Bucketlist"}
-          displayLabel={compact ? "Bucketlist" : undefined}
+          displayLabel={saved ? "" : compact ? "Bucketlist" : undefined}
           variant="secondary"
-          trailingIcon="bucket"
+          trailingIcon={saved ? "bucketChecked" : "bucket"}
+          iconPlacement={inline ? "top" : undefined}
           style={
             inline ? { flex: 1, paddingHorizontal: spacing.sm } : undefined
           }

@@ -3,7 +3,6 @@ import { router } from "expo-router";
 import {
   ScrollView,
   StyleSheet,
-  Text,
   View,
   useWindowDimensions,
 } from "react-native";
@@ -12,7 +11,7 @@ import { Action } from "@/components/action";
 import { BrandWordmark } from "@/components/brand-wordmark";
 import { EditorialTitle } from "@/components/editorial-title";
 import { nativeGoogleEnabled } from "@/lib/auth/actions";
-import { palette, radius, spacing, useAppTheme } from "@/theme";
+import { palette, radius, spacing } from "@/theme";
 import { SignInProviders } from "./sign-in-providers";
 import { SignInScenery } from "./sign-in-scenery";
 
@@ -23,7 +22,6 @@ export function SignInEntry({
 }: {
   onContinueAsGuest?: () => void;
 }) {
-  const { typography } = useAppTheme();
   const insets = useSafeAreaInsets();
   const { width, height, fontScale } = useWindowDimensions();
   const inProfile = !onContinueAsGuest;
@@ -42,29 +40,24 @@ export function SignInEntry({
         contentContainerStyle={{
           flexGrow: 1,
           alignItems: "center",
-          justifyContent: inProfile ? "flex-end" : "center",
           paddingTop: Math.max(
             insets.top + (inProfile ? 80 : spacing.lg),
             height * (inProfile ? 0.31 : compact ? 0.16 : 0.24),
           ),
-          paddingBottom: inProfile
-            ? spacing.lg
-            : Math.max(insets.bottom + spacing.lg, height * 0.08),
+          paddingBottom: inProfile ? spacing.lg : insets.bottom + spacing.md,
           paddingLeft: insets.left + spacing.page,
           paddingRight: insets.right + spacing.page,
           gap: compact ? spacing.lg : spacing.xl,
         }}
       >
-        {inProfile ? (
-          <EditorialTitle
-            size="display"
-            accessibilityRole="header"
-            color={palette.dark.text}
-            style={{ textAlign: "center" }}
-          >
-            Your Palawan story
-          </EditorialTitle>
-        ) : (
+        <View
+          style={{
+            flexGrow: 1,
+            alignItems: "center",
+            justifyContent: inProfile ? "flex-end" : "center",
+            gap: compact ? spacing.lg : spacing.xl,
+          }}
+        >
           <View style={{ width: frame, alignItems: "center", gap: spacing.sm }}>
             <View
               style={{
@@ -83,60 +76,53 @@ export function SignInEntry({
               />
             </View>
             <BrandWordmark width={frame} color={palette.dark.text} prominent />
+            {inProfile && (
+              <EditorialTitle
+                size="display"
+                accessibilityRole="header"
+                color={palette.dark.text}
+                style={{ marginTop: spacing.sm, textAlign: "center" }}
+              >
+                Your Palawan story
+              </EditorialTitle>
+            )}
           </View>
-        )}
-        <View style={{ width: Math.min(frame, 352), gap: spacing.sm }}>
-          <Action
-            label="Sign in"
-            tone="photo"
-            style={styles.button}
-            onPress={() => router.push("/sign-in-email")}
-          />
-          <Action
-            label="Register"
-            variant="secondary"
-            tone="photo"
-            style={styles.button}
-            onPress={() => router.push("/sign-up")}
-          />
-          <SignInProviders
-            overPhoto
-            onGoogle={
-              nativeGoogleEnabled
-                ? () =>
-                    router.push({
-                      pathname: "/sign-in-email",
-                      params: { provider: "google" },
-                    })
-                : undefined
-            }
-          />
-          {onContinueAsGuest ? (
+          <View style={{ width: Math.min(frame, 352), gap: spacing.sm }}>
             <Action
-              label="Continue as guest"
-              variant="quiet"
+              label="Sign in"
               tone="photo"
-              onPress={onContinueAsGuest}
+              style={styles.button}
+              onPress={() => router.push("/sign-in-email")}
             />
-          ) : (
             <Action
-              label="Membership plans"
-              variant="quiet"
+              label="Register"
+              variant="secondary"
               tone="photo"
-              trailingIcon="chevron"
-              onPress={() => router.push("/membership-details")}
+              style={styles.button}
+              onPress={() => router.push("/sign-up")}
             />
-          )}
+            <SignInProviders
+              overPhoto
+              onGoogle={
+                nativeGoogleEnabled
+                  ? () =>
+                      router.push({
+                        pathname: "/sign-in-email",
+                        params: { provider: "google" },
+                      })
+                  : undefined
+              }
+            />
+          </View>
         </View>
-        <Text
-          style={{
-            ...typography.caption,
-            color: palette.dark.muted,
-            textAlign: "center",
-          }}
-        >
-          Nagtabon Beach · Puerto Princesa City
-        </Text>
+        {onContinueAsGuest && (
+          <Action
+            label="Continue as guest"
+            variant="quiet"
+            tone="photo"
+            onPress={onContinueAsGuest}
+          />
+        )}
       </ScrollView>
     </SignInScenery>
   );

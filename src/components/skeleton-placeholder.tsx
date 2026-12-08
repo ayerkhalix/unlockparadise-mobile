@@ -58,7 +58,7 @@ export function SkeletonPlaceholder({
           duration: loadingMotion.skeletonPulse,
           easing: Easing.inOut(Easing.sin),
         }),
-        -1,
+        2,
         true,
       ),
     );
@@ -134,7 +134,6 @@ export function SkeletonPlaceholder({
             {block(64, 64, radius.pill)}
             <View style={{ flex: 1 }}>{lines("76%")}</View>
           </View>
-          {block("100%", 59)}
           {line("52%", 17)}
           {card(Math.min(150, frame / 2.8), false)}
         </>

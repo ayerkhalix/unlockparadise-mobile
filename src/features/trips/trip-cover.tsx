@@ -1,12 +1,14 @@
-import { useCallback, useEffect, useState } from "react";
+import { useCallback, useEffect, useRef, useState } from "react";
 import { StyleSheet, View } from "react-native";
 import Animated, {
   cancelAnimation,
+  Easing,
   useAnimatedStyle,
   useSharedValue,
   withTiming,
   type SharedValue,
 } from "react-native-reanimated";
+import { scheduleOnRN } from "react-native-worklets";
 import type { TripSummary } from "@/lib/api/trips";
 import { isTripPhotoSource, TripPhoto } from "./trip-photo";
 
@@ -14,7 +16,8 @@ function CoverFrame({
   source,
   label,
   incoming,
-  opacity,
+  progress,
+  current,
   report,
   size,
   aspectRatio,
@@ -22,13 +25,14 @@ function CoverFrame({
   source: string;
   label: string;
   incoming: boolean;
-  opacity: SharedValue<number>;
+  progress: SharedValue<number>;
+  current: number;
   report: (source: string, ready: boolean) => void;
   size: number;
   aspectRatio: number;
 }) {
   const style = useAnimatedStyle(() => ({
-    opacity: incoming ? opacity.value : 1,
+    opacity: incoming ? Math.max(0, Math.min(1, progress.get() - current)) : 1,
   }));
   useEffect(() => () => report(source, false), [report, source]);
   return (
@@ -51,11 +55,13 @@ function CoverFrame({
 export function TripCover({
   trip,
   animate,
+  tick,
   size = 68,
   aspectRatio = 1,
 }: {
   trip: TripSummary;
   animate: boolean;
+  tick: number;
   size?: number;
   aspectRatio?: number;
 }) {
@@ -80,27 +86,40 @@ export function TripCover({
       return next;
     });
   }, []);
-  const opacity = useSharedValue(0);
+  const progress = useSharedValue(0);
   const source = images[current % images.length];
   const upcoming =
     animate && images.length > 1
       ? images[(current + 1) % images.length]
       : undefined;
   const nextReady = !!upcoming && decoded.has(upcoming);
+  const lastTick = useRef(tick);
+  const showNext = useCallback(
+    () => setCurrent((index) => index + 1),
+    [setCurrent],
+  );
   useEffect(() => {
+    if (lastTick.current === tick) return;
+    lastTick.current = tick;
     if (!upcoming || !nextReady) return;
-    let complete: ReturnType<typeof setTimeout>;
-    const timer = setTimeout(() => {
-      opacity.set(withTiming(1, { duration: 450 }));
-      complete = setTimeout(() => setCurrent((index) => index + 1), 450);
-    }, 1550);
+    progress.set(current);
+    progress.set(
+      withTiming(
+        current + 1,
+        {
+          duration: 450,
+          easing: Easing.inOut(Easing.cubic),
+        },
+        (finished) => {
+          if (finished) scheduleOnRN(showNext);
+        },
+      ),
+    );
     return () => {
-      clearTimeout(timer);
-      clearTimeout(complete);
-      cancelAnimation(opacity);
-      opacity.set(0);
+      cancelAnimation(progress);
+      progress.set(current);
     };
-  }, [nextReady, opacity, upcoming]);
+  }, [current, nextReady, progress, showNext, tick, upcoming]);
 
   if (!source) return null;
   return (
@@ -116,7 +135,8 @@ export function TripCover({
               key={frame}
               source={frame}
               label={trip.title}
-              opacity={opacity}
+              progress={progress}
+              current={current}
               incoming={frame === upcoming}
               report={report}
               size={size}

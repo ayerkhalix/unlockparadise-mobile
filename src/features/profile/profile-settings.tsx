@@ -65,6 +65,13 @@ export function ProfileSettings() {
               onPress={() => router.push("/account-settings")}
             />
             <Action
+              label="Notifications"
+              variant="secondary"
+              align="leading"
+              trailingIcon="chevron"
+              onPress={() => router.push("/notifications")}
+            />
+            <Action
               label="Traveler Identity quiz"
               variant="secondary"
               align="leading"
@@ -80,13 +87,15 @@ export function ProfileSettings() {
             />
           </>
         )}
-        <Action
-          label={verifiedOwner ? "Membership details" : "Membership plans"}
-          variant="secondary"
-          align="leading"
-          trailingIcon="chevron"
-          onPress={() => router.push("/membership-details")}
-        />
+        {verifiedOwner && (
+          <Action
+            label="Membership details"
+            variant="secondary"
+            align="leading"
+            trailingIcon="chevron"
+            onPress={() => router.push("/membership-details")}
+          />
+        )}
       </View>
       <View style={{ gap: spacing.sm }}>
         <Text accessibilityRole="header" style={heading}>
@@ -133,17 +142,6 @@ export function ProfileSettings() {
           >
             <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
               Help
-            </Text>
-            <Icon name="chevron" size={16} color={colors.muted} />
-          </Pressable>
-          <View style={separator} />
-          <Pressable
-            accessibilityRole="button"
-            onPress={() => router.push("/merchandise")}
-            style={({ pressed }) => [row, { opacity: pressed ? 0.65 : 1 }]}
-          >
-            <Text style={{ ...typography.body, color: colors.text, flex: 1 }}>
-              Merchandise
             </Text>
             <Icon name="chevron" size={16} color={colors.muted} />
           </Pressable>

@@ -56,12 +56,7 @@ export function AccountPanel({
   );
   const paidThrough = plan?.paid_through ? new Date(plan.paid_through) : null;
   const months = plan?.membership_plans?.months;
-  const planLabel =
-    plan?.kind === "once"
-      ? months
-        ? `${passDuration(months)} · One-time pass`
-        : "One-time pass"
-      : plan?.membership_plans?.label;
+  const planLabel = months ? passDuration(months) : undefined;
   const waiting =
     !memberships.isPaused && (memberships.isPending || memberships.isFetching);
   const statusText = {
@@ -81,6 +76,8 @@ export function AccountPanel({
     try {
       const failure = await signOutCurrentDevice();
       if (failure) setMessage(failure);
+      else
+        router.push({ pathname: "/sign-in", params: { source: "sign-out" } });
     } finally {
       pending.current = false;
       setBusy(false);

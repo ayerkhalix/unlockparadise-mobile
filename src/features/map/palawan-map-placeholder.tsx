@@ -40,6 +40,7 @@ export function PalawanMapPlaceholder({
   view,
   inset,
   revealed,
+  immediately,
   visible,
   motion,
   onSurfaceReady,
@@ -48,6 +49,7 @@ export function PalawanMapPlaceholder({
   view: Projection[1];
   inset: Projection[2];
   revealed: boolean;
+  immediately: boolean;
   visible: boolean;
   motion: boolean;
   onSurfaceReady: () => void;
@@ -91,7 +93,11 @@ export function PalawanMapPlaceholder({
   }, [camera, inset, retired, view]);
 
   useEffect(() => {
-    if (!revealed) return;
+    if (!revealed || retired) return;
+    if (immediately) {
+      const frame = requestAnimationFrame(() => setRetired(true));
+      return () => cancelAnimationFrame(frame);
+    }
     fade.set(
       withTiming(
         0,
@@ -108,7 +114,7 @@ export function PalawanMapPlaceholder({
       ),
     );
     return () => cancelAnimation(fade);
-  }, [fade, motion, revealed]);
+  }, [fade, immediately, motion, retired, revealed]);
   useEffect(() => {
     if (!motion || !visible || revealed || !drawing) return;
     landOpacity.set(
@@ -128,7 +134,7 @@ export function PalawanMapPlaceholder({
     opacity: motion ? landOpacity.get() : 1,
   }));
 
-  if (retired) return null;
+  if (retired || immediately) return null;
   return (
     <Animated.View
       pointerEvents="none"

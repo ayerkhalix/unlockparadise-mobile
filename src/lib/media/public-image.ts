@@ -25,8 +25,8 @@ export function publicImageUrl(
   origin: string,
   frameWidth: number,
   density: number,
+  original = false,
 ) {
-  const width = preparedWidth(frameWidth, density);
   try {
     const url = new URL(source, origin);
     if (
@@ -36,15 +36,25 @@ export function publicImageUrl(
       /[\\\u0000-\u001f]/.test(source)
     )
       return null;
+    const result = new URL(url.pathname, origin);
+    const version = url.searchParams.get("v");
+    const width = preparedWidth(frameWidth, density);
     if (/^\/api\/(media|previews)\/[0-9a-f-]{36}\/$/i.test(url.pathname)) {
-      const result = new URL(url.pathname, origin);
-      result.searchParams.set("width", String(width));
-      result.searchParams.set("resize", "contain");
-      if (url.searchParams.has("v"))
-        result.searchParams.set("v", url.searchParams.get("v")!);
+      if (
+        !original ||
+        url.pathname.toLowerCase().startsWith("/api/previews/")
+      ) {
+        result.searchParams.set("width", String(width));
+        result.searchParams.set("resize", "contain");
+      }
+      if (version !== null) result.searchParams.set("v", version);
       return result.toString();
     }
     if (/^\/original\/.+\.(jpe?g|png|webp|avif)$/i.test(url.pathname)) {
+      if (original) {
+        if (version !== null) result.searchParams.set("v", version);
+        return result.toString();
+      }
       // Existing prepared editorial assets through the website image cache.
       return `${origin}/_next/image?url=${encodeURIComponent(url.pathname)}&w=${width}&q=75`;
     }

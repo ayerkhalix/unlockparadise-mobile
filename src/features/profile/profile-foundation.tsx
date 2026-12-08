@@ -1,7 +1,5 @@
 import Animated from "react-native-reanimated";
-import { useRouter } from "expo-router";
 import { useAccount } from "@/lib/query/provider";
-import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { useTabHeader } from "@/components/tab-header";
 import { SkeletonPlaceholder } from "@/components/skeleton-placeholder";
@@ -10,7 +8,6 @@ import { MemberProfile } from "./member-profile";
 import { spacing } from "@/theme";
 
 export function ProfileFoundation() {
-  const router = useRouter();
   const { verifiedOwner, identity, restoring, checking, reconnecting } =
     useAccount();
   const { headerInset, onScroll } = useTabHeader();
@@ -40,13 +37,6 @@ export function ProfileFoundation() {
           </>
         )
       )}
-      <Action
-        label="Membership plans"
-        variant="secondary"
-        align="leading"
-        trailingIcon="chevron"
-        onPress={() => router.push("/membership-details")}
-      />
     </Animated.ScrollView>
   );
 }

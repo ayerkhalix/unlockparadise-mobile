@@ -356,6 +356,46 @@ export function DestinationOverview({
 
   return (
     <View style={styles.overview}>
+      {guide.highlights.length > 0 && (
+        <View style={styles.highlights}>
+          {art && showArt && <Accent source={art.art} location="highlights" />}
+          <EditorialTitle
+            size="card"
+            accessibilityRole="header"
+            color={surface.ink}
+          >
+            At this destination
+          </EditorialTitle>
+          <View
+            style={[
+              styles.highlightList,
+              art && showArt && styles.highlightSpacing,
+            ]}
+          >
+            {guide.highlights.map((item, index) =>
+              item.links.length > 0 ? (
+                <GuideRow
+                  key={index}
+                  item={item}
+                  icon={assetIcon(item.text, art?.icon ?? "star")}
+                  openLink={openLink}
+                />
+              ) : (
+                <View key={index} style={styles.highlight}>
+                  <Icon
+                    name={assetIcon(item.text, art?.icon ?? "star")}
+                    color={surface.accent}
+                    size={17}
+                  />
+                  <Text style={[typography.body, styles.highlightText]}>
+                    {item.text}
+                  </Text>
+                </View>
+              ),
+            )}
+          </View>
+        </View>
+      )}
       <View style={styles.about}>
         <View style={styles.aboutHeading}>
           <EditorialTitle
@@ -434,46 +474,6 @@ export function DestinationOverview({
       {guide.credits.map((item, index) => (
         <GuideRow key={index} item={item} icon="person" openLink={openLink} />
       ))}
-      {guide.highlights.length > 0 && (
-        <View style={styles.highlights}>
-          {art && showArt && <Accent source={art.art} location="highlights" />}
-          <EditorialTitle
-            size="card"
-            accessibilityRole="header"
-            color={surface.ink}
-          >
-            At this destination
-          </EditorialTitle>
-          <View
-            style={[
-              styles.highlightList,
-              art && showArt && styles.highlightSpacing,
-            ]}
-          >
-            {guide.highlights.map((item, index) =>
-              item.links.length > 0 ? (
-                <GuideRow
-                  key={index}
-                  item={item}
-                  icon={assetIcon(item.text, art?.icon ?? "star")}
-                  openLink={openLink}
-                />
-              ) : (
-                <View key={index} style={styles.highlight}>
-                  <Icon
-                    name={assetIcon(item.text, art?.icon ?? "star")}
-                    color={surface.accent}
-                    size={17}
-                  />
-                  <Text style={[typography.body, styles.highlightText]}>
-                    {item.text}
-                  </Text>
-                </View>
-              ),
-            )}
-          </View>
-        </View>
-      )}
       {linkError && (
         <Text
           accessibilityRole="alert"

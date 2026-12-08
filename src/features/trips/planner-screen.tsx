@@ -38,7 +38,7 @@ import {
 import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
-import { dayStops, overlappingStops, tripDayDate } from "./model";
+import { dayStops, overlappingStops, tripDayDate, visitTime } from "./model";
 import { SortableStopDay } from "./sortable-stops";
 import { SortableDays } from "./sortable-days";
 import { StopCard, type StopEditor } from "./stop-card";
@@ -126,13 +126,27 @@ function Choice({
   );
 }
 
-function Planner({ owner, latest }: { owner: string; latest: Trip }) {
+function Planner({
+  owner,
+  latest,
+  initialDay,
+  initialStop,
+}: {
+  owner: string;
+  latest: Trip;
+  initialDay?: string;
+  initialStop?: string;
+}) {
   const showDialog = useAppDialog();
   const client = useQueryClient();
   const insets = useSafeAreaInsets();
   const { colors, typography } = useAppTheme();
   const [draft, setDraft] = useState<Draft>();
-  const [dayId, selectDay] = useState(latest.itinerary_days[0].id);
+  const [dayId, selectDay] = useState(
+    () =>
+      latest.itinerary_days.find((day) => day.id === initialDay)?.id ??
+      latest.itinerary_days[0].id,
+  );
   const [heldDay, setHeldDay] = useState<string>();
   const [mode, setMode] = useState<ViewMode>("Itinerary");
   const [notesExpanded, setNotesExpanded] = useState(false);
@@ -174,6 +188,9 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
     : base;
   const overlaps = overlappingStops(current.items);
   const stops = dayStops(current, selectedDay.id);
+  const reminderStop = initialStop
+    ? stops.find((stop) => stop.id === initialStop)
+    : undefined;
   const menuStop = stops.find(({ id }) => id === menuId);
   const sections = (mode === "Schedule" ? days : [selectedDay]).map((day) => ({
     ...day,
@@ -580,6 +597,20 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
             disabled={saving}
             onPress={() => change("export")}
           />
+          <Action
+            label="Reminders"
+            variant="quiet"
+            trailingIcon="bell"
+            disabled={saving}
+            onPress={() =>
+              continueWith(() =>
+                router.push({
+                  pathname: "/notifications",
+                  params: { trip: base.id },
+                }),
+              )
+            }
+          />
         </View>
         <View
           accessibilityRole="tablist"
@@ -609,6 +640,25 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
             />
           ))}
         </View>
+        {reminderStop && (
+          <View
+            style={{
+              gap: spacing.xs,
+              padding: spacing.md,
+              backgroundColor: colors.raised,
+            }}
+          >
+            <Text style={{ ...typography.captionStrong, color: colors.accent }}>
+              Scheduled stop
+            </Text>
+            <EditorialTitle size="card">
+              {reminderStop.place?.title ?? "Destination unavailable"}
+            </EditorialTitle>
+            <Text style={{ ...typography.caption, color: colors.muted }}>
+              {visitTime(reminderStop)}
+            </Text>
+          </View>
+        )}
         {!!notes && (
           <View
             style={{
@@ -764,7 +814,14 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
     );
   }
   const plannerFooter = (
-    <View style={{ gap: spacing.md, paddingTop: spacing.sm }}>
+    <View
+      style={{
+        gap: spacing.md,
+        paddingTop: spacing.sm,
+        paddingStart:
+          mode === "Itinerary" && stops.length ? 24 + spacing.md : 0,
+      }}
+    >
       {!draft &&
         mode !== "Schedule" &&
         (hasTripArea ? (
@@ -782,7 +839,7 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
               continueWith((confirmed) =>
                 router.push({
                   pathname: "/trip-form",
-                  params: { id: confirmed.id },
+                  params: { id: confirmed.id, mode: "set-area" },
                 }),
               )
             }
@@ -1055,7 +1112,17 @@ function Planner({ owner, latest }: { owner: string; latest: Trip }) {
   );
 }
 
-function OwnedTrip({ owner, id }: { owner: string; id: string }) {
+function OwnedTrip({
+  owner,
+  id,
+  initialDay,
+  initialStop,
+}: {
+  owner: string;
+  id: string;
+  initialDay?: string;
+  initialStop?: string;
+}) {
   const query = useQuery({
     queryKey: tripKey(owner, id),
     queryFn: ({ signal }) => getTrip(api, owner, id, signal),
@@ -1072,7 +1139,15 @@ function OwnedTrip({ owner, id }: { owner: string; id: string }) {
         onRetry={() => void query.refetch()}
       />
     );
-  if (query.data) return <Planner owner={owner} latest={query.data} />;
+  if (query.data)
+    return (
+      <Planner
+        owner={owner}
+        latest={query.data}
+        initialDay={initialDay}
+        initialStop={initialStop}
+      />
+    );
   if (query.isPending)
     return (
       <StatusPanel
@@ -1093,14 +1168,24 @@ function OwnedTrip({ owner, id }: { owner: string; id: string }) {
 
 export function TripPlannerScreen({
   id,
+  requestedDay,
+  requestedStop,
 }: {
   id: string | string[] | undefined;
+  requestedDay?: string | string[];
+  requestedStop?: string | string[];
 }) {
   const { verifiedOwner: owner, premium } = useAccount();
   const parsed = tripIdSchema.safeParse(id);
   if (!parsed.success) return <StatusPanel title="Itinerary unavailable" />;
   if (!owner || !premium || Platform.OS === "web") return <TripAccess />;
   return (
-    <OwnedTrip key={`${owner}:${parsed.data}`} owner={owner} id={parsed.data} />
+    <OwnedTrip
+      key={`${owner}:${parsed.data}:${requestedDay ?? ""}:${requestedStop ?? ""}`}
+      owner={owner}
+      id={parsed.data}
+      initialDay={tripIdSchema.safeParse(requestedDay).data}
+      initialStop={tripIdSchema.safeParse(requestedStop).data}
+    />
   );
 }

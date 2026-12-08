@@ -3,7 +3,6 @@ import {
   BackHandler,
   FlatList,
   Platform,
-  Pressable,
   ScrollView,
   Share,
   StyleSheet,
@@ -11,6 +10,7 @@ import {
   View,
   useWindowDimensions,
 } from "react-native";
+import { Pressable } from "react-native-gesture-handler";
 import { Stack, useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import Animated, {
@@ -40,7 +40,11 @@ import {
 } from "@/theme";
 import { config } from "@/lib/api/config";
 import { destinationSharePayload } from "@/lib/destination-share";
-import { galleryPhotoId, useGalleryMedia } from "./gallery-media";
+import {
+  galleryPhotoId,
+  useGalleryMedia,
+  usePublicGalleryPreload,
+} from "./gallery-media";
 import { GalleryViewer } from "./gallery-viewer";
 
 const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
@@ -143,6 +147,7 @@ export function DestinationExperience({
   const sheet = useRef<SheetControl>(null);
   const [photoIndex, setPhotoIndex] = useState(0);
   const [fullscreen, setFullscreen] = useState(false);
+  const [paintedHero, setPaintedHero] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const visiblePhoto = Math.min(photoIndex, Math.max(0, photos.length - 1));
   const [section, setSection] = useState(
@@ -162,6 +167,11 @@ export function DestinationExperience({
   );
   const canOpenGallery = !locked && galleryLabel !== null && photos.length > 0;
   const showingGallery = canOpenGallery && fullscreen;
+  usePublicGalleryPreload(
+    photos,
+    width,
+    focused && paintedHero && canOpenGallery && !accountMedia,
+  );
   useEffect(() => {
     if (!focused || !showingGallery) return;
     const subscription = BackHandler.addEventListener(
@@ -322,9 +332,9 @@ export function DestinationExperience({
               data={photos}
               horizontal
               pagingEnabled
-              initialNumToRender={photos.length}
-              maxToRenderPerBatch={photos.length}
-              windowSize={Math.max(3, photos.length * 2 + 1)}
+              initialNumToRender={2}
+              maxToRenderPerBatch={2}
+              windowSize={5}
               removeClippedSubviews={false}
               initialScrollIndex={visiblePhoto || undefined}
               getItemLayout={(_, index) => ({
@@ -365,6 +375,11 @@ export function DestinationExperience({
                     aspectRatio={width / heroHeight}
                     priority={index === visiblePhoto ? "high" : "normal"}
                     placeholder="hero"
+                    onDisplay={
+                      index === visiblePhoto && !paintedHero
+                        ? () => setPaintedHero(true)
+                        : undefined
+                    }
                     preparing={prepared.pending}
                     preparedLocation={
                       prepared.locations?.[galleryPhotoId(item.source) ?? ""]
@@ -478,6 +493,7 @@ export function DestinationExperience({
           label="Destination information sheet"
           handleColor={surface.muted}
           scrollKey={activeSection}
+          dragFromContent={activeSection !== "Getting there"}
           renderScroll={activeSection === "Reviews" ? reviews : undefined}
           header={
             <View
@@ -534,7 +550,7 @@ export function DestinationExperience({
           </View>
         )}
       </View>
-      {canOpenGallery && focused && (
+      {canOpenGallery && focused && (paintedHero || showingGallery) && (
         <View
           style={[StyleSheet.absoluteFill, { opacity: showingGallery ? 1 : 0 }]}
           pointerEvents={showingGallery ? "auto" : "none"}

@@ -58,7 +58,7 @@ export function ParadiseCompass({
       withRepeat(
         withTiming(360, {
           duration: loadingMotion.compassCycle,
-          easing: Easing.inOut(Easing.sin),
+          easing: Easing.linear,
         }),
         -1,
       ),

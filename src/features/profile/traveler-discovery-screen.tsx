@@ -30,6 +30,8 @@ import { useAccount } from "@/lib/query/provider";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
 import { useTraveler } from "./profile-queries";
 import { useTravelerWrite } from "./traveler-editor";
+import { CultureTitlePicker } from "./culture-title-picker";
+import { travelerTitle } from "@/lib/api/traveler";
 import { TravelerIdentityBadge } from "./traveler-identity-badge";
 
 const photo = require("../../../assets/welcome/palawan-islands.webp");
@@ -219,6 +221,9 @@ function TravelerQuiz({ current }: { current: TravelPreference | null }) {
               Your traveler identity
             </EditorialTitle>
             <TravelerIdentityBadge interests={result.interests} />
+            {travelerTitle(result.interests).includes(
+              "Man/Woman of Culture",
+            ) && <CultureTitlePicker />}
             <Text style={{ ...typography.body, color: colors.muted }}>
               You can update your identity anytime in Traveler preferences.
             </Text>

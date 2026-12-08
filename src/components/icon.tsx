@@ -1,6 +1,7 @@
+import { Image } from "expo-image";
 import { SymbolView } from "expo-symbols";
 import type { SymbolViewProps } from "expo-symbols";
-import { Image, Platform, useWindowDimensions } from "react-native";
+import { Platform, useWindowDimensions } from "react-native";
 import { useAppTheme } from "@/theme";
 const names = {
   search: { ios: "magnifyingglass", android: "search" },
@@ -10,6 +11,7 @@ const names = {
   map: { ios: "map", android: "map" },
   menu: { ios: "line.3.horizontal", android: "menu" },
   list: { ios: "list.bullet", android: "format_list_bulleted" },
+  filters: { ios: "slider.horizontal.3", android: "tune" },
   chevron: { ios: "chevron.right", android: "chevron_right" },
   lock: { ios: "lock", android: "lock" },
   eye: { ios: "eye", android: "visibility" },
@@ -17,12 +19,14 @@ const names = {
   trips: { ios: "calendar", android: "calendar_month" },
   saved: { ios: "bookmark", android: "bookmark_border" },
   star: { ios: "star", android: "star_border" },
+  trophy: { ios: "trophy", android: "emoji_events" },
   starFilled: { ios: "star.fill", android: "star" },
   person: { ios: "person.crop.circle", android: "account_circle" },
   arrow: { ios: "arrow.right", android: "arrow_forward" },
   back: { ios: "chevron.left", android: "chevron_left" },
   down: { ios: "chevron.down", android: "expand_more" },
   compass: { ios: "safari", android: "explore" },
+  navigation: { ios: "location.fill", android: "near_me" },
   pin: { ios: "mappin", android: "location_on" },
   beach: { ios: "beach.umbrella", android: "beach_access" },
   islands: { ios: "sailboat", android: "sailing" },
@@ -34,6 +38,7 @@ const names = {
   photos: { ios: "photo.on.rectangle", android: "photo_library" },
   camera: { ios: "camera", android: "photo_camera" },
   clock: { ios: "clock", android: "schedule" },
+  bell: { ios: "bell", android: "notifications" },
   transport: { ios: "car", android: "directions_car" },
   motorcycle: { ios: "motorcycle", android: "two_wheeler" },
   walk: { ios: "figure.walk", android: "directions_walk" },
@@ -47,8 +52,6 @@ const names = {
   difficulty: { ios: "chart.bar.xaxis", android: "signal_cellular_alt" },
   fare: { ios: "ticket", android: "confirmation_number" },
   external: { ios: "arrow.up.right", android: "open_in_new" },
-  info: { ios: "info.circle", android: "info_outline" },
-  help: { ios: "questionmark.circle", android: "help_outline" },
   edit: { ios: "pencil", android: "edit" },
   check: { ios: "checkmark", android: "check" },
   add: { ios: "plus", android: "add" },
@@ -60,7 +63,13 @@ const names = {
   heart: { ios: "heart", android: "favorite_border" },
   heartFilled: { ios: "heart.fill", android: "favorite" },
 } satisfies Record<string, SymbolViewProps["name"]>;
-export type IconName = keyof typeof names | "bucket";
+const imageIcons = {
+  bucket: require("../../assets/brand/bucket-tab.png"),
+  bucketChecked: require("../../assets/brand/bucket-checked.svg"),
+  info: require("../../assets/brand/info-circle.svg"),
+};
+
+export type IconName = keyof typeof names | keyof typeof imageIcons;
 export function Icon({
   name,
   color,
@@ -73,12 +82,13 @@ export function Icon({
   const { colors } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const ink = color ?? colors.text;
-  if (name === "bucket")
+  if (name === "bucket" || name === "bucketChecked" || name === "info")
     return (
       <Image
         accessible={false}
-        source={require("../../assets/brand/bucket-tab.png")}
-        style={{ width: size, height: size, tintColor: ink }}
+        source={imageIcons[name]}
+        tintColor={ink}
+        style={{ width: size, height: size }}
       />
     );
   // Android SymbolView draws a font glyph inside a fixed-size view.

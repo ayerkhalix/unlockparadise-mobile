@@ -1,11 +1,17 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  applyDiscoveryFilters,
+  defaultDiscoveryFilters,
+  discoveryFilterCount,
+} from "../src/lib/api/discovery-filters";
+import {
   publicPlaceSchema,
   memberPlacesSchema,
   publicPhotos,
   placesPath,
   readPlacesByTravelTime,
+  filterDiscoveryPlaces,
   placeDetailSchema,
 } from "../src/lib/api/places";
 import {
@@ -14,7 +20,11 @@ import {
   publicImageUrl,
 } from "../src/lib/media/public-image";
 import { guideText } from "../src/lib/media/guide-text";
-import { journeyLegs, journeyTotal } from "../src/features/places/journey";
+import {
+  journeyLegs,
+  journeyTotal,
+  legDuration,
+} from "../src/features/places/journey";
 import {
   classifyLink,
   emptyWelcome,
@@ -82,6 +92,107 @@ test("browse orders the full catalog by published travel time", async () => {
     [near.id, far.id, locked.id, archived.id],
   );
   assert.equal(results[2].travel_minutes, null);
+});
+
+test("Browse matches from the first letter and highlights name prefixes before word matches", () => {
+  const places = [
+    "Pops District",
+    "New Café",
+    "Café Athena",
+    "Canigaran Beach",
+  ].map((title) =>
+    publicPlaceSchema.parse({ id, slug: id, title, vip_content: false }),
+  );
+  assert.deepEqual(
+    filterDiscoveryPlaces(places, "c").map(({ title }) => title),
+    ["Café Athena", "Canigaran Beach", "New Café"],
+  );
+  assert.deepEqual(
+    filterDiscoveryPlaces(places, "cafe a").map(({ title }) => title),
+    ["Café Athena"],
+  );
+});
+
+test("Browse combines transport, features, and travel time without hiding 80+ minute trips", () => {
+  const makePlace = (
+    title: string,
+    accessibility: string[],
+    assets: string[],
+    travel_minutes: number | null,
+  ) =>
+    publicPlaceSchema.parse({
+      id,
+      slug: id,
+      title,
+      vip_content: false,
+      travel_minutes,
+      accessibility,
+      assets,
+    });
+  const places = [
+    makePlace("Near lagoon", ["Boat"], ["Sunrise view"], 20),
+    makePlace("Far beach", ["Motorcycle"], ["Accommodation available"], 95),
+    makePlace("Road trip", ["Car"], ["Sunrise view"], 35),
+    makePlace("Unknown travel time", ["Boat"], ["Sunrise view"], null),
+    makePlace("Sunset beach", ["Boat"], ["Sunset view"], 28),
+  ];
+  const filters = {
+    ...defaultDiscoveryFilters,
+    access: ["motorcycle", "boat"],
+    assets: ["sunrise-view", "accommodation-available"],
+    minimum: 10,
+  };
+  assert.equal(discoveryFilterCount(filters), 5);
+  assert.deepEqual(
+    applyDiscoveryFilters(places, filters).map(({ title }) => title),
+    ["Near lagoon", "Far beach"],
+  );
+  assert.deepEqual(
+    applyDiscoveryFilters(places, { ...filters, maximum: 60 }).map(
+      ({ title }) => title,
+    ),
+    ["Near lagoon"],
+  );
+  assert.equal(
+    applyDiscoveryFilters(places, {
+      ...defaultDiscoveryFilters,
+      descending: true,
+    }).at(-1)?.title,
+    "Unknown travel time",
+  );
+});
+
+test("Explorer+ filters only use the metadata visible to the current visitor", () => {
+  const data = [
+    {
+      id,
+      slug: "member-beach",
+      title: "Member beach",
+      vip_content: true,
+      assets: ["Accommodation available"],
+      accessibility: ["Boat"],
+      travel_minutes: 20,
+      rating_average: 5,
+      rating_count: 6,
+      published_at: "2026-12-04T00:00:00Z",
+    },
+  ];
+  const publicPlace = publicPlaceSchema.parse(data[0]);
+  const memberPlaces = memberPlacesSchema.parse({ data }).data;
+  const premium = { ...defaultDiscoveryFilters, explorerPlus: true };
+  assert.equal(applyDiscoveryFilters([publicPlace], premium).length, 1);
+  assert.equal(publicPlace.rating_average, null);
+  assert.equal(publicPlace.published_at, null);
+  const amenities = { ...premium, assets: ["accommodation-available"] };
+  assert.equal(applyDiscoveryFilters([publicPlace], amenities).length, 0);
+  assert.equal(applyDiscoveryFilters(memberPlaces, amenities).length, 1);
+});
+
+test("Travel times of an hour or more use hours and minutes", () => {
+  assert.equal(legDuration(59), "59 min");
+  assert.equal(legDuration(60), "1 hr");
+  assert.equal(legDuration(80), "1 hr 20 min");
+  assert.equal(legDuration(45, 80), "45 min – 1 hr 20 min");
 });
 
 test("legacy boat access and published multi-leg trips only total known moving times", () => {
@@ -252,6 +363,33 @@ test("image delivery is density-aware and accepts only the audited public paths"
       publicImageUrl(`/api/media/${mediaId}/`, origin, 1200, 3)!,
     ).searchParams.get("width"),
     "1920",
+  );
+});
+test("category covers reuse the published photo without a delivery resize", () => {
+  const origin = "https://api.example.com";
+  assert.equal(
+    publicImageUrl(
+      `/api/media/${mediaId}/?width=256&v=2&token=ignored`,
+      origin,
+      160,
+      3,
+      true,
+    ),
+    `${origin}/api/media/${mediaId}/?v=2`,
+  );
+  assert.equal(
+    publicImageUrl("/original/photos/beach.jpg", origin, 160, 3, true),
+    `${origin}/original/photos/beach.jpg`,
+  );
+  assert.equal(
+    new URL(
+      publicImageUrl(`/api/previews/${mediaId}/`, origin, 160, 3, true)!,
+    ).searchParams.get("width"),
+    "640",
+  );
+  assert.equal(
+    publicImageUrl("https://foreign.example/image.jpg", origin, 160, 3, true),
+    null,
   );
 });
 test("search is encoded, trimmed, bounded and keeps pagination scoped to its filters", () => {

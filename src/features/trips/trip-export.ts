@@ -20,17 +20,32 @@ export async function exportTrip(trip: Trip, signal: AbortSignal) {
   const { uri } = await printToFileAsync({
     html: itineraryPrintHtml(trip),
   });
-  const { File } = await import("expo-file-system");
+  const { Directory, File, Paths } = await import("expo-file-system");
+  const temporary = new File(uri);
+  const folder = new Directory(
+    Paths.cache,
+    temporary.name.replace(/\.pdf$/i, ""),
+  );
+  const name =
+    trip.title
+      .trim()
+      .replace(/[<>:"/\\|?*\u0000-\u001f]/g, "-")
+      .replace(/^[. ]+|[. ]+$/g, "")
+      .slice(0, 100) || "Itinerary";
   try {
-    if (!signal.aborted)
-      await sharing.shareAsync(uri, {
-        mimeType: "application/pdf",
-        UTI: "com.adobe.pdf",
-        dialogTitle: "Export itinerary",
-      });
+    if (signal.aborted) return;
+    folder.create();
+    const named = new File(folder, name + ".pdf");
+    temporary.move(named);
+    await sharing.shareAsync(named.uri, {
+      mimeType: "application/pdf",
+      UTI: "com.adobe.pdf",
+      dialogTitle: trip.title,
+    });
   } finally {
     try {
-      new File(uri).delete();
+      if (folder.exists) folder.delete();
+      else if (temporary.exists) temporary.delete();
     } catch {
       /* The system can remove a consumed cache file. */
     }

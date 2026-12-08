@@ -3,13 +3,14 @@ import { Linking, Platform, Text, View } from "react-native";
 import { Action } from "@/components/action";
 import { config } from "@/lib/api/config";
 import { palette, spacing, useAppTheme } from "@/theme";
+import {
+  isWebsiteDocument,
+  WebsiteDocumentModal,
+  type WebsiteDocumentPath,
+} from "./website-document";
 
 type Destination =
-  | "/about/"
-  | "/contact/"
-  | "/privacy-policy/"
-  | "/terms/"
-  | "/refunds/"
+  | WebsiteDocumentPath
   | "/checkout/"
   | `/checkout/?plan=${string}`
   | "/join/"
@@ -35,6 +36,7 @@ export function WebsiteAction({
   const { colors, typography } = useAppTheme();
   const [error, setError] = useState(false);
   const [opening, setOpening] = useState(false);
+  const [document, setDocument] = useState<WebsiteDocumentPath>();
   const checkout = destination.startsWith("/checkout/");
   if (checkout && Platform.OS !== "web") return null;
   const subject =
@@ -54,6 +56,10 @@ export function WebsiteAction({
         align={variant === "primary" ? "center" : "leading"}
         trailingIcon={checkout ? "external" : "chevron"}
         onPress={async () => {
+          if (isWebsiteDocument(destination)) {
+            setDocument(destination);
+            return;
+          }
           setError(false);
           setOpening(true);
           try {
@@ -65,6 +71,12 @@ export function WebsiteAction({
           }
         }}
       />
+      {document && (
+        <WebsiteDocumentModal
+          path={document}
+          onClose={() => setDocument(undefined)}
+        />
+      )}
       {error && (
         <Text
           accessibilityRole="alert"

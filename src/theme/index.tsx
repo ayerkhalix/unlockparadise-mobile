@@ -83,6 +83,7 @@ export const brand = {
   explorer: "#78b5f5",
   explorerPlus: "#d4a344",
   photoPanel: "#ffffff",
+  launcherTeal: "#008b88",
   photoInk: "#10263a",
   photoMuted: "#495e71",
   mapWater: "#092c40",
@@ -90,6 +91,10 @@ export const brand = {
   mapPin: "#079d9b",
   goldWash: "#f8e2b5",
   goldInk: "#66450e",
+} as const;
+export const filterAccent = {
+  light: palette.light.accent,
+  dark: "#86d8c8",
 } as const;
 export const guideSurface = {
   light: {
@@ -120,6 +125,7 @@ const ThemeContext = createContext<{
   preference: Appearance;
   setPreference: (value: Appearance) => void;
   fontsReady: boolean;
+  fontsSettled: boolean;
   typography: typeof webTypography;
 } | null>(null);
 
@@ -128,7 +134,7 @@ export function AppThemeProvider({
   initialPreference = "system",
 }: PropsWithChildren<{ initialPreference?: Appearance }>) {
   const system = useColorScheme();
-  const [fontsReady] = useFonts(webTypefaceAssets);
+  const [fontsReady, fontError] = useFonts(webTypefaceAssets);
   const [preference, setPreferenceState] =
     useState<Appearance>(initialPreference);
   const setPreference = (value: Appearance) => {
@@ -149,6 +155,7 @@ export function AppThemeProvider({
         preference,
         setPreference,
         fontsReady,
+        fontsSettled: fontsReady || Boolean(fontError),
         typography: fontsReady ? webTypography : platformTypography,
       }}
     >

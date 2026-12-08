@@ -44,7 +44,7 @@
 ## S4 welcome and Map help
 
 - Startup reads installation-local welcome state before showing the first app screen. A fresh launch shows Discover, a relaunch resumes the last stored step, and a recognized link takes precedence. Finishing the tour offers Sign in, Register, or Continue as guest. Skip opens Map immediately. The invitation is session-only after tour completion. Profile → Help opens a separate Welcome tour instance that returns to Help.
-- Welcome demonstrations use bundled public destination photographs and local presentation state. The sample itinerary does not create saved places or trip records. Swipe, Back, Skip and Continue remain available independently of animation. Reduce Motion keeps the final illustrations, and text can scroll above the fixed actions.
+- Welcome demonstrations use bundled public destination photographs and local presentation state. The sample itinerary does not create saved places or trip records. Continue and Back advance or return one scene at a time. Skip remains available during transitions. Reduce Motion keeps the final illustrations, and text can scroll above the fixed actions.
 - Map Tips and Profile → Help open the same readable instructions for areas, categories, and destination browsing.
 
 ## S5 Profile and collections
@@ -88,7 +88,7 @@ The interface uses English and Palawan local time. Native ScrollView and FlatLis
 
 - Branded app dialogs handle confirmation, dismissal, and selection. Trip calendars and the stop clock commit only when confirmed. Device permissions and the system share flow remain system-owned.
 - Bucketlist shows a paper-plane confirmation after the server accepts a save. The flight respects Reduce Motion. Select or hold a row to choose destinations for removal, and use Undo to restore the removed selection. The remaining rows stay visible during writes and background refreshes.
-- The map labels Puerto Princesa City in full. After the area flight, Explore Palawan opens with the available category rows visible when they fit, and the grid scrolls on shorter screens.
+- The map labels Puerto Princesa City in full. The camera flies toward the selected area at the center of the map while its category sheet slides up. The scrollable sheet shows categories that have destinations in that area.
 - Destinations starts with All Palawan. Its area selector uses published areas and scopes category choices and destination results. Changing areas keeps the selected category when it is available. The category strip stays above the scrolling content, and its Categories control returns to the photo grid. The grid fills the available content area and scrolls when its tiles need more room.
 - Destination cards show independent travel-time and transport facts where supplied. The two outlined collection and itinerary actions use the existing flows and stack for narrow widths or large text.
 - The itinerary library footer opens the same trip as the photo. The three-dot menu and long press retain Edit and Delete, with confirmation before deletion.

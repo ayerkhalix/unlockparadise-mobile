@@ -1,26 +1,41 @@
-import { Text, View } from "react-native";
-import { Icon } from "@/components/icon";
+import { Text } from "react-native";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
 
-export function ExplorerPlusBadge() {
-  const { typography } = useAppTheme();
+export function ExplorerPlusBadge({
+  free = false,
+  compact = false,
+}: {
+  free?: boolean;
+  compact?: boolean;
+}) {
+  const { colors, scheme, typography } = useAppTheme();
   return (
-    <View
+    <Text
+      numberOfLines={compact ? 1 : undefined}
+      adjustsFontSizeToFit={compact}
+      minimumFontScale={compact ? 0.75 : undefined}
       style={{
-        alignSelf: "flex-start",
-        flexDirection: "row",
-        alignItems: "center",
-        gap: spacing.xs,
-        paddingHorizontal: spacing.sm,
-        paddingVertical: spacing.xs,
-        borderRadius: radius.pill,
-        backgroundColor: brand.goldWash,
+        ...typography.captionStrong,
+        alignSelf: compact ? "center" : "flex-start",
+        maxWidth: compact ? "100%" : undefined,
+        fontSize: 11,
+        lineHeight: 15,
+        color: free ? (scheme === "dark" ? "#9ecbff" : "#204d82") : colors.gold,
+        backgroundColor: colors.background,
+        borderWidth: 1,
+        borderColor: free
+          ? scheme === "dark"
+            ? "#699bd0"
+            : "#467cb7"
+          : brand.explorerPlus,
+        borderRadius: radius.control,
+        paddingHorizontal: compact ? spacing.xs : spacing.sm,
+        paddingVertical: 2,
+        textAlign: "center",
+        overflow: "hidden",
       }}
     >
-      <Icon name="lock" color={brand.goldInk} size={13} />
-      <Text style={{ ...typography.captionStrong, color: brand.goldInk }}>
-        Explorer+
-      </Text>
-    </View>
+      {free ? "Explorer" : "Explorer+"}
+    </Text>
   );
 }

@@ -1,9 +1,11 @@
 export type WelcomeState =
   "unseen" | "in-progress" | "completed" | "skipped" | "deferred-by-link";
+export const welcomeSlides = [0, 1, 2, 3, 4, 5, 6] as const;
+export const lastWelcomeSlide = welcomeSlides[welcomeSlides.length - 1];
 export type WelcomeRecord = {
   version: 1;
   state: WelcomeState;
-  slide: 0 | 1 | 2;
+  slide: (typeof welcomeSlides)[number];
 };
 export const emptyWelcome: WelcomeRecord = {
   version: 1,
@@ -23,7 +25,7 @@ export function readWelcome(raw: string | null): WelcomeRecord | undefined {
         "skipped",
         "deferred-by-link",
       ].includes(value.state) &&
-      [0, 1, 2].includes(value.slide)
+      welcomeSlides.includes(value.slide)
     )
       return { version: 1, state: value.state, slide: value.slide };
   } catch {

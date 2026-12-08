@@ -1,27 +1,23 @@
 import {
   useCallback,
+  useContext,
   useEffect,
   useMemo,
   useRef,
   useState,
   useSyncExternalStore,
+  type ComponentRef,
 } from "react";
-import {
-  BackHandler,
-  Platform,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+import { BackHandler, Platform, StyleSheet, Text, View } from "react-native";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
 import { focusManager, onlineManager } from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
+import { selectionAsync } from "expo-haptics";
 import Animated, {
   FadeIn,
-  FadeInDown,
   ReduceMotion,
+  useReducedMotion,
 } from "react-native-reanimated";
 import { Action } from "@/components/action";
 import { BrandHeader } from "@/components/brand-header";
@@ -36,19 +32,16 @@ import {
   useMapCatalog,
 } from "@/features/places/queries";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
-import { useMapSurfaceReady } from "@/lib/startup/map-surface";
-import { brand, loadingMotion, radius, spacing, useAppTheme } from "@/theme";
 import {
-  CategoryCards,
-  CategoryDock,
-  categoryGridLayout,
-} from "./discovery-controls";
+  LaunchInProgress,
+  useMapSurfaceReady,
+} from "@/lib/startup/map-surface";
+import { brand, loadingMotion, radius, spacing, useAppTheme } from "@/theme";
+import { categoriesForArea } from "@/lib/api/contracts";
+import { CategoryCards, CategoryDock } from "./discovery-controls";
 import { MapCanvas } from "./map-canvas";
 import { discoveryAreaLabels, type MapProblem } from "./map-canvas.types";
 
-const sheetEntrance = FadeInDown.duration(310).reduceMotion(
-  ReduceMotion.System,
-);
 const revealControls = FadeIn.duration(loadingMotion.contentFade).reduceMotion(
   ReduceMotion.System,
 );
@@ -58,7 +51,8 @@ const serverActive = () => true;
 
 export function MapFoundation() {
   const { colors, typography } = useAppTheme();
-  const { width, fontScale } = useWindowDimensions();
+  const reduceMotion = useReducedMotion();
+  const categoryScroll = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
   const focused = useIsFocused();
   const online = useSyncExternalStore(
     onlineManager.subscribe,
@@ -71,12 +65,14 @@ export function MapFoundation() {
     serverActive,
   );
   const markMapSurface = useMapSurfaceReady();
+  const launching = useContext(LaunchInProgress);
   const { screenReader } = useAccessibilityPreferences();
   const catalog = useMapCatalog(true, focused && online && foreground);
   const [area, setArea] = useState("");
-  const [arrived, setArrived] = useState("");
-  const [category, setCategory] = useState("");
+  const [revealedArea, setRevealedArea] = useState("");
+  const [chosenCategory, setCategory] = useState("");
   const [height, setHeight] = useState(0);
+  const [categoryViewport, setCategoryViewport] = useState(0);
   const [toolbarHeight, setToolbarHeight] = useState(120);
   const [sheetIndex, setSheetIndex] = useState<number>();
   const [mapProblem, setMapProblem] = useState<MapProblem>();
@@ -109,28 +105,18 @@ export function MapFoundation() {
     !online && ((!mapReady && mapProblem?.kind !== "preview") || !catalog.data);
   const selected = areas.find((entry) => entry.slug === area);
   const sheetOpen = Boolean(
-    selected && (area === arrived || mapProblem || recoveringMap) && height > 0,
+    selected &&
+    (area === revealedArea || mapProblem || recoveringMap) &&
+    height > 0,
   );
-  const allCategories = catalog.data?.categories ?? [];
-  const unavailable = new Set(
-    allCategories
-      .filter(({ slug }) => !catalog.data?.availability[area]?.[slug])
-      .map(({ slug }) => slug),
+  const availability = catalog.data?.availability[area];
+  const categories = categoriesForArea(catalog.data, area).filter(
+    ({ slug }) => (availability?.[slug] ?? 0) > 0,
   );
-  const categories = allCategories.filter(({ slug }) => !unavailable.has(slug));
-  const { columns, tileWidth } = categoryGridLayout(width, fontScale);
-  const tileHeight = Math.max(118, tileWidth / 1.5);
-  const rows = Math.ceil(Math.min(4, allCategories.length) / columns);
-  const categoryGridHeight = rows
-    ? rows * tileHeight + (rows - 1) * spacing.sm + spacing.md
-    : 0;
-  const sheetTop = toolbarHeight + spacing.xl;
+  const category = categories.find(({ slug }) => slug === chosenCategory)?.slug;
+  const sheetTop = toolbarHeight + spacing.md;
   const collapsed = 124;
-  // Allow the category grid, header, and handle to fit at the opening detent.
-  const preferredSheetHeight = Math.max(
-    height * 0.51,
-    36 + 65 * fontScale + categoryGridHeight + 3 * spacing.sm,
-  );
+  const preferredSheetHeight = height * 0.84;
   const stops = sheetStops(height, sheetTop, collapsed, preferredSheetHeight);
   const initialSheetIndex = stops[0] === stops[1] ? 0 : 1;
   const fallbackControls = Boolean(
@@ -162,15 +148,22 @@ export function MapFoundation() {
     return () => clearTimeout(retry);
   }, [focused, foreground, mapAttempt, mapProblem?.kind, online]);
 
-  const chooseArea = useCallback((slug: string) => {
-    setArea(slug);
-    setCategory("");
-    setSheetIndex(undefined);
-    setLocationMessage("");
-  }, []);
+  const chooseArea = useCallback(
+    (slug: string) => {
+      if (slug !== area && Platform.OS !== "web") {
+        void selectionAsync().catch(() => {});
+      }
+      setArea(slug);
+      setRevealedArea((current) => (current === slug ? slug : ""));
+      setCategory("");
+      setSheetIndex(undefined);
+      setLocationMessage("");
+    },
+    [area],
+  );
   const closeArea = useCallback(() => {
     setArea("");
-    setArrived("");
+    setRevealedArea("");
     setCategory("");
   }, []);
 
@@ -266,17 +259,17 @@ export function MapFoundation() {
         areas={areas}
         selectedArea={area}
         onSelectArea={chooseArea}
-        onAreaArrival={setArrived}
+        onAreaReveal={setRevealedArea}
         onUnavailable={setMapProblem}
         onReady={finishMap}
         onSurfaceReady={markMapSurface}
+        startup={{ online, catalogSettled: !catalog.isPending }}
         visible={focused}
         location={location}
         overlayTop={toolbarHeight}
         overlayBottom={
           sheetOpen ? height - stops[sheetIndex ?? initialSheetIndex] : 0
         }
-        areaRevealHeight={height - stops[1]}
       />
       <BrandHeader
         overPhoto
@@ -285,7 +278,7 @@ export function MapFoundation() {
       {!sheetOpen &&
         (mapReady || mapProblem || recoveringMap || screenReader) && (
           <Animated.View
-            entering={revealControls}
+            entering={launching ? undefined : revealControls}
             style={{
               position: "absolute",
               right: spacing.md,
@@ -297,7 +290,7 @@ export function MapFoundation() {
           >
             {!area && (
               <RoundAction
-                icon="help"
+                icon="info"
                 label="Tips"
                 onPress={() => router.push("/feature-tips")}
                 style={{ backgroundColor: colors.surface }}
@@ -390,7 +383,7 @@ export function MapFoundation() {
                     variant="secondary"
                     onPress={() => {
                       chooseArea(entry.slug);
-                      if (!mapReady) setArrived(entry.slug);
+                      if (!mapReady) setRevealedArea(entry.slug);
                     }}
                   />
                 ))}
@@ -405,11 +398,7 @@ export function MapFoundation() {
         </View>
       )}
       {sheetOpen && selected && (
-        <Animated.View
-          entering={sheetEntrance}
-          pointerEvents="box-none"
-          style={StyleSheet.absoluteFill}
-        >
+        <View pointerEvents="box-none" style={StyleSheet.absoluteFill}>
           <SnapSheet
             key={area}
             height={height}
@@ -418,13 +407,19 @@ export function MapFoundation() {
             middle={preferredSheetHeight}
             initial={initialSheetIndex}
             scrollAtMiddle
+            slideIn
             label={selected.name}
             onChange={setSheetIndex}
             scrollKey={category}
+            scrollRef={categoryScroll}
+            contentPaddingBottom={spacing.md}
+            onScrollLayout={(event) =>
+              setCategoryViewport(event.nativeEvent.layout.height)
+            }
             header={
               <View
                 style={{
-                  borderBottomWidth: StyleSheet.hairlineWidth,
+                  borderBottomWidth: category ? StyleSheet.hairlineWidth : 0,
                   borderColor: colors.line,
                 }}
               >
@@ -438,12 +433,13 @@ export function MapFoundation() {
                   }}
                 >
                   <View style={{ flex: 1 }}>
-                    <EditorialTitle size="section" accessibilityRole="header">
+                    <EditorialTitle size="title" accessibilityRole="header">
                       {selected.name}
                     </EditorialTitle>
                   </View>
                   <RoundAction
                     icon="close"
+                    nativeTouch
                     label={`Close ${selected.name}`}
                     onPress={closeArea}
                   />
@@ -468,8 +464,9 @@ export function MapFoundation() {
                     <DestinationFeed
                       key={`${area}/${category}`}
                       area={area}
+                      compact
                       category={category}
-                      expected={catalog.data?.availability[area]?.[category]}
+                      expected={availability?.[category]}
                       scroll={scroll}
                     />
                   )
@@ -478,17 +475,22 @@ export function MapFoundation() {
           >
             {category ? null : categories.length ? (
               <CategoryCards
-                categories={allCategories}
+                categories={categories}
                 onSelect={setCategory}
-                unavailable={unavailable}
-                group
+                viewportHeight={Math.max(0, categoryViewport - spacing.md)}
+                onScrollToGroup={(y) =>
+                  categoryScroll.current?.scrollTo({
+                    y,
+                    animated: !reduceMotion,
+                  })
+                }
                 discovery
               />
             ) : (
               <StatusPanel title="No destinations in this area yet" />
             )}
           </SnapSheet>
-        </Animated.View>
+        </View>
       )}
     </View>
   );

@@ -45,21 +45,21 @@ export default function SignUpRoute() {
       <View style={{ gap: spacing.sm }}>
         {Platform.OS === "web" ? (
           <WebsiteAction
-            label="Create free account"
+            label="Create Explorer account"
             destination="/join/"
             variant="primary"
           />
         ) : (
           <Action
-            label="Create free account"
+            label="Create Explorer account"
             onPress={() => router.push("/sign-up-email")}
           />
         )}
         <Action
-          label="View Explorer+ membership"
+          label="Create Explorer+ account"
           variant="secondary"
           trailingIcon="arrow"
-          onPress={() => router.push("/membership-details")}
+          onPress={() => router.push("/membership-checkout")}
         />
         <Action
           label="Continue as guest"
@@ -69,10 +69,6 @@ export default function SignUpRoute() {
             router.dismissTo("/");
           }}
         />
-      </View>
-      <View style={{ gap: spacing.xs }}>
-        <WebsiteAction label="Privacy Policy" destination="/privacy-policy/" />
-        <WebsiteAction label="Terms and Conditions" destination="/terms/" />
       </View>
     </ScrollView>
   );

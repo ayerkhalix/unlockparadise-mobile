@@ -166,6 +166,28 @@ export function createApiClient({
       return write("PATCH", path, decoder, payload, owner, signal);
     },
     write,
+    sendSupportMessage<T>(
+      decoder: Decoder<T>,
+      payload: {
+        name: string;
+        email: string;
+        message: string;
+        topic?: "Inquiry" | "Partnership Proposal" | "Other";
+      },
+      signal?: AbortSignal,
+    ) {
+      return request(
+        apiUrl("/api/v1/contact/"),
+        { signal },
+        json(decoder),
+        "error",
+        {
+          method: "POST",
+          headers: { Origin: origin },
+          body: JSON.stringify(payload),
+        },
+      );
+    },
     registerEmail<T>(
       decoder: Decoder<T>,
       payload: {

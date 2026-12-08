@@ -1,4 +1,5 @@
 import { useEffect, useState } from "react";
+import { useLocalSearchParams } from "expo-router";
 import {
   Pressable,
   Text,
@@ -13,21 +14,55 @@ import { Icon } from "@/components/icon";
 import { RoundAction } from "@/components/round-action";
 import { StatusPanel } from "@/components/status-panel";
 import { CategoryCards, CategoryDock } from "@/features/map/discovery-controls";
+import { categoriesForArea } from "@/lib/api/contracts";
 import { discoveryAreaLabels } from "@/features/map/map-canvas.types";
-import { radius, spacing, useAppTheme } from "@/theme";
+import {
+  defaultDiscoveryFilters,
+  discoveryFilterCount,
+} from "@/lib/api/discovery-filters";
+import { filterAccent, radius, spacing, useAppTheme } from "@/theme";
+import { BrowseFilters } from "./browse-filters";
 import { DestinationFeed } from "./destination-feed";
 import { useMapCatalog } from "./queries";
 
 export function DestinationsScreen() {
-  const { colors, typography } = useAppTheme();
+  const { push, area, category } = useLocalSearchParams<{
+    push?: string;
+    area?: string;
+    category?: string;
+  }>();
+  return (
+    <BrowseFeed
+      key={push ?? "browse"}
+      initialArea={
+        push && area && Object.hasOwn(discoveryAreaLabels, area)
+          ? area
+          : undefined
+      }
+      initialCategory={push ? category : undefined}
+    />
+  );
+}
+
+function BrowseFeed({
+  initialArea,
+  initialCategory,
+}: {
+  initialArea?: string;
+  initialCategory?: string;
+}) {
+  const { colors, scheme, typography } = useAppTheme();
+  const filterColor = filterAccent[scheme];
   const { width } = useWindowDimensions();
   const frame = Math.min(width, 600);
   const { headerInset, onScroll, resetHeader } = useTabHeader();
   const [controlsHeight, setControlsHeight] = useState(0);
   const catalog = useMapCatalog();
-  const [area, setArea] = useState<string>();
+  const [area, setArea] = useState(initialArea);
   const [areaMenuOpen, setAreaMenuOpen] = useState(false);
-  const [category, setCategory] = useState("");
+  const [selectedCategory, setCategory] = useState(initialCategory ?? "");
+  const [filters, setFilters] = useState(defaultDiscoveryFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [gridHeight, setGridHeight] = useState(0);
   const [searchOpen, setSearchOpen] = useState(false);
   const [searchInput, setSearchInput] = useState("");
@@ -35,7 +70,7 @@ export function DestinationsScreen() {
   const searchTerm = searchInput.trim();
   const activeSearch = searchOpen && searchTerm ? search : "";
   useEffect(() => {
-    const timer = setTimeout(() => setSearch(searchTerm), 250);
+    const timer = setTimeout(() => setSearch(searchTerm), 150);
     return () => clearTimeout(timer);
   }, [searchTerm]);
   const areas = (catalog.data?.areas ?? []).filter(({ slug }) =>
@@ -47,10 +82,17 @@ export function DestinationsScreen() {
   const availability = selectedArea
     ? catalog.data?.availability[selectedArea.slug]
     : undefined;
-  const categories = (catalog.data?.categories ?? []).filter(
-    ({ slug }) => !availability || (availability[slug] ?? 0) > 0,
+  const visibleCategories = categoriesForArea(catalog.data, selectedArea?.slug);
+  const categories = visibleCategories.filter(
+    ({ slug }) => !selectedArea || (availability?.[slug] ?? 0) > 0,
   );
-  const showCategories = !category && !activeSearch;
+  const category =
+    !catalog.data ||
+    visibleCategories.some(({ slug }) => slug === selectedCategory)
+      ? selectedCategory
+      : "";
+  const activeFilters = discoveryFilterCount(filters);
+  const showCategories = !category && !activeSearch && !activeFilters;
   function selectCategory(slug: string) {
     if (slug !== category) resetHeader?.();
     setCategory(slug);
@@ -62,11 +104,11 @@ export function DestinationsScreen() {
         width: frame,
         alignSelf: "center",
         paddingTop: spacing.md,
-        paddingBottom: spacing.xs,
-        gap: spacing.xs,
+        paddingBottom: spacing.sm,
+        gap: spacing.md,
       }}
     >
-      <View style={{ paddingHorizontal: spacing.page }}>
+      <View style={{ paddingHorizontal: spacing.page, gap: spacing.xs }}>
         <View
           style={{
             flexDirection: "row",
@@ -84,6 +126,7 @@ export function DestinationsScreen() {
           <RoundAction
             icon={searchOpen ? "close" : "search"}
             label={searchOpen ? "Close search" : "Search destinations"}
+            expanded={searchOpen}
             onPress={() => {
               resetHeader?.();
               if (searchOpen) {
@@ -94,29 +137,70 @@ export function DestinationsScreen() {
             }}
           />
         </View>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel={`Destination area, ${areaLabel}`}
-          accessibilityState={{ expanded: areaMenuOpen }}
-          onPress={() => setAreaMenuOpen(true)}
-          disabled={!areas.length}
-          style={({ pressed }) => ({
-            alignSelf: "flex-start",
+        <View
+          style={{
             flexDirection: "row",
+            justifyContent: "space-between",
             alignItems: "center",
-            minHeight: 44,
-            gap: spacing.xs,
-            opacity: pressed ? 0.7 : 1,
-          })}
-          hitSlop={{ top: 2, bottom: 2 }}
+            gap: spacing.md,
+          }}
         >
-          <Text style={{ ...typography.label, color: colors.muted }}>
-            {areaLabel}
-          </Text>
-          {!!areas.length && (
-            <Icon name="down" size={16} color={colors.accent} />
-          )}
-        </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={`Destination area, ${areaLabel}`}
+            accessibilityState={{ expanded: areaMenuOpen }}
+            onPress={() => setAreaMenuOpen(true)}
+            disabled={!areas.length}
+            style={({ pressed }) => ({
+              alignSelf: "flex-start",
+              flexDirection: "row",
+              alignItems: "center",
+              flexShrink: 1,
+              minHeight: 48,
+              gap: spacing.xs,
+              opacity: pressed ? 0.7 : 1,
+            })}
+            hitSlop={{ top: 2, bottom: 2 }}
+          >
+            <Text
+              style={{
+                ...typography.label,
+                color: colors.muted,
+                flexShrink: 1,
+              }}
+            >
+              {areaLabel}
+            </Text>
+            {!!areas.length && (
+              <Icon name="down" size={16} color={colors.accent} />
+            )}
+          </Pressable>
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel={
+              activeFilters ? `Filters, ${activeFilters} active` : "Filters"
+            }
+            accessibilityState={{
+              expanded: filtersOpen,
+              disabled: !catalog.data,
+            }}
+            disabled={!catalog.data}
+            onPress={() => setFiltersOpen(true)}
+            style={({ pressed }) => ({
+              minHeight: 48,
+              flexDirection: "row",
+              alignItems: "center",
+              justifyContent: "flex-end",
+              gap: spacing.sm,
+              opacity: !catalog.data ? 0.45 : pressed ? 0.7 : 1,
+            })}
+          >
+            <Icon name="filters" size={18} color={filterColor} />
+            <Text style={{ ...typography.labelStrong, color: filterColor }}>
+              {activeFilters ? `Filters · ${activeFilters}` : "Filters"}
+            </Text>
+          </Pressable>
+        </View>
         {searchOpen && (
           <TextInput
             accessibilityLabel="Search destinations"
@@ -130,24 +214,26 @@ export function DestinationsScreen() {
             style={{
               ...typography.body,
               color: colors.text,
-              minHeight: 46,
+              minHeight: 48,
               borderRadius: radius.control,
               borderWidth: 1,
               borderColor: colors.line,
               backgroundColor: colors.surface,
               paddingHorizontal: spacing.md,
+              paddingVertical: spacing.sm,
+              marginTop: spacing.xs,
             }}
           />
         )}
       </View>
-      {!!categories.length && (
+      {!!visibleCategories.length && (
         <CategoryDock
-          discovery
-          filters
-          compact
-          categories={categories}
+          categories={visibleCategories}
           selected={category}
           onSelect={selectCategory}
+          compact
+          discovery
+          filters
         />
       )}
     </View>
@@ -165,6 +251,7 @@ export function DestinationsScreen() {
         area={selectedArea?.slug}
         category={category}
         search={activeSearch}
+        filters={filters}
         expected={
           (selectedArea ? availability : catalog.data?.categoryCounts)?.[
             category
@@ -201,6 +288,21 @@ export function DestinationsScreen() {
           ) : undefined
         }
       />
+      {filtersOpen && (
+        <BrowseFilters
+          filters={filters}
+          onClose={() => setFiltersOpen(false)}
+          onReset={() => {
+            resetHeader?.();
+            setFilters(defaultDiscoveryFilters);
+          }}
+          onApply={(next) => {
+            resetHeader?.();
+            setFilters(next);
+            setFiltersOpen(false);
+          }}
+        />
+      )}
       {areaMenuOpen && (
         <ChoiceDialog
           title="Destination area"

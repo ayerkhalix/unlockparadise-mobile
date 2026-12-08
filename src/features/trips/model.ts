@@ -1,4 +1,5 @@
 import type { StopDraft, Trip, TripStop } from "@/lib/api/trips";
+import { itineraryBrand } from "./itinerary-brand";
 
 const calendarDate = new Intl.DateTimeFormat("en-PH", {
   month: "short",
@@ -162,7 +163,7 @@ export function itineraryPrintHtml(trip: Trip) {
     body { font: 15px/1.55 system-ui,sans-serif; color: #183d42; }
     article { overflow-wrap: anywhere; }
     .brand { display: flex; align-items: center; gap: 12px; margin-bottom: 24px; }
-    .brand svg { width: 36px; height: 36px; padding: 6px; background: #102a35; border-radius: 8px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
+    .brand img { width: 48px; height: 48px; object-fit: contain; padding: 8px; background: #102a35; border-radius: 8px; print-color-adjust: exact; -webkit-print-color-adjust: exact; }
     .brand small { display: block; }
     .brand strong { font-size: 18px; }
     h1,h2,h3 { line-height: 1.25; }
@@ -175,15 +176,9 @@ export function itineraryPrintHtml(trip: Trip) {
     footer { border-top: 1px solid #cbd3cb; margin-top: 24px; padding-top: 12px; font-size: 13px; }
   </style></head><body><article>
     <header><div class="brand">
-      <svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 28 36" fill="none" aria-hidden="true">
-        <g stroke="#e7bd6a" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">
-          <path d="M8 13V8a6 6 0 0 1 12 0v5"/>
-          <rect x="3" y="11" width="22" height="23" rx="10"/>
-          <path d="M11 31c0-6 1-10 3-13m0 0c-3-3-6-2-8 0m8 0c3-3 6-2 8 0m-8 0c-4 0-7 3-7 6m7-6c4 0 7 3 7 6m-7-6c3 3 4 7 4 11"/>
-        </g>
-      </svg>
+      <img src="${itineraryBrand}" alt="" width="48" height="48">
       <div><strong>Unlock Paradise</strong><small>Your Palawan itinerary</small></div>
-    </div><h1>${escapeHtml(trip.title)}</h1><p>${escapeHtml(tripDates(trip.start_date, trip.end_date))}</p>
+    </div><h1>${escapeHtml(trip.title)}</h1>${trip.areas?.name ? `<p>${escapeHtml(trip.areas.name)}</p>` : ""}<p>${escapeHtml(tripDates(trip.start_date, trip.end_date))}</p>
     <p>All visit times are local to Palawan (UTC+8).</p>${notes(trip.notes)}</header>
     ${schedule}
     <footer>Unlock Paradise · unlockparadise.ph · Visit times do not include travel between destinations.</footer>

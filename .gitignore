@@ -47,3 +47,5 @@ example
 !.env.example
 artifacts/
 .eas/
+
+/google-services.json

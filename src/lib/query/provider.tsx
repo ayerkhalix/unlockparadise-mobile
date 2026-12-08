@@ -1,3 +1,4 @@
+import { readCultureTitle, type CultureTitle } from "@/lib/culture-title";
 import {
   createContext,
   use,
@@ -25,6 +26,7 @@ import {
 } from "@/lib/auth/supabase";
 import { accountSchema } from "@/lib/api/account";
 import { handleSessionCache } from "./session-cache";
+import { mapCatalogQueryKey, type CachedMapCatalog } from "./map-catalog-cache";
 
 export const api = createApiClient({
   baseUrl:
@@ -39,7 +41,12 @@ export const api = createApiClient({
   fetcher: fetch,
 });
 
-type Identity = { id: string; email?: string; emailOnly: boolean };
+type Identity = {
+  id: string;
+  email?: string;
+  emailOnly: boolean;
+  cultureTitle?: CultureTitle;
+};
 
 function useAccountState(identity: Identity | null, restoring: boolean) {
   const owner = identity?.id;
@@ -150,22 +157,29 @@ function AccountProvider({
   return <AccountContext value={account}>{children}</AccountContext>;
 }
 
-export function DataProvider({ children }: PropsWithChildren) {
+export function DataProvider({
+  children,
+  mapCatalog,
+}: PropsWithChildren<{ mapCatalog?: CachedMapCatalog }>) {
   const [identity, setIdentity] = useState<Identity | null>();
-  const [client] = useState(
-    () =>
-      new QueryClient({
-        defaultOptions: {
-          queries: {
-            staleTime: 60000,
-            gcTime: 300000,
-            retry: (count, error) =>
-              count < 1 && !(error instanceof ApiError && error.status < 500),
-          },
-          mutations: { retry: false },
+  const [client] = useState(() => {
+    const queryClient = new QueryClient({
+      defaultOptions: {
+        queries: {
+          staleTime: 60000,
+          gcTime: 300000,
+          retry: (count, error) =>
+            count < 1 && !(error instanceof ApiError && error.status < 500),
         },
-      }),
-  );
+        mutations: { retry: false },
+      },
+    });
+    if (mapCatalog)
+      queryClient.setQueryData(mapCatalogQueryKey, mapCatalog.catalog, {
+        updatedAt: mapCatalog.updatedAt,
+      });
+    return queryClient;
+  });
   useEffect(() => {
     let refreshRunning: boolean | undefined;
     let disposed = false;
@@ -204,6 +218,7 @@ export function DataProvider({ children }: PropsWithChildren) {
           ? {
               id: current,
               email: user?.email,
+              cultureTitle: readCultureTitle(user?.user_metadata.culture_title),
               emailOnly:
                 user?.app_metadata.provider === "email" &&
                 Boolean(user.identities?.length) &&

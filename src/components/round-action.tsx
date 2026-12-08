@@ -1,4 +1,5 @@
 import { Pressable, type StyleProp, type ViewStyle } from "react-native";
+import { Pressable as GesturePressable } from "react-native-gesture-handler";
 import { Icon, type IconName } from "./icon";
 import { ParadiseCompass, useDelayedLoading } from "./paradise-compass";
 import { radius, useAppTheme } from "@/theme";
@@ -7,6 +8,7 @@ export function RoundAction({
   icon,
   label,
   onPress,
+  nativeTouch = false,
   busy = false,
   disabled = false,
   expanded,
@@ -16,6 +18,7 @@ export function RoundAction({
   icon: IconName;
   label: string;
   onPress: () => void;
+  nativeTouch?: boolean;
   busy?: boolean;
   disabled?: boolean;
   expanded?: boolean;
@@ -23,9 +26,10 @@ export function RoundAction({
   style?: StyleProp<ViewStyle>;
 }) {
   const { colors } = useAppTheme();
+  const TouchTarget = nativeTouch ? GesturePressable : Pressable;
   const showLoading = useDelayedLoading(busy);
   return (
-    <Pressable
+    <TouchTarget
       accessibilityRole="button"
       accessibilityLabel={label}
       accessibilityState={{ busy, disabled: busy || disabled, expanded }}
@@ -49,6 +53,6 @@ export function RoundAction({
       ) : (
         <Icon name={icon} size={20} color={color} />
       )}
-    </Pressable>
+    </TouchTarget>
   );
 }

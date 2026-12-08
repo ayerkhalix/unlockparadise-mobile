@@ -1,370 +1,303 @@
+import {
+  useCallback,
+  useContext,
+  useRef,
+  useState,
+  type ComponentProps,
+} from "react";
 import { Image } from "expo-image";
-import { useEffect, useRef } from "react";
-import { AppState, Platform, StyleSheet, Text, View } from "react-native";
-import Animated, {
-  cancelAnimation,
-  Easing,
-  interpolate,
-  useAnimatedStyle,
-  useSharedValue,
-  withTiming,
-} from "react-native-reanimated";
-import { EditorialTitle } from "@/components/editorial-title";
+import { StyleSheet, Text, View } from "react-native";
+import Animated from "react-native-reanimated";
 import { Icon } from "@/components/icon";
 import { PhotoShade } from "@/components/photo-shade";
+import { LaunchInProgress } from "@/lib/startup/map-surface";
+import { brand, radius, spacing, useAppTheme } from "@/theme";
 import {
-  brand,
-  palette,
-  radius,
-  spacing,
-  tutorialMotion,
-  useAppTheme,
-} from "@/theme";
+  BucketlistExample,
+  ItineraryExample,
+  MapExperience,
+} from "./welcome-demos";
+import {
+  mapEnter,
+  pinEnter,
+  podiumEnter,
+  tileEnter,
+  trophyEnter,
+} from "./welcome-motion";
+import {
+  firstPaintImages,
+  SceneImage,
+  tourMap,
+  tourVisits,
+  type ReportWelcomeImage,
+  type WelcomeImages,
+} from "./welcome-samples";
 
-const cowrie = require("../../../assets/welcome/palawan-islands.webp");
-const calampinay = require("../../../assets/feature-previews/calampinay-river-lagoon.webp");
-const canigaran = require("../../../assets/feature-previews/canigaran-beach.webp");
-const outline = require("../../../assets/brand/palawan.svg");
-const lengths = [
-  tutorialMotion.discover,
-  tutorialMotion.explore,
-  tutorialMotion.plan,
-];
-
-function DemoPhoto({ size, source }: { size: number; source: number }) {
-  return (
-    <Image
-      source={source}
-      accessible={false}
-      style={{ width: size, height: size, borderRadius: radius.control }}
-      contentFit="cover"
-    />
-  );
-}
+// Positions in the map illustration's 400 × 320 viewBox.
+const markers = [
+  { name: "Balabac", x: 105.2, y: 286.6, labelTop: 0 },
+  { name: "Puerto Princesa City", x: 203.7, y: 181.6, labelTop: 0 },
+  { name: "El Nido", x: 243.2, y: 95.2, labelTop: -12 },
+  { name: "Coron", x: 290.4, y: 46, labelTop: 1 },
+  { name: "Busuanga", x: 275.7, y: 37, labelTop: -13, labelLeft: true },
+] as const;
 
 export function WelcomeArt({
   step,
   height,
-  focused,
-  reduceMotion,
+  animate,
+  onPainted,
+  images,
 }: {
   step: number;
   height: number;
-  focused: boolean;
-  reduceMotion?: boolean;
+  animate: boolean;
+  onPainted?: () => void;
+  images?: WelcomeImages;
 }) {
+  const loadedImages = useRef(new Set<number>());
   const { colors, typography } = useAppTheme();
-  const progress = useSharedValue(0);
-  const played = useRef(false);
-  useEffect(() => {
-    const settle = () => {
-      played.current = true;
-      cancelAnimation(progress);
-      progress.set(1);
-    };
-    if (
-      !focused ||
-      reduceMotion ||
-      (AppState.currentState && AppState.currentState !== "active")
-    ) {
-      settle();
-      return;
-    }
-    if (reduceMotion === undefined || played.current) return;
-    played.current = true;
-    progress.set(
-      withTiming(1, { duration: lengths[step], easing: Easing.linear }),
-    );
-    const subscription = AppState.addEventListener("change", (state) => {
-      if (state !== "active") settle();
-    });
-    return () => {
-      cancelAnimation(progress);
-      subscription.remove();
-    };
-  }, [focused, progress, reduceMotion, step]);
-  const camera = useAnimatedStyle(() => ({
-    transform: [
-      { scale: interpolate(progress.get(), [0, 0.5, 1], [1, 1.06, 1.06]) },
-    ],
-  }));
-  const marker = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.get(), [0.13, 0.34], [0, 1], "clamp"),
-    transform: [
-      {
-        translateY: interpolate(progress.get(), [0.13, 0.34], [6, 0], "clamp"),
-      },
-    ],
-  }));
-  const preview = useAnimatedStyle(() => {
-    const amount = Easing.out(Easing.cubic)(
-      interpolate(progress.get(), [0.39, 0.66], [0, 1], "clamp"),
-    );
-    return { opacity: amount, transform: [{ translateY: 14 * (1 - amount) }] };
-  });
-  const photo = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.get(), [0.64, 0.86], [0, 1], "clamp"),
-  }));
-  const saved = useAnimatedStyle(() => ({
-    opacity: interpolate(progress.get(), [0.22, 0.4], [0, 1], "clamp"),
-  }));
-  const schedule = useAnimatedStyle(() => {
-    const amount = Easing.out(Easing.cubic)(
-      interpolate(progress.get(), [0.47, 0.85], [0, 1], "clamp"),
-    );
-    return { opacity: amount, transform: [{ translateY: (1 - amount) * 14 }] };
-  });
-  const frame = {
-    height,
-    overflow: "hidden" as const,
-    borderRadius: radius.sheet,
-    borderCurve: "continuous" as const,
-  };
-  const thumbnail = height < 220 ? 38 : 60;
-  const hidden = reduceMotion === undefined;
+  const frame = [styles.frame, { minHeight: height }];
+  const expected = firstPaintImages[step];
+
+  const recordImage = useCallback(
+    (index: number) => {
+      if (index >= expected || loadedImages.current.has(index)) return;
+      loadedImages.current.add(index);
+      if (loadedImages.current.size === expected) onPainted?.();
+    },
+    [expected, onPainted],
+  );
+  const onImageReady = onPainted ? recordImage : undefined;
+  const demo = { height, animate, images, onImageReady };
 
   if (step === 0)
     return (
-      <View
-        style={[frame, { backgroundColor: brand.mapWater }]}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel="Cowrie Island, Puerto Princesa City. Outrigger boats off a white-sand beach."
-      >
-        <Image
-          source={cowrie}
-          accessible={false}
-          style={StyleSheet.absoluteFill}
-          contentFit="cover"
-          contentPosition={{ top: "42%", left: "50%" }}
-        />
-        <PhotoShade caption />
-        <View
-          style={{
-            position: "absolute",
-            bottom: spacing.md,
-            left: spacing.md,
-            right: spacing.md,
-          }}
-        >
-          <EditorialTitle
-            size="section"
-            maxFontSizeMultiplier={1.3}
-            style={{ color: palette.dark.text }}
-          >
-            Cowrie Island
-          </EditorialTitle>
-          <Text
-            maxFontSizeMultiplier={1.3}
-            style={{ ...typography.caption, color: palette.dark.muted }}
-          >
-            Puerto Princesa City · Islands
-          </Text>
-        </View>
-      </View>
+      <WelcomeMapArt
+        height={height}
+        animate={animate}
+        onImageReady={onImageReady}
+        source={images?.[0] ?? tourMap}
+      />
     );
+  if (step === 1) return <MapExperience {...demo} />;
+  if (step === 2) return <ItineraryExample {...demo} />;
+  if (step === 3) return <BucketlistExample {...demo} />;
 
-  if (step === 1)
+  if (step === 4)
     return (
-      <View
-        style={[frame, { backgroundColor: brand.mapWater }]}
-        accessible
-        accessibilityRole="image"
-        accessibilityLabel="An El Nido area marker reveals Calampinay River Lagoon, a destination in the Rivers category."
-      >
-        {!hidden && (
-          <>
+      <View style={[frame, styles.panel, { backgroundColor: colors.raised }]}>
+        <Text style={{ ...typography.captionStrong, color: colors.accent }}>
+          Visit preview · Coming soon
+        </Text>
+        <View style={{ flexDirection: "row", gap: spacing.sm }}>
+          {tourVisits.map(([name, photo], index) => (
             <Animated.View
+              key={name}
+              entering={animate ? tileEnter[index * 2] : undefined}
               style={[
-                StyleSheet.absoluteFill,
-                { bottom: height * 0.12 },
-                camera,
+                styles.photoTile,
+                { minHeight: Math.max(96, height * 0.62) },
               ]}
             >
-              <Image
-                source={outline}
+              <SceneImage
+                index={index}
+                onReady={onImageReady}
+                source={images?.[index] ?? photo}
+                accessible={false}
                 style={StyleSheet.absoluteFill}
-                contentFit="contain"
+                contentFit="cover"
               />
-            </Animated.View>
-            <Animated.View
-              style={[
-                {
-                  position: "absolute",
-                  top: "17%",
-                  left: "56%",
-                  gap: spacing.xs,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  backgroundColor: brand.goldWash,
-                  borderRadius: radius.pill,
-                  paddingVertical: spacing.xs,
-                  paddingHorizontal: spacing.sm,
-                },
-                marker,
-              ]}
-            >
-              <Icon name="pin" size={14} color={brand.goldInk} />
-              <Text style={{ ...typography.caption, color: brand.goldInk }}>
-                El Nido
+              <PhotoShade caption />
+              <Text
+                style={{ ...typography.labelStrong, color: brand.photoPanel }}
+              >
+                {name}
               </Text>
             </Animated.View>
-            <Animated.View
-              style={[
-                {
-                  position: "absolute",
-                  bottom: spacing.md,
-                  left: spacing.md,
-                  right: spacing.md,
-                  backgroundColor: colors.surface,
-                  padding: spacing.sm,
-                  gap: spacing.sm,
-                  borderRadius: radius.card,
-                },
-                preview,
-              ]}
-            >
-              <View
-                style={{
-                  alignSelf: "center",
-                  width: 26,
-                  height: 3,
-                  borderRadius: 2,
-                  backgroundColor: colors.line,
-                }}
-              />
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.md,
-                }}
-              >
-                <Animated.View style={photo}>
-                  <DemoPhoto size={thumbnail} source={calampinay} />
-                </Animated.View>
-                <View style={{ flex: 1 }}>
-                  <EditorialTitle size="card" maxFontSizeMultiplier={1.25}>
-                    Calampinay River Lagoon
-                  </EditorialTitle>
-                  <Text
-                    maxFontSizeMultiplier={1.25}
-                    style={{ ...typography.caption, color: colors.muted }}
-                  >
-                    El Nido · Rivers
-                  </Text>
-                </View>
-              </View>
-            </Animated.View>
-          </>
-        )}
+          ))}
+        </View>
       </View>
     );
 
   return (
     <View
+      onLayout={onPainted}
       style={[
         frame,
         {
-          backgroundColor: colors.raised,
-          padding: spacing.md,
+          backgroundColor: brand.photoInk,
+          padding: spacing.lg,
+          alignItems: "center",
           justifyContent: "center",
           gap: spacing.md,
         },
       ]}
-      accessible
-      accessibilityRole="image"
-      accessibilityLabel="Sample Bucketlist and itinerary. Canigaran Beach is saved, then scheduled for 9 AM with Cowrie Island as a flexible stop."
     >
-      {!hidden && (
-        <>
-          <View
+      <Animated.View entering={animate ? trophyEnter : undefined}>
+        <Icon name="trophy" size={52} color={brand.explorerPlus} />
+      </Animated.View>
+      <View
+        accessibilityElementsHidden
+        importantForAccessibility="no-hide-descendants"
+        style={{
+          flexDirection: "row",
+          alignItems: "flex-end",
+          gap: spacing.xs,
+        }}
+      >
+        {[2, 1, 3].map((rank, index) => (
+          <Animated.View
+            key={rank}
+            entering={animate ? podiumEnter[index] : undefined}
             style={{
-              flexDirection: "row",
+              width: 48,
+              height: 70 - rank * 12,
+              justifyContent: "center",
               alignItems: "center",
-              gap: spacing.md,
-              padding: spacing.sm,
-              borderRadius: radius.card,
-              backgroundColor: colors.surface,
+              backgroundColor: rank === 1 ? brand.explorerPlus : colors.raised,
+              borderTopLeftRadius: radius.control,
+              borderTopRightRadius: radius.control,
             }}
           >
-            <DemoPhoto size={thumbnail} source={canigaran} />
-            <View style={{ flex: 1 }}>
-              <EditorialTitle size="card" maxFontSizeMultiplier={1.25}>
-                Canigaran Beach
-              </EditorialTitle>
-              <Text
-                maxFontSizeMultiplier={1.25}
-                style={{ ...typography.caption, color: colors.muted }}
-              >
-                Bucketlist example
-              </Text>
-            </View>
-            <View
+            <Text
               style={{
-                width: 32,
-                height: 32,
-                alignItems: "center",
-                justifyContent: "center",
+                ...typography.labelStrong,
+                color: rank === 1 ? brand.photoInk : colors.text,
               }}
             >
-              <Icon name="saved" size={18} color={colors.muted} />
-              <Animated.View
-                style={[
-                  StyleSheet.absoluteFill,
-                  {
-                    alignItems: "center",
-                    justifyContent: "center",
-                    backgroundColor: colors.raised,
-                    borderRadius: radius.control,
-                  },
-                  saved,
-                ]}
-              >
-                {Platform.OS === "web" ? (
-                  <Text style={{ ...typography.label, color: colors.accent }}>
-                    ✓
-                  </Text>
-                ) : (
-                  <Icon name="check" size={18} color={colors.accent} />
-                )}
-              </Animated.View>
-            </View>
-          </View>
-          <Animated.View
-            style={[
-              {
-                backgroundColor: colors.surface,
-                padding: spacing.md,
-                borderRadius: radius.card,
-                gap: spacing.sm,
-              },
-              schedule,
-            ]}
-          >
-            <Text
-              maxFontSizeMultiplier={1.25}
-              style={{ ...typography.label, color: colors.accent }}
-            >
-              Day 1 · Puerto Princesa City
+              {rank}
             </Text>
-            <Text
-              maxFontSizeMultiplier={1.25}
-              style={{ ...typography.label, color: colors.text }}
-            >
-              9:00 AM · Canigaran Beach
-            </Text>
-            {height >= 205 && (
-              <Text
-                maxFontSizeMultiplier={1.25}
-                style={{ ...typography.caption, color: colors.muted }}
-              >
-                Flexible · Cowrie Island
-              </Text>
-            )}
           </Animated.View>
-        </>
-      )}
+        ))}
+      </View>
+      <Text style={{ ...typography.label, color: brand.explorerPlus }}>
+        Explorer+ · Coming soon
+      </Text>
     </View>
   );
 }
+
+function WelcomeMapArt({
+  height,
+  animate,
+  onImageReady,
+  source,
+}: {
+  height: number;
+  animate: boolean;
+  onImageReady?: ReportWelcomeImage;
+  source: ComponentProps<typeof Image>["source"];
+}) {
+  const launching = useContext(LaunchInProgress);
+  const { typography } = useAppTheme();
+  const [width, setWidth] = useState(0);
+  const scale = Math.min(width / 400, height / 320);
+  const left = (width - 400 * scale) / 2;
+  const top = (height - 320 * scale) / 2;
+  const labelSize = Math.max(10, 12.5 * scale);
+
+  return (
+    <View style={[styles.frame, { height, backgroundColor: "#0c2b3e" }]}>
+      <Animated.View
+        entering={animate ? mapEnter : undefined}
+        onLayout={(event) => setWidth(event.nativeEvent.layout.width)}
+        style={StyleSheet.absoluteFill}
+      >
+        <SceneImage
+          index={0}
+          onReady={onImageReady}
+          source={source}
+          style={StyleSheet.absoluteFill}
+          contentFit="contain"
+          accessible
+          accessibilityLabel="Palawan map preview with Balabac, Puerto Princesa City, El Nido, Coron, and Busuanga"
+        />
+        {!launching &&
+          width > 0 &&
+          markers.map((pin, index) => (
+            <Animated.View
+              key={pin.name}
+              pointerEvents="none"
+              accessibilityElementsHidden
+              importantForAccessibility="no-hide-descendants"
+              entering={animate ? pinEnter[index] : undefined}
+              style={[
+                styles.pin,
+                {
+                  left: left + pin.x * scale - 9,
+                  top: top + pin.y * scale - 9,
+                },
+              ]}
+            >
+              <View style={styles.pinDot} />
+              <Text
+                numberOfLines={1}
+                maxFontSizeMultiplier={1.15}
+                style={{
+                  ...typography.captionStrong,
+                  position: "absolute",
+                  top: pin.labelTop,
+                  ...("labelLeft" in pin ? { right: 21 } : { left: 21 }),
+                  width: Math.max(
+                    60,
+                    Math.min(
+                      155,
+                      ("labelLeft" in pin
+                        ? left + pin.x * scale
+                        : width - left - pin.x * scale) - 15,
+                    ),
+                  ),
+                  textAlign: "labelLeft" in pin ? "right" : "left",
+                  fontSize: labelSize,
+                  lineHeight: labelSize * 1.35,
+                  color: brand.photoPanel,
+                }}
+              >
+                {pin.name}
+              </Text>
+            </Animated.View>
+          ))}
+      </Animated.View>
+      <Text style={[styles.mapLabel, { ...typography.captionStrong }]}>
+        Map preview
+      </Text>
+    </View>
+  );
+}
+
+const styles = StyleSheet.create({
+  frame: { borderRadius: radius.sheet, overflow: "hidden" },
+  panel: { justifyContent: "center", padding: spacing.md, gap: spacing.sm },
+  photoTile: {
+    flex: 1,
+    borderRadius: radius.control,
+    overflow: "hidden",
+    justifyContent: "flex-end",
+    backgroundColor: brand.photoInk,
+    padding: spacing.sm,
+  },
+  pin: {
+    position: "absolute",
+    width: 18,
+    height: 18,
+    borderRadius: radius.pill,
+    backgroundColor: "rgba(92,221,210,.18)",
+    alignItems: "center",
+    justifyContent: "center",
+  },
+  pinDot: {
+    width: 12,
+    height: 12,
+    borderRadius: radius.pill,
+    borderWidth: 2,
+    borderColor: "#f2fff9",
+    backgroundColor: "#34c9ba",
+  },
+  mapLabel: {
+    color: brand.photoPanel,
+    position: "absolute",
+    left: spacing.md,
+    top: spacing.sm,
+  },
+});

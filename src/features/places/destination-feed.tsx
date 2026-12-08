@@ -16,6 +16,7 @@ import {
   useCollectionAction,
 } from "@/features/saved/collection-queries";
 import type { PlaceSummary } from "@/lib/api/places";
+import type { DiscoveryFilters } from "@/lib/api/discovery-filters";
 import { useAccount } from "@/lib/query/provider";
 import { spacing, useAppTheme } from "@/theme";
 import { PlaceCard } from "./place-card";
@@ -26,6 +27,7 @@ export function DestinationFeed({
   area = "",
   category = "",
   search = "",
+  filters,
   expected,
   header,
   idleContent,
@@ -37,6 +39,7 @@ export function DestinationFeed({
   area?: string;
   category?: string;
   search?: string;
+  filters?: DiscoveryFilters;
   expected?: number;
   header?: ReactNode;
   idleContent?: ReactElement;
@@ -61,6 +64,7 @@ export function DestinationFeed({
     expected,
     owner,
     !idle,
+    filters,
   );
   const bucket = useCollection("bucketlist", focused && !idle);
   const collection = useCollectionAction();
@@ -68,9 +72,11 @@ export function DestinationFeed({
   const saved = new Set(bucket.data?.data.map((entry) => entry.place_id));
   const frame = Math.min(width, 600);
   const cardWidth = frame - 2 * spacing.page;
-  const photoHeight = scroll
-    ? Math.min(226, cardWidth / 1.7)
-    : Math.min(308, cardWidth / 1.45, Math.max(170, height * 0.36));
+  const photoHeight = Math.min(
+    308,
+    cardWidth / 1.45,
+    Math.max(170, height * 0.36),
+  );
   const stackedActions = fontScale >= 1.3 || width < 340;
 
   function open(place: PlaceSummary, itinerary: boolean) {
@@ -159,7 +165,7 @@ export function DestinationFeed({
                     label={
                       isSaved ? "Remove from Bucketlist" : "Add to Bucketlist"
                     }
-                    displayLabel="Bucketlist"
+                    displayLabel={isSaved ? "" : "Bucketlist"}
                     variant="secondary"
                     compact={compact}
                     style={{
@@ -167,7 +173,7 @@ export function DestinationFeed({
                       paddingHorizontal: spacing.sm,
                       borderColor: colors.accent,
                     }}
-                    trailingIcon="bucket"
+                    trailingIcon={isSaved ? "bucketChecked" : "bucket"}
                     selected={isSaved}
                     busy={collection.busy === item.id}
                     disabled={

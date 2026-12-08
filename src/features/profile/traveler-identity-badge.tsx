@@ -13,6 +13,8 @@ import Animated, {
 import { Icon } from "@/components/icon";
 import { TravelerVectorScene } from "./traveler-vector-scene";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
+import { useReducedLoadingMotion } from "@/lib/loading-motion";
+import { useAccount } from "@/lib/query/provider";
 import { resolveTravelerBadge } from "@/lib/traveler-theme";
 import { spacing, useAppTheme } from "@/theme";
 import { badgeFrame, travelerBadgeStyles } from "@/theme/traveler-badges";
@@ -36,8 +38,14 @@ export function TravelerIdentityBadge({
   const { fontsReady, scheme, typography } = useAppTheme();
   const { fontScale } = useWindowDimensions();
   const focused = useIsFocused();
-  const { reduceMotion, screenReader } = useAccessibilityPreferences();
-  const { kind, motifs, title } = resolveTravelerBadge(interests);
+  const { screenReader } = useAccessibilityPreferences();
+  const reduced = useReducedLoadingMotion();
+  const { identity } = useAccount();
+  const { kind, motifs, title: baseTitle } = resolveTravelerBadge(interests);
+  const title = baseTitle.replace(
+    "Man/Woman of Culture",
+    identity?.cultureTitle ?? "Culture Explorer",
+  );
   const design = travelerBadgeStyles[kind];
   const accent =
     motifs.length > 1 && kind !== "wildcard"
@@ -45,7 +53,7 @@ export function TravelerIdentityBadge({
       : design.trim;
   const wideTitle = fontScale >= 1.4 || title.length > 31 || compact;
   const fontSize = compact ? 14 : design.size;
-  const animate = focused && reduceMotion === false && !screenReader;
+  const animate = focused && !reduced && !screenReader;
   const chevron = useAnimatedStyle(() => ({
     transform: [
       {

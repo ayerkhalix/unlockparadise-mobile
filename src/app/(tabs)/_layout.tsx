@@ -7,10 +7,12 @@ import { ProfileAvatar } from "@/features/profile/avatar";
 import { useBucketlistFlight } from "@/features/saved/bucketlist-flight";
 import { radius, useAppTheme } from "@/theme";
 
+export const unstable_settings = { anchor: "(map)" };
+
 const tabs = [
-  { name: "(map)", title: "Map", icon: "compass" },
   { name: "destinations", title: "Browse", icon: "photos" },
   { name: "trips", title: "Itineraries", icon: "trips" },
+  { name: "(map)", title: "Map", icon: "compass" },
   { name: "saved", title: "Bucketlist", icon: "bucket" },
   { name: "profile", title: "Profile", icon: "avatar" },
 ] satisfies {
@@ -37,6 +39,7 @@ export default function TabsLayout() {
   return (
     <>
       <Tabs
+        backBehavior="initialRoute"
         screenOptions={{
           headerShown: false,
           animation: "none",
@@ -52,6 +55,7 @@ export default function TabsLayout() {
             backgroundColor: colors.surface,
             borderTopColor: colors.line,
             borderTopWidth: StyleSheet.hairlineWidth,
+            overflow: "visible",
           },
           tabBarIconStyle: { width: 42, height: 28 },
         }}
@@ -104,7 +108,23 @@ export default function TabsLayout() {
                     backgroundColor: focused ? colors.raised : "transparent",
                   }}
                 >
-                  {icon === "avatar" ? (
+                  {icon === "compass" ? (
+                    <View
+                      style={{
+                        width: 48,
+                        height: 48,
+                        marginTop: -10,
+                        borderWidth: 3,
+                        borderColor: colors.surface,
+                        backgroundColor: colors.action,
+                        borderRadius: radius.pill,
+                        alignItems: "center",
+                        justifyContent: "center",
+                      }}
+                    >
+                      <Icon name="compass" size={25} color={colors.onAction} />
+                    </View>
+                  ) : icon === "avatar" ? (
                     <ProfileAvatar size={25} />
                   ) : icon === "bucket" ? (
                     <View ref={target} collapsable={false}>

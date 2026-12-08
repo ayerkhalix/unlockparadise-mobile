@@ -1,0 +1,981 @@
+{
+  "/about/": {
+    "title": "About",
+    "introduction": "I created unlockparadise.ph with one simple goal: to make discovering incredible destinations easy.",
+    "blocks": [
+      {
+        "kind": "photo",
+        "source": "/_next/image?url=%2Foriginal%2Fwp-content%2Fuploads%2F2026%2F07%2FIMG_3294-scaled.jpg&w=1920&q=75",
+        "label": "Leon sitting on the outrigger of a traditional bangka, looking out across calm turquoise water toward a distant island"
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Planning a trip shouldn’t mean jumping between websites, social media, blogs, and maps. I wanted to make explorers’ lives easier by putting everything you need in one place."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "So I took matters into my own hands. I traveled across Palawan—from beaches, waterfalls, rivers, and islands to mountain hikes—to bring you destinations you may never have found on your own. The goal is to show you where to go and how to get there without complicating things with unnecessary details."
+          }
+        ]
+      },
+      {
+        "kind": "photo",
+        "source": "/_next/image?url=%2Foriginal%2Fwp-content%2Fuploads%2F2026%2F07%2FIMG_5678.jpg&w=640&q=75",
+        "label": "A lone figure walking the shoreline of an empty Palawan beach, forested mountains rising behind the bay"
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "The Mission"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "The mission is to become the trusted travel platform for explorers who want to go beyond the usual tourist destinations. Every destination profile is carefully organized to give travelers the information they need to confidently experience these places for themselves."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "The Vision"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Palawan is only the beginning."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "The long-term vision for unlockparadise.ph is to showcase the best destinations across the entire Philippines. With the support of passionate photographers, local explorers, tourism partners, and communities throughout the country, we’ll continue expanding our collection one destination at a time."
+          }
+        ]
+      },
+      {
+        "kind": "photo",
+        "source": "/_next/image?url=%2Foriginal%2Fwp-content%2Fuploads%2F2026%2F07%2FIMG_1967-scaled.jpg&w=640&q=75",
+        "label": "A bamboo raft tethered in a clear jungle river, boulders and rainforest canopy on both banks"
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "The vision is that one day, whenever someone asks, “Where should I go next?” the answer will be simple:"
+          }
+        ]
+      },
+      {
+        "kind": "coda",
+        "content": [
+          {
+            "text": "Unlock Paradise."
+          }
+        ]
+      }
+    ]
+  },
+  "/contact/": {
+    "title": "Contact Us",
+    "introduction": "Get in touch with the Unlock Paradise team.",
+    "blocks": [],
+    "contacts": [
+      {
+        "label": "Business",
+        "content": [
+          {
+            "text": "Unlock Paradise"
+          },
+          {
+            "text": "\n"
+          },
+          {
+            "text": "Registered as Unlockparadise.ph Booking Service"
+          }
+        ]
+      },
+      {
+        "label": "Email",
+        "content": [
+          {
+            "text": "support@unlockparadise.ph",
+            "href": "mailto:support@unlockparadise.ph"
+          }
+        ]
+      },
+      {
+        "label": "Phone",
+        "content": [
+          {
+            "text": "+63 977 810 0060",
+            "href": "tel:+639778100060"
+          }
+        ]
+      },
+      {
+        "label": "Address",
+        "content": [
+          {
+            "text": "National Highway, San Miguel,"
+          },
+          {
+            "text": "\n",
+            "strong": false
+          },
+          {
+            "text": "Puerto Princesa City, Palawan, Philippines"
+          }
+        ]
+      },
+      {
+        "label": "Hours",
+        "content": [
+          {
+            "text": "Monday – Saturday, 9:00 AM – 6:00 PM"
+          },
+          {
+            "text": "\n"
+          },
+          {
+            "text": "Philippine Time (GMT+8)"
+          }
+        ]
+      },
+      {
+        "label": "Facebook",
+        "content": [
+          {
+            "text": "fb.com/unlockparadise.ph",
+            "href": "https://www.facebook.com/unlockparadise.ph"
+          }
+        ]
+      }
+    ]
+  },
+  "/terms/": {
+    "title": "Terms of Service",
+    "updated": "Last updated 23 September 2026.",
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "These terms govern your use of unlockparadise.ph. By creating an account or subscribing to Explorer+, you agree to them."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Who we are"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Unlock Paradise is operated by UNLOCKPARADISE.PH BOOKING SERVICE of National Highway, San Miguel, Puerto Princesa City, Palawan. In these terms, “we” and “us” mean that business, and “you” means the person using the site."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "What the service is"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Unlock Paradise is a guide to destinations in Palawan, Philippines — many of them off the standard tour routes. We provide photographs, descriptions, travel times, access notes, and maps, plus tools for saving destinations and recording the ones you have visited."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Accounts"
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "You need an account to view full destination profiles. Accounts are for one person; do not share your login."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "You are responsible for keeping your password secure and for activity on your account."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "You must give a working email address so we can reach you about your account."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "We may suspend or close an account that breaks these terms."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Membership tiers"
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Guest",
+            "strong": true
+          },
+          {
+            "text": " — no account. You can browse destination listings."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Explorer",
+            "strong": true
+          },
+          {
+            "text": " — free. Adds full destination profiles, a membership profile, and the ability to rate and review destinations."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Explorer+",
+            "strong": true
+          },
+          {
+            "text": " — ₱39 per month. Adds premium destinations, your bucketlist, and your travel portfolio."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "We may change what each tier includes. If a change removes something material from a paid tier, we will tell Explorer+ members by email before it takes effect."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Billing"
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Explorer+ costs ₱39 per month."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "It renews automatically each month until you cancel."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Payments are processed by PayMongo, a licensed payment provider. We do not store your card or bank details."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "If we change the price, we will give Explorer+ members at least 30 days’ notice by email. The new price applies from your next renewal after that notice."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Cancellation"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "You can cancel Explorer+ at any time from your account. Access continues to the end of the period you have already paid for, then your account reverts to the free Explorer tier. Partial months are not refunded. Full detail is in the "
+          },
+          {
+            "text": "Refund & Cancellation Policy",
+            "href": "/refunds/"
+          },
+          {
+            "text": "."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Reviews and content you submit"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "You keep ownership of the ratings, reviews, and photographs you submit. By submitting them you give us a non-exclusive, royalty-free licence to display, store, and reproduce that content on Unlock Paradise and in material promoting it. Your profile photo is licensed for display on Unlock Paradise only — we do not use it in promotional material."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Submit only content that is yours to submit. Do not post reviews of places you have not been to, reviews written in exchange for payment, or anything unlawful, abusive, or misleading. The same applies to your profile photo: upload only an image you have the right to use, and nothing obscene, hateful, or impersonating another person. We may remove any content, including a profile photo, that breaks these rules."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Acceptable use"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Do not scrape, bulk-download, or republish our destination data. Do not attempt to bypass membership gating, interfere with the site’s operation, or access other users’ accounts."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Accuracy and travel risk"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Destination information is provided in good faith and checked as best we can, but conditions in Palawan change — roads wash out, access permissions change, tides and weather vary, and travel times depend on your vehicle and the season. Information on this site is a starting point, not a guarantee."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "You travel at your own risk.",
+            "strong": true
+          },
+          {
+            "text": " Many of the destinations we describe are remote and unsupervised. Assess conditions yourself, use local guides where appropriate, and do not rely solely on this site for decisions about your safety."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Liability"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "To the extent permitted by law, our total liability to you arising from your use of Unlock Paradise is limited to the amount you paid us in the twelve months before the claim. We are not liable for injury, loss, or damage arising from travel to any destination described on this site."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Nothing in these terms limits liability that cannot lawfully be limited."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Governing law"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "These terms are governed by the laws of the Republic of the Philippines, and disputes are subject to the courts of Puerto Princesa City, Palawan."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Changes to these terms"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "We may update these terms. The date at the top of this page shows when they last changed. If a change materially affects paying members, we will email them before it takes effect."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Contact"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Questions about these terms go to support@unlockparadise.ph."
+          }
+        ]
+      }
+    ]
+  },
+  "/privacy-policy/": {
+    "title": "Privacy Policy",
+    "updated": "Last updated 23 September 2026.",
+    "blocks": [
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "This policy explains what Unlock Paradise collects when you use this website, why we collect it, and what you can ask us to do with it."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Who we are"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Unlock Paradise is a guide to hidden destinations in Palawan, Philippines, operated by UNLOCKPARADISE.PH BOOKING SERVICE of National Highway, San Miguel, Puerto Princesa City, Palawan. Our website address is https://unlockparadise.ph. You can reach us at support@unlockparadise.ph."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "What we collect"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "You can browse destination listings without an account. If you create one, we collect and store:"
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Your email address, used to sign you in and to contact you about your account."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Your display name, which appears on any review you post. If you do not set one, we show the part of your email address before the @ symbol."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Your profile photo, if you upload one. We resize it to a 192×192 square and keep only that version — the original file, and the camera metadata it carries such as GPS location, are discarded on upload. "
+          },
+          {
+            "text": "Your photo is public:",
+            "strong": true
+          },
+          {
+            "text": " it appears next to any review you post, where visitors who are not signed in can see it. You can remove or replace it at any time from your account page, and the file is deleted from our server, not merely hidden. We may also remove a photo that breaks our Terms. If you do not upload one, we assign you one of eight preset illustrations."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Your bucketlist and portfolio — the destinations you save and the ones you mark as visited."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Any rating or review you submit, together with the date you submitted it."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Standard web server logs, including IP address and browser type, kept by our host for security and troubleshooting."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "You do not need an account to send us a message. When you use our contact form we store your name, your email address, the reason you picked from the list, and the message itself, along with the browser and device you sent it from. We keep it so we can reply to you and have a record of what was asked. Ask us at support@unlockparadise.ph and we will delete it."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "What we do not collect"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "We never see or store your card number, bank details, or any other payment credentials. When paid membership becomes available, payments are handled entirely by our payment processor, and only the result of a payment — whether it succeeded, and when your membership runs to — is returned to this site."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "We do not sell your data. We do not share it with advertisers."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Cookies"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "We use cookies set by WordPress to keep you signed in and to remember your session. We do not use advertising or cross-site tracking cookies. Clearing your cookies will sign you out."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Services we rely on"
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "PayMongo",
+            "strong": true
+          },
+          {
+            "text": " — a licensed payment provider processes membership payments. Payment details you enter go to the provider, not to us."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Mapbox",
+            "strong": true
+          },
+          {
+            "text": " — renders the maps on this site. Loading a map sends a request to Mapbox from your browser."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "jsDelivr",
+            "strong": true
+          },
+          {
+            "text": " — a content delivery network that serves part of the code behind our photo galleries. Opening a destination page sends a request to jsDelivr from your browser."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Hostinger",
+            "strong": true
+          },
+          {
+            "text": " — hosts this website and its database."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Your rights"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "You can ask us to give you a copy of the data held on your account, correct anything that is wrong, or delete your account and its data. Write to support@unlockparadise.ph from the address on your account and we will action it."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Deleting your account removes your profile, bucketlist, and portfolio. Reviews you have posted may be retained without your name attached, so that the ratings other travellers rely on stay accurate."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "How long we keep it"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Account data is kept for as long as your account is open. If you ask us to delete it, we do so within 30 days. Server logs are rotated by our host on their own schedule."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Changes to this policy"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "If we change this policy we will update the date at the top of this page. If a change materially affects how we handle your data, we will email account holders."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Contact"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Questions about this policy go to support@unlockparadise.ph."
+          }
+        ]
+      }
+    ]
+  },
+  "/refunds/": {
+    "title": "Refund & Cancellation Policy",
+    "updated": "Last updated 28 July 2026.",
+    "blocks": [
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "In short"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Explorer+ is a monthly subscription. "
+          },
+          {
+            "text": "You can cancel at any time.",
+            "strong": true
+          },
+          {
+            "text": " When you cancel, your access continues to the end of the month you have already paid for, and you are not billed again. Partial months are not refunded."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "How to cancel"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Cancel from your account page. Cancellation takes effect at the end of your current billing period — you do not lose access immediately, and there is nothing else you need to do."
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "If you cannot reach your account for any reason, email support@unlockparadise.ph from the address on your account and we will cancel it for you."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "What happens after you cancel"
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Your account stays open and reverts to the free Explorer tier."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Premium destinations, your bucketlist, and your portfolio lock."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Your saved data is not deleted.",
+            "strong": true
+          },
+          {
+            "text": " Your bucketlist and portfolio are kept, and they come back if you resubscribe."
+          }
+        ]
+      },
+      {
+        "kind": "bullet",
+        "content": [
+          {
+            "text": "Reviews you have written stay published."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Refunds"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Explorer+ is a digital subscription billed monthly at ₱39. Because access is granted immediately and in full for the month you pay for, "
+          },
+          {
+            "text": "we do not refund partial months",
+            "strong": true
+          },
+          {
+            "text": ". Cancelling stops the next payment; it does not refund the current one."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Billing errors"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "If you were charged in error — billed after cancelling, charged twice for the same month, or charged an amount other than ₱39 — email support@unlockparadise.ph with the date and amount. We will investigate and refund any charge that should not have been taken. We aim to respond within 5 business days."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Failed payments"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "If a monthly renewal fails — an expired card, insufficient funds — we will let you know by email so you can update your details. If the payment is not completed, Explorer+ access ends when the period you last paid for runs out, and your account reverts to the free Explorer tier. Nothing is deleted."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Price changes"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "If we change the price of Explorer+ we will give you at least 30 days’ notice by email. The new price applies from your next renewal after that notice, and you can cancel before it takes effect."
+          }
+        ]
+      },
+      {
+        "kind": "heading",
+        "content": [
+          {
+            "text": "Contact"
+          }
+        ]
+      },
+      {
+        "kind": "paragraph",
+        "content": [
+          {
+            "text": "Anything about billing, cancellations, or refunds: support@unlockparadise.ph. See also our "
+          },
+          {
+            "text": "Terms of Service",
+            "href": "/terms/"
+          },
+          {
+            "text": "."
+          }
+        ]
+      }
+    ]
+  }
+}

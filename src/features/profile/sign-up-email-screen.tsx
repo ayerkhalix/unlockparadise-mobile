@@ -5,7 +5,7 @@ import {
   type ComponentRef,
   type Ref,
 } from "react";
-import { router } from "expo-router";
+import { router, useLocalSearchParams } from "expo-router";
 import {
   Keyboard,
   Pressable,
@@ -25,7 +25,10 @@ import { api } from "@/lib/query/provider";
 import { palette, radius, spacing, useAppTheme } from "@/theme";
 import { PhotoAccountForm } from "./photo-account-form";
 import { SignInProviders } from "./sign-in-providers";
-import { WebsiteAction } from "./website-action";
+import {
+  WebsiteDocumentModal,
+  type WebsiteDocumentPath,
+} from "./website-document";
 
 const colors = palette.dark;
 const registration = z
@@ -105,11 +108,13 @@ function RegistrationField({
 }
 
 export function SignUpEmailScreen() {
+  const { plan } = useLocalSearchParams<{ plan?: string }>();
   const { typography } = useAppTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [terms, setTerms] = useState(false);
+  const [policy, setPolicy] = useState<WebsiteDocumentPath>();
   const [busy, setBusy] = useState(false);
   const [message, setMessage] = useState("");
   const [confirmationAddress, setConfirmationAddress] = useState<string>();
@@ -121,6 +126,11 @@ export function SignUpEmailScreen() {
   function goBack() {
     if (router.canGoBack()) router.back();
     else router.replace("/sign-up");
+  }
+
+  function openPolicy(path: WebsiteDocumentPath) {
+    Keyboard.dismiss();
+    setPolicy(path);
   }
 
   async function createAccount() {
@@ -165,13 +175,17 @@ export function SignUpEmailScreen() {
   }
 
   return (
-    <PhotoAccountForm onBack={goBack}>
+    <PhotoAccountForm onBack={goBack} compact>
       <EditorialTitle
         size="display"
         accessibilityRole="header"
         color={colors.text}
       >
-        {confirmationAddress ? "Check your email" : "Create your account"}
+        {confirmationAddress
+          ? "Check your email"
+          : plan
+            ? "Create your Explorer+ account"
+            : "Create your Explorer account"}
       </EditorialTitle>
       {confirmationAddress ? (
         <>
@@ -189,11 +203,18 @@ export function SignUpEmailScreen() {
           <Action
             label="Go to sign in"
             tone="photo"
-            onPress={() => router.dismissTo("/sign-in-email")}
+            onPress={() =>
+              router.dismissTo({ pathname: "/sign-in-email", params: { plan } })
+            }
           />
         </>
       ) : (
         <>
+          {!!plan && (
+            <Text style={{ ...typography.body, color: colors.muted }}>
+              Verify your account to continue with your selected Explorer+ pass.
+            </Text>
+          )}
           <RegistrationField
             label="Email"
             value={email}
@@ -229,37 +250,89 @@ export function SignUpEmailScreen() {
             editable={!busy}
             secret
           />
-          <Pressable
-            accessibilityRole="checkbox"
-            accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
-            accessibilityState={{ checked: terms, disabled: busy }}
-            disabled={busy}
-            onPress={() => setTerms((current) => !current)}
+          <View
             style={{
               flexDirection: "row",
               alignItems: "center",
-              gap: spacing.sm,
-              minHeight: 48,
+              gap: spacing.xs,
             }}
           >
+            <Pressable
+              accessibilityRole="checkbox"
+              accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
+              accessibilityState={{ checked: terms, disabled: busy }}
+              disabled={busy}
+              onPress={() => setTerms((current) => !current)}
+              style={{ minWidth: 44, minHeight: 48, justifyContent: "center" }}
+            >
+              <View
+                style={{
+                  width: 24,
+                  height: 24,
+                  borderWidth: 1,
+                  borderRadius: 6,
+                  borderColor: terms ? colors.action : colors.muted,
+                  backgroundColor: terms ? colors.action : colors.surface,
+                  alignItems: "center",
+                  justifyContent: "center",
+                }}
+              >
+                {terms && (
+                  <Icon name="check" size={16} color={colors.onAction} />
+                )}
+              </View>
+            </Pressable>
             <View
               style={{
-                width: 24,
-                height: 24,
-                borderWidth: 1,
-                borderRadius: 6,
-                borderColor: terms ? colors.action : colors.muted,
-                backgroundColor: terms ? colors.action : colors.surface,
+                flex: 1,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                columnGap: 4,
                 alignItems: "center",
-                justifyContent: "center",
               }}
             >
-              {terms && <Icon name="check" size={16} color={colors.onAction} />}
+              <Text style={{ ...typography.label, color: colors.text }}>
+                I agree to the
+              </Text>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Terms of Service"
+                onPress={() => openPolicy("/terms/")}
+                hitSlop={{ top: 3, bottom: 3 }}
+                style={{ minHeight: 24, justifyContent: "center" }}
+              >
+                <Text
+                  style={{
+                    ...typography.label,
+                    color: colors.action,
+                    textDecorationLine: "underline",
+                  }}
+                >
+                  Terms of Service
+                </Text>
+              </Pressable>
+              <Text style={{ ...typography.label, color: colors.text }}>
+                and
+              </Text>
+              <Pressable
+                accessibilityRole="link"
+                accessibilityLabel="Privacy Policy"
+                onPress={() => openPolicy("/privacy-policy/")}
+                hitSlop={{ top: 3, bottom: 3 }}
+                style={{ minHeight: 24, justifyContent: "center" }}
+              >
+                <Text
+                  style={{
+                    ...typography.label,
+                    color: colors.action,
+                    textDecorationLine: "underline",
+                  }}
+                >
+                  Privacy Policy
+                </Text>
+              </Pressable>
             </View>
-            <Text style={{ ...typography.label, color: colors.text, flex: 1 }}>
-              I agree to the Terms of Service and Privacy Policy.
-            </Text>
-          </Pressable>
+          </View>
           {!!message && (
             <Text
               accessibilityRole="alert"
@@ -269,37 +342,34 @@ export function SignUpEmailScreen() {
             </Text>
           )}
           <Action
-            label="Create account"
+            label={
+              plan ? "Create Explorer+ account" : "Create Explorer account"
+            }
+            disabled={!terms}
             tone="photo"
             busy={busy}
             onPress={() => void createAccount()}
           />
           <SignInProviders
             overPhoto
-            disabled={busy}
+            disabled={busy || !terms}
             onGoogle={
               nativeGoogleEnabled
                 ? () =>
                     router.replace({
                       pathname: "/sign-in-email",
-                      params: { provider: "google" },
+                      params: { provider: "google", plan },
                     })
                 : undefined
             }
           />
-          <View style={{ gap: spacing.xs }}>
-            <WebsiteAction
-              label="Terms of Service"
-              destination="/terms/"
-              tone="photo"
-            />
-            <WebsiteAction
-              label="Privacy Policy"
-              destination="/privacy-policy/"
-              tone="photo"
-            />
-          </View>
         </>
+      )}
+      {policy && (
+        <WebsiteDocumentModal
+          path={policy}
+          onClose={() => setPolicy(undefined)}
+        />
       )}
     </PhotoAccountForm>
   );

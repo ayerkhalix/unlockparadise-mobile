@@ -1,4 +1,9 @@
-import { emptyWelcome, readWelcome, type WelcomeRecord } from "./intent";
+import {
+  emptyWelcome,
+  lastWelcomeSlide,
+  readWelcome,
+  type WelcomeRecord,
+} from "./intent";
 
 export type TutorialStorage = {
   getItem(key: string): Promise<string | null>;
@@ -14,7 +19,7 @@ export function nextWelcome(
   const { slide } = record;
   if (action === "skip" || (action === "previous" && slide === 0))
     return { version: 1, state: "skipped", slide };
-  if (action === "continue" && slide === 2)
+  if (action === "continue" && slide === lastWelcomeSlide)
     return { version: 1, state: "completed", slide };
   return {
     version: 1,

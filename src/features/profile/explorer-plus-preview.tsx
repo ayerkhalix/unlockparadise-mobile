@@ -178,12 +178,13 @@ export function ExplorerPlusPreview({
   const { width, fontScale } = useWindowDimensions();
   const router = useRouter();
   const wideActions = width >= 365 && fontScale <= 1.17;
-  const viewPlans = () => router.push("/membership-details");
+  const viewPlans = () =>
+    router.push(guest ? "/sign-up" : "/membership-details");
   if (feature === "collections") {
     return (
       <Pressable
         accessibilityRole="button"
-        accessibilityLabel="Bucketlist and Portfolio, view Explorer+ plans"
+        accessibilityLabel="Explore Bucketlist and Portfolio"
         onPress={viewPlans}
         style={({ pressed }) => [
           styles.example,
@@ -258,18 +259,11 @@ export function ExplorerPlusPreview({
         }}
       >
         <Action
-          label="View Explorer+ plans"
+          label={guest ? "Register for Explorer+" : "Explore Explorer+"}
           trailingIcon="arrow"
           style={{ flex: wideActions ? 1 : undefined }}
           onPress={viewPlans}
         />
-        {guest && (
-          <Action
-            label="Sign in"
-            variant="quiet"
-            onPress={() => router.push("/sign-in")}
-          />
-        )}
       </View>
     </View>
   );

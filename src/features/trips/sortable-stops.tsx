@@ -1,7 +1,8 @@
 import { useCallback, type ReactNode } from "react";
-import { Platform, Pressable, ScrollView, View } from "react-native";
+import { Platform, ScrollView, View } from "react-native";
 import {
   GestureDetector,
+  Pressable,
   useNativeGesture,
   usePanGesture,
   type NativeGesture,
@@ -10,6 +11,7 @@ import Animated, {
   ReduceMotion,
   measure,
   scrollTo,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedStyle,
   useDerivedValue,
@@ -234,7 +236,7 @@ function SortableStops({
     scheduleOnRN(commit, source, target);
   }
 
-  useFrameCallback(
+  const edgeScroll = useFrameCallback(
     useCallback(
       ({ timeSincePreviousFrame }) => {
         "worklet";
@@ -262,6 +264,19 @@ function SortableStops({
       },
       [held, limit, pointer, position, scrollRef, scrollY, viewport],
     ),
+    false,
+  );
+  const setEdgeScroll = useCallback(
+    (active: boolean) => {
+      edgeScroll.setActive(active);
+    },
+    [edgeScroll],
+  );
+  useAnimatedReaction(
+    () => supportsEdgeScroll && held.get(),
+    (active, previous) => {
+      if (active !== previous) scheduleOnRN(setEdgeScroll, active);
+    },
   );
 
   return (

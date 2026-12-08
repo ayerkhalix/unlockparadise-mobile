@@ -2,16 +2,22 @@ import { useEffect, useRef, useState, type ReactNode } from "react";
 import Storage from "./settings-storage";
 import * as SplashScreen from "expo-splash-screen";
 import { usePathname } from "expo-router";
-import { Linking, Platform } from "react-native";
-import { lastTabKey, restoreTab, type PersistentTab } from "./last-tab";
+import { Platform } from "react-native";
+import {
+  readMapCatalogCache,
+  type CachedMapCatalog,
+} from "@/lib/query/map-catalog-cache";
 import { classifyLink } from "./intent";
 import { readBounded } from "./welcome-state";
 import { welcomeStore } from "./welcome-store";
 
+// The JS overlay already paints the same artwork. A second native fade
+// would cover the hinge motion while the first screen is being revealed.
+SplashScreen.setOptions({ duration: 0, fade: false });
 void SplashScreen.preventAutoHideAsync().catch(() => {});
 type Settings = {
   appearance: "system" | "light" | "dark";
-  lastTab?: PersistentTab;
+  mapCatalog?: CachedMapCatalog;
 };
 export function StartupGate({
   children,
@@ -23,21 +29,22 @@ export function StartupGate({
   const initialPath = useRef(path);
   useEffect(() => {
     let active = true;
-    if (classifyLink(initialPath.current).kind !== "map") welcomeStore.defer();
-    const restore = Platform.OS !== "web" && initialPath.current === "/";
+    const opensMap = classifyLink(initialPath.current).kind === "map";
+    if (!opensMap) welcomeStore.defer();
     void Promise.all([
       welcomeStore.load(),
       readBounded(() => Storage.getItem("upd.appearance"), 1200),
-      restore ? readBounded(() => Storage.getItem(lastTabKey), 550) : null,
-      restore ? readBounded(() => Linking.getInitialURL(), 550) : null,
-    ]).then(([, appearance, lastTab, url]) => {
+      opensMap && Platform.OS !== "web"
+        ? readBounded(readMapCatalogCache, 200)
+        : undefined,
+    ]).then(([, appearance, mapCatalog]) => {
       if (active)
         setSettings({
           appearance:
             appearance === "dark" || appearance === "light"
               ? appearance
               : "system",
-          lastTab: restoreTab(initialPath.current, Boolean(url), lastTab),
+          mapCatalog,
         });
     });
     return () => {

@@ -21,7 +21,9 @@ export function ProfileCollection({
   const { typography } = useAppTheme();
   if (!item.place) return null;
   const place = item.place;
-  const photoHeight = Math.min(150, Math.max(96, width / 2.8));
+  const photoHeight = Math.round(
+    Math.min(150, Math.max(96, width / 2.8)) * 1.2,
+  );
   return (
     <View style={{ width, borderRadius: radius.card, overflow: "hidden" }}>
       <Pressable

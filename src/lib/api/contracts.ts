@@ -25,6 +25,19 @@ export const mapMetadataSchema = z.object({
     z.string(),
     z.record(z.string(), z.number().int().nonnegative()),
   ),
+  areaCategoryDisplay: z
+    .record(
+      z.string(),
+      z.record(
+        z.string(),
+        z.object({
+          visible: z.boolean(),
+          image: z.string().optional(),
+          imageAspectRatio: z.number().positive().optional(),
+        }),
+      ),
+    )
+    .optional(),
   categoryCounts: z
     .record(z.string(), z.number().int().nonnegative())
     .optional(),
@@ -33,3 +46,19 @@ export const mapMetadataSchema = z.object({
     .optional(),
 });
 export type MapMetadata = z.infer<typeof mapMetadataSchema>;
+
+export function categoriesForArea(data?: MapMetadata, area?: string) {
+  const rules = area ? data?.areaCategoryDisplay?.[area] : undefined;
+  return (data?.categories ?? []).flatMap((category) => {
+    const rule = rules?.[category.slug];
+    if (rule?.visible === false) return [];
+    if (!rule?.image) return [category];
+    return [
+      {
+        ...category,
+        image: rule.image,
+        imageAspectRatio: rule.imageAspectRatio,
+      },
+    ];
+  });
+}

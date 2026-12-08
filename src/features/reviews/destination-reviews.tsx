@@ -1,6 +1,8 @@
 import { useEffect, useRef, useState } from "react";
 import {
   Modal,
+  KeyboardAvoidingView,
+  Platform,
   Pressable,
   ScrollView,
   Text,
@@ -32,6 +34,7 @@ import {
   reviewRating,
   type Review,
 } from "@/lib/api/reviews";
+import { readCultureTitle } from "@/lib/culture-title";
 import { travelerBadgeTitle } from "@/lib/api/traveler";
 import { authStorage, getAccessToken, supabase } from "@/lib/auth/supabase";
 import { guideText } from "@/lib/media/guide-text";
@@ -71,6 +74,7 @@ function ReviewCard({
 }) {
   const { colors, typography } = useAppTheme();
   const [failed, setFailed] = useState(false);
+  const { identity } = useAccount();
   const name = review.author_name.trim() || "Explorer";
   const body = guideText(review.body);
   const initials = name
@@ -81,7 +85,11 @@ function ReviewCard({
     .toUpperCase();
   const traveler =
     review.traveler_identity?.review_id === review.id
-      ? travelerBadgeTitle(review.traveler_identity.archetype)
+      ? travelerBadgeTitle(review.traveler_identity.archetype)?.replace(
+          "Man/Woman of Culture",
+          readCultureTitle(own ? identity?.cultureTitle : undefined) ??
+            "Culture Explorer",
+        )
       : null;
   return (
     <View
@@ -620,88 +628,92 @@ export function DestinationReviewFeed({
             if (!busy) setReport(undefined);
           }}
         >
-          <ScrollView
-            style={{ backgroundColor: colors.surface }}
-            automaticallyAdjustKeyboardInsets
-            keyboardShouldPersistTaps="handled"
-            contentContainerStyle={{
-              padding: spacing.page,
-              paddingTop: Math.max(top, spacing.page),
-              paddingBottom: Math.max(bottom, spacing.page),
-              gap: spacing.md,
-            }}
+          <KeyboardAvoidingView
+            style={{ flex: 1, backgroundColor: colors.surface }}
+            behavior={Platform.OS === "ios" ? "padding" : "height"}
           >
-            <EditorialTitle accessibilityRole="header" size="title">
-              Report review
-            </EditorialTitle>
-            <Text style={{ ...typography.body, color: colors.muted }}>
-              Tell Unlock Paradise support what needs attention. Support may
-              reply to your account email.
-            </Text>
-            <TextInput
-              accessibilityLabel="Report reason"
-              placeholder="Reason for reporting"
-              placeholderTextColor={colors.muted}
-              multiline
-              maxLength={1000}
-              value={reason}
-              onChangeText={setReason}
-              editable={!busy}
-              style={{
-                ...typography.body,
-                color: colors.text,
-                backgroundColor: colors.background,
-                padding: spacing.md,
-                borderRadius: radius.control,
-                minHeight: 128,
-                textAlignVertical: "top",
+            <ScrollView
+              keyboardDismissMode="on-drag"
+              keyboardShouldPersistTaps="handled"
+              contentContainerStyle={{
+                padding: spacing.page,
+                paddingTop: Math.max(top, spacing.page),
+                paddingBottom: Math.max(bottom, spacing.page),
+                gap: spacing.md,
               }}
-            />
-            {!!error && (
-              <Text accessibilityRole="alert" style={feedback}>
-                {error}
-              </Text>
-            )}
-            {!identity?.email && (
+            >
+              <EditorialTitle accessibilityRole="header" size="title">
+                Report review
+              </EditorialTitle>
               <Text style={{ ...typography.body, color: colors.muted }}>
-                An account email is needed to send this report.
+                Tell Unlock Paradise support what needs attention. Support may
+                reply to your account email.
               </Text>
-            )}
-            <Action
-              label="Send report"
-              disabled={!reason.trim() || !identity?.email}
-              busy={!!busy}
-              onPress={() => {
-                const email = identity?.email;
-                if (!email) return;
-                void run(
-                  report.id,
-                  async (signal) => {
-                    await reportReview(
-                      api,
-                      owner,
-                      profile?.data.display_name ?? "Explorer",
-                      email,
-                      report.id,
-                      reason,
-                      signal,
-                    );
-                    if (!signal.aborted) setReport(undefined);
-                  },
-                  "Report received by support.",
-                );
-              }}
-            />
-            <Action
-              label="Cancel"
-              variant="quiet"
-              disabled={!!busy}
-              onPress={() => {
-                setReport(undefined);
-                setError("");
-              }}
-            />
-          </ScrollView>
+              <TextInput
+                accessibilityLabel="Report reason"
+                placeholder="Reason for reporting"
+                placeholderTextColor={colors.muted}
+                multiline
+                maxLength={1000}
+                value={reason}
+                onChangeText={setReason}
+                editable={!busy}
+                style={{
+                  ...typography.body,
+                  color: colors.text,
+                  backgroundColor: colors.background,
+                  padding: spacing.md,
+                  borderRadius: radius.control,
+                  minHeight: 128,
+                  textAlignVertical: "top",
+                }}
+              />
+              {!!error && (
+                <Text accessibilityRole="alert" style={feedback}>
+                  {error}
+                </Text>
+              )}
+              {!identity?.email && (
+                <Text style={{ ...typography.body, color: colors.muted }}>
+                  An account email is needed to send this report.
+                </Text>
+              )}
+              <Action
+                label="Send report"
+                disabled={!reason.trim() || !identity?.email}
+                busy={!!busy}
+                onPress={() => {
+                  const email = identity?.email;
+                  if (!email) return;
+                  void run(
+                    report.id,
+                    async (signal) => {
+                      await reportReview(
+                        api,
+                        owner,
+                        profile?.data.display_name ?? "Explorer",
+                        email,
+                        report.id,
+                        reason,
+                        signal,
+                      );
+                      if (!signal.aborted) setReport(undefined);
+                    },
+                    "Report received by support.",
+                  );
+                }}
+              />
+              <Action
+                label="Cancel"
+                variant="quiet"
+                disabled={!!busy}
+                onPress={() => {
+                  setReport(undefined);
+                  setError("");
+                }}
+              />
+            </ScrollView>
+          </KeyboardAvoidingView>
         </Modal>
       )}
     </Animated.View>

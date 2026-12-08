@@ -2,20 +2,27 @@ import { useCallback, useRef, useState, type ReactNode } from "react";
 import {
   FlatList,
   Platform,
-  Pressable,
+  StyleSheet,
   Text,
   View,
   type FlatListProps,
 } from "react-native";
+import { Pressable } from "react-native-gesture-handler";
 import { useReducedMotion } from "react-native-reanimated";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon, type IconName } from "@/components/icon";
 import { ProtectedPhoto, PublicPhoto } from "@/components/public-photo";
 import { mediaPhotos, publicPhotos, type PlaceSummary } from "@/lib/api/places";
 import { guideText } from "@/lib/media/guide-text";
+import { legDuration } from "./journey";
+import { ExplorerPlusBadge } from "@/components/explorer-plus-badge";
 import { transportIcon } from "./travel-icons";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
-import { galleryPhotoId, useGalleryMedia } from "./gallery-media";
+import {
+  galleryPhotoId,
+  useGalleryMedia,
+  usePublicGalleryPreload,
+} from "./gallery-media";
 
 const viewabilityConfig = { itemVisiblePercentThreshold: 60 };
 
@@ -59,12 +66,13 @@ export function PlaceCard({
     ? authorizedPhotos
     : publicPhotos(place);
   const Photo = authorizedPhotos.length ? ProtectedPhoto : PublicPhoto;
-  const prepared = useGalleryMedia(
+  const preparePrivateGallery = preloadGallery && authorizedPhotos.length > 0;
+  usePublicGalleryPreload(
     photos,
     width,
-    false,
-    preloadGallery && authorizedPhotos.length > 0,
+    preloadGallery && !restricted && !authorizedPhotos.length,
   );
+  const prepared = useGalleryMedia(photos, width, false, preparePrivateGallery);
   const photoIndex = Math.min(page, Math.max(0, photos.length - 1));
   const firstSource = photos[0]?.source;
   const hasDisplayed = firstSource != null && displayedCover === firstSource;
@@ -104,7 +112,7 @@ export function PlaceCard({
         backgroundColor: colors.raised,
       })}
     >
-      {(preloadGallery ||
+      {(preparePrivateGallery ||
         index === photoIndex ||
         (hasDisplayed && Math.abs(index - photoIndex) === 1)) && (
         <Photo
@@ -140,7 +148,7 @@ export function PlaceCard({
       text:
         place.travel_minutes == null
           ? ""
-          : `${place.travel_minutes} min travel`,
+          : `${legDuration(place.travel_minutes)} travel`,
     },
     ...place.accessibility.map((text) => ({ icon: transportIcon(text), text })),
   ] satisfies { icon: IconName; text: string }[];
@@ -168,8 +176,8 @@ export function PlaceCard({
             })}
             initialScrollIndex={photoIndex}
             initialNumToRender={1}
-            windowSize={preloadGallery ? photos.length * 2 + 1 : 3}
-            maxToRenderPerBatch={preloadGallery ? photos.length : 2}
+            windowSize={preparePrivateGallery ? photos.length * 2 + 1 : 3}
+            maxToRenderPerBatch={preparePrivateGallery ? photos.length : 2}
             onScrollBeginDrag={onGalleryIntent}
             horizontal
             pagingEnabled
@@ -256,13 +264,15 @@ export function PlaceCard({
                 gap: spacing.xs,
               }}
             >
-              {restricted && <Icon name="lock" color={colors.gold} size={19} />}
-              <EditorialTitle
-                size={compact ? "card" : "section"}
-                style={{ flexShrink: 1 }}
-              >
-                {title}
-              </EditorialTitle>
+              {restricted && <ExplorerPlusBadge />}
+              {!restricted && (
+                <EditorialTitle
+                  size={compact ? "card" : "section"}
+                  style={{ flexShrink: 1 }}
+                >
+                  {title}
+                </EditorialTitle>
+              )}
             </View>
           </View>
           {restricted ? (
@@ -310,7 +320,9 @@ export function PlaceCard({
               .filter(({ text }) => text)
               .map(({ icon, text }) => (
                 <View
-                  key={icon}
+                  key={text}
+                  accessible
+                  accessibilityLabel={text}
                   style={{
                     flexDirection: "row",
                     alignItems: "center",
@@ -319,27 +331,40 @@ export function PlaceCard({
                   }}
                 >
                   <Icon name={icon} size={16} color={colors.muted} />
-                  <Text
-                    style={{
-                      ...typography.caption,
-                      ...(compact
-                        ? {
-                            fontFamily: typography.label.fontFamily,
-                            fontWeight: typography.label.fontWeight,
-                          }
-                        : undefined),
-                      color: colors.muted,
-                      flexShrink: 1,
-                    }}
-                  >
-                    {text}
-                  </Text>
+                  {icon === "clock" && (
+                    <Text
+                      style={{
+                        ...typography.caption,
+                        ...(compact
+                          ? {
+                              fontFamily: typography.label.fontFamily,
+                              fontWeight: typography.label.fontWeight,
+                            }
+                          : undefined),
+                        color: colors.muted,
+                        flexShrink: 1,
+                      }}
+                    >
+                      {text}
+                    </Text>
+                  )}
                 </View>
               ))}
           </View>
         )}
         {actions}
       </View>
+      <View
+        pointerEvents="none"
+        style={[
+          StyleSheet.absoluteFill,
+          {
+            borderRadius: radius.sheet,
+            borderWidth: 1,
+            borderColor: colors.line,
+          },
+        ]}
+      />
     </View>
   );
 }

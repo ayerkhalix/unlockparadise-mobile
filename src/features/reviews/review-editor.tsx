@@ -1,14 +1,14 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Keyboard,
   KeyboardAvoidingView,
   Modal,
-  Platform,
   Pressable,
   ScrollView,
   Text,
   TextInput,
   View,
+  type LayoutRectangle,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useReducedMotion } from "react-native-reanimated";
@@ -41,6 +41,8 @@ type Props = {
   onSaved: (status: Review["status"]) => void;
 };
 
+type ReviewField = "title" | "body";
+
 export function ReviewEditor({
   owner,
   place,
@@ -59,6 +61,10 @@ export function ReviewEditor({
   const [error, setError] = useState("");
   const [busy, setBusy] = useState(false);
   const active = useRef<AbortController | null>(null);
+  const form = useRef<ComponentRef<typeof ScrollView>>(null);
+  const viewport = useRef({ height: 0, offset: 0 });
+  const fieldFrames = useRef<Partial<Record<ReviewField, LayoutRectangle>>>({});
+  const focusedField = useRef<ReviewField | null>(null);
 
   useEffect(() => {
     let mounted = true;
@@ -168,6 +174,29 @@ export function ReviewEditor({
     setChanged(true);
   }
 
+  function revealFocusedField() {
+    const field = focusedField.current;
+    const frame = field && fieldFrames.current[field];
+    const { height, offset } = viewport.current;
+    if (!frame || !height) return;
+
+    const top = Math.max(0, frame.y - spacing.xs);
+    const bottom = Math.min(frame.y + frame.height + spacing.xs, top + height);
+    const nextOffset = Math.min(Math.max(offset, bottom - height), top);
+    if (nextOffset !== offset) {
+      form.current?.scrollTo({ y: nextOffset, animated: !reduceMotion });
+    }
+  }
+
+  function focusField(field: ReviewField) {
+    focusedField.current = field;
+    revealFocusedField();
+  }
+
+  function blurField(field: ReviewField) {
+    if (focusedField.current === field) focusedField.current = null;
+  }
+
   return (
     <Modal
       visible
@@ -180,12 +209,11 @@ export function ReviewEditor({
       }}
     >
       <KeyboardAvoidingView
-        behavior={Platform.OS === "ios" ? "padding" : undefined}
+        behavior="padding"
         style={{
           flex: 1,
           justifyContent: "flex-end",
-          paddingTop:
-            Platform.OS === "ios" ? insets.top + spacing.md : spacing.md,
+          paddingTop: insets.top + spacing.md,
           backgroundColor: "rgba(7, 14, 21, 0.55)",
         }}
       >
@@ -228,9 +256,18 @@ export function ReviewEditor({
             />
           </View>
           <ScrollView
+            ref={form}
             style={{ flexGrow: 0, flexShrink: 1 }}
             keyboardShouldPersistTaps="handled"
-            keyboardDismissMode="on-drag"
+            keyboardDismissMode="none"
+            onLayout={({ nativeEvent }) => {
+              viewport.current.height = nativeEvent.layout.height;
+              revealFocusedField();
+            }}
+            onScroll={({ nativeEvent }) => {
+              viewport.current.offset = nativeEvent.contentOffset.y;
+            }}
+            scrollEventThrottle={32}
             contentContainerStyle={{
               padding: spacing.page,
               paddingTop: spacing.sm,
@@ -286,6 +323,11 @@ export function ReviewEditor({
                   placeholderTextColor={colors.muted}
                   style={input}
                   value={draft.title}
+                  onLayout={({ nativeEvent }) => {
+                    fieldFrames.current.title = nativeEvent.layout;
+                  }}
+                  onFocus={() => focusField("title")}
+                  onBlur={() => blurField("title")}
                   onChangeText={(title) => change({ title })}
                   editable={!busy}
                   maxLength={80}
@@ -294,9 +336,14 @@ export function ReviewEditor({
                   accessibilityLabel="Your review"
                   placeholder="Share your experience (optional)"
                   placeholderTextColor={colors.muted}
-                  style={[input, { minHeight: 144, textAlignVertical: "top" }]}
+                  style={[input, { height: 144, textAlignVertical: "top" }]}
                   value={draft.body}
                   multiline
+                  onLayout={({ nativeEvent }) => {
+                    fieldFrames.current.body = nativeEvent.layout;
+                  }}
+                  onFocus={() => focusField("body")}
+                  onBlur={() => blurField("body")}
                   onChangeText={(body) => change({ body })}
                   editable={!busy}
                   maxLength={10000}

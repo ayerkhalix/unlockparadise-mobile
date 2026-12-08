@@ -1,14 +1,18 @@
 import { StyleSheet, Text, View } from "react-native";
+import { ExplorerPlusBadge } from "@/components/explorer-plus-badge";
 import { Icon } from "@/components/icon";
 import { radius, spacing, useAppTheme } from "@/theme";
 
 const features = [
-  ["Browse destinations", true, true],
-  ["Profile and free guides", false, true],
-  ["Rate and review destinations", false, true],
-  ["Premium destinations", false, false],
-  ["Bucketlist and Portfolio", false, false],
-  ["Itinerary planner", false, false],
+  ["Free access", true, true, false],
+  ["Browse destinations", true, true, true],
+  ["Profile and free guides", false, true, true],
+  ["Rate and review destinations", false, true, true],
+  ["Unlimited destinations", false, false, true],
+  ["Bucketlist and Portfolio", false, false, true],
+  ["Itinerary planner", false, false, true],
+  ["In-app navigation", false, false, true, true],
+  ["Travel leaderboard", false, false, true, true],
 ] as const;
 
 export function MembershipComparison({ guest = false }: { guest?: boolean }) {
@@ -30,55 +34,77 @@ export function MembershipComparison({ guest = false }: { guest?: boolean }) {
         overflow: "hidden",
       }}
     >
-      <View style={[styles.row, divider, { backgroundColor: colors.raised }]}>
+      <View
+        style={[
+          styles.row,
+          styles.header,
+          divider,
+          { backgroundColor: colors.raised },
+        ]}
+      >
         <Text
           style={{ ...typography.labelStrong, color: colors.text, flex: 1.5 }}
         >
           Feature
         </Text>
         {plans.map((plan) => (
-          <Text
-            key={plan}
-            style={{
-              ...typography.captionStrong,
-              color: plan === "Explorer+" ? colors.gold : colors.text,
-              textAlign: "center",
-              flex: 1,
-            }}
-          >
-            {plan}
-          </Text>
+          <View key={plan} style={styles.plan}>
+            {plan === "Guest" ? (
+              <Text style={{ ...typography.captionStrong, color: colors.text }}>
+                Guest
+              </Text>
+            ) : (
+              <ExplorerPlusBadge free={plan === "Explorer"} compact />
+            )}
+          </View>
         ))}
       </View>
-      {features.map(([label, publicAccess, memberAccess], index) => (
-        <View
-          key={label}
-          style={[styles.row, index < features.length - 1 && divider]}
-        >
-          <Text
-            style={{ ...typography.caption, color: colors.text, flex: 1.5 }}
+      {features.map(
+        (
+          [label, publicAccess, memberAccess, plusAccess, comingSoon],
+          index,
+        ) => (
+          <View
+            key={label}
+            style={[styles.row, index < features.length - 1 && divider]}
           >
-            {label}
-          </Text>
-          {(guest
-            ? [publicAccess, memberAccess, true]
-            : [memberAccess, true]
-          ).map((included, column) => (
-            <View
-              key={plans[column]}
-              accessible
-              accessibilityLabel={`${plans[column]}: ${included ? "included" : "unavailable"}`}
-              style={{ flex: 1, alignItems: "center" }}
+            <Text
+              style={{ ...typography.caption, color: colors.text, flex: 1.5 }}
             >
-              <Icon
-                name={included ? "check" : "subtract"}
-                size={16}
-                color={included ? colors.accent : colors.muted}
-              />
-            </View>
-          ))}
-        </View>
-      ))}
+              {label}
+            </Text>
+            {(guest
+              ? [publicAccess, memberAccess, plusAccess]
+              : [memberAccess, plusAccess]
+            ).map((included, column) => (
+              <View
+                key={plans[column]}
+                accessible
+                accessibilityLabel={`${plans[column]}: ${included ? (comingSoon ? "coming soon" : "included") : "unavailable"}`}
+                style={{ flex: 1, alignItems: "center" }}
+              >
+                {included && comingSoon ? (
+                  <Text
+                    style={{
+                      ...typography.caption,
+                      color: colors.muted,
+                      textAlign: "center",
+                    }}
+                  >
+                    Coming soon
+                  </Text>
+                ) : (
+                  <Icon
+                    name={included ? "check" : "subtract"}
+                    size={16}
+                    color={included ? colors.accent : colors.muted}
+                  />
+                )}
+              </View>
+            ))}
+          </View>
+        ),
+      )}
     </View>
   );
 }
@@ -88,7 +114,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     paddingHorizontal: spacing.md,
-    paddingVertical: spacing.sm,
+    paddingVertical: spacing.xs + 2,
     gap: spacing.xs,
+  },
+  header: { paddingVertical: spacing.sm },
+  plan: {
+    flex: 1,
+    alignItems: "center",
+    justifyContent: "center",
   },
 });

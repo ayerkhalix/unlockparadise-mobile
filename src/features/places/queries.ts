@@ -3,12 +3,22 @@ import {
   useInfiniteQuery,
   useQuery,
 } from "@tanstack/react-query";
+import { Platform } from "react-native";
 import { api, useAccount } from "@/lib/query/provider";
+import {
+  mapCatalogQueryKey,
+  writeMapCatalogCache,
+} from "@/lib/query/map-catalog-cache";
 import { ApiError } from "@/lib/api/client";
 import { mapMetadataSchema } from "@/lib/api/contracts";
 import {
+  applyDiscoveryFilters,
+  type DiscoveryFilters,
+} from "@/lib/api/discovery-filters";
+import {
   PAGE_SIZE,
   readPlacesByTravelTime,
+  filterDiscoveryPlaces,
   memberPlacesSchema,
   placesPath,
   placesSchema,
@@ -48,9 +58,15 @@ export function mapCatalogRetryInterval(error: unknown) {
 export function useMapCatalog(enabled = true, recover = false) {
   return useQuery({
     enabled,
-    queryKey: ["public", "map-metadata"],
-    queryFn: ({ signal }) =>
-      api.get("/api/v1/maps/", mapMetadataSchema, { signal }),
+    queryKey: mapCatalogQueryKey,
+    queryFn: async ({ signal }) => {
+      const catalog = await api.get("/api/v1/maps/", mapMetadataSchema, {
+        signal,
+      });
+      if (Platform.OS !== "web")
+        void writeMapCatalogCache(catalog).catch(() => {});
+      return catalog;
+    },
     refetchInterval: ({ state }) =>
       recover && !state.data ? mapCatalogRetryInterval(state.error) : false,
   });
@@ -101,9 +117,9 @@ export function useTravelTimePlaces(
   expected?: number,
   owner?: string,
   enabled = true,
+  filters?: DiscoveryFilters,
 ) {
-  const expectedCount = search ? undefined : expected;
-  const filterKey = [area, category, search, expectedCount];
+  const filterKey = [area, category, expected];
   return useQuery({
     enabled,
     queryKey: owner
@@ -119,11 +135,16 @@ export function useTravelTimePlaces(
       readPlacesByTravelTime(
         (offset, limit) =>
           api.get(
-            placesPath(area, category, search, offset, undefined, limit),
+            placesPath(area, category, "", offset, undefined, limit),
             owner ? memberPlacesSchema : placesSchema,
             { signal, ...(owner ? { auth: "required", owner } : {}) },
           ),
-        expectedCount,
+        expected,
+      ),
+    select: (places) =>
+      filterDiscoveryPlaces(
+        filters ? applyDiscoveryFilters(places, filters) : places,
+        search,
       ),
   });
 }

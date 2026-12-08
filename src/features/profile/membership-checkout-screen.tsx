@@ -200,22 +200,22 @@ export function MembershipCheckoutScreen() {
       />
     ) : guest ? (
       <Action
-        label="Sign in to check access"
+        label="Create Explorer+ account"
         trailingIcon="person"
-        onPress={() => router.push("/sign-in")}
+        onPress={() =>
+          router.push({
+            pathname: "/sign-up-email",
+            params: { plan: selected.id },
+          })
+        }
       />
     ) : undefined);
 
   return (
     <MembershipSurface action={action}>
-      <View style={{ gap: spacing.xs }}>
-        <EditorialTitle accessibilityRole="header" size="display">
-          {premium ? "Extend Explorer+" : "Choose an Explorer+ pass"}
-        </EditorialTitle>
-        <Text style={{ ...typography.label, color: colors.muted }}>
-          One-time payment. No automatic renewal.
-        </Text>
-      </View>
+      <EditorialTitle accessibilityRole="header" size="display">
+        {premium ? "Extend Explorer+" : "Choose an Explorer+ pass"}
+      </EditorialTitle>
       {selected ? (
         <>
           <View

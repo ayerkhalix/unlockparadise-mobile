@@ -15,13 +15,13 @@ export type MapCanvasProps = {
   areas: MapMetadata["areas"];
   selectedArea: string;
   onSelectArea: (slug: string) => void;
-  onAreaArrival: (slug: string) => void;
+  onAreaReveal: (slug: string) => void;
   onUnavailable: (problem?: MapProblem) => void;
   onReady: () => void;
   onSurfaceReady: () => void;
+  startup: { online: boolean; catalogSettled: boolean };
   location?: [number, number];
   visible: boolean;
   overlayTop: number;
   overlayBottom: number;
-  areaRevealHeight: number;
 };

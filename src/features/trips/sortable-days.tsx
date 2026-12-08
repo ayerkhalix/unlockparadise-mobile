@@ -10,8 +10,10 @@ import Animated, {
   measure,
   ReduceMotion,
   scrollTo,
+  useAnimatedReaction,
   useAnimatedRef,
   useAnimatedStyle,
+  useDerivedValue,
   useFrameCallback,
   useScrollOffset,
   useSharedValue,
@@ -68,25 +70,29 @@ function SortableDay({
       if (from.get() === index) finish(canceled);
     },
   });
-  const moving = useAnimatedStyle(() => {
+  const neighborShift = useDerivedValue(() => {
     const source = from.get();
     const destination = target.get();
-    const selected = source === index;
     const shift =
-      index > source && index <= destination
-        ? -stride
-        : index < source && index >= destination
-          ? stride
-          : 0;
+      source < 0
+        ? 0
+        : index > source && index <= destination
+          ? -stride
+          : index < source && index >= destination
+            ? stride
+            : 0;
+    return withSpring(shift, spring);
+  });
+  const lift = useDerivedValue(() =>
+    withSpring(from.get() === index ? 1.04 : 1, spring),
+  );
+  const moving = useAnimatedStyle(() => {
+    const selected = from.get() === index;
     return {
       zIndex: selected ? 1 : 0,
       transform: [
-        {
-          translateX: selected
-            ? offset.get()
-            : withSpring(source < 0 ? 0 : shift, spring),
-        },
-        { scale: withSpring(selected ? 1.04 : 1, spring) },
+        { translateX: selected ? offset.get() : neighborShift.get() },
+        { scale: lift.get() },
       ],
     };
   });
@@ -141,7 +147,8 @@ export function SortableDays({
         Math.min((count - source - 1) * stride, translation),
       );
       offset.set(clamped);
-      target.set(source + Math.round(clamped / stride));
+      const next = source + Math.round(clamped / stride);
+      if (next !== target.get()) target.set(next);
     },
     [count, from, offset, pointer, startScroll, startX, stride, target],
   );
@@ -192,7 +199,7 @@ export function SortableDays({
     offset.set(withSpring((target.get() - from.get()) * stride, spring));
     scheduleOnRN(commit, from.get(), target.get());
   }
-  useFrameCallback(
+  const edgeScroll = useFrameCallback(
     useCallback(
       ({ timeSincePreviousFrame }) => {
         "worklet";
@@ -220,6 +227,19 @@ export function SortableDays({
       },
       [dragging, edge, pointer, position, ref, scroll],
     ),
+    false,
+  );
+  const setEdgeScroll = useCallback(
+    (active: boolean) => {
+      edgeScroll.setActive(active);
+    },
+    [edgeScroll],
+  );
+  useAnimatedReaction(
+    () => canAutoScroll && dragging.get(),
+    (active, previous) => {
+      if (active !== previous) scheduleOnRN(setEdgeScroll, active);
+    },
   );
 
   return (

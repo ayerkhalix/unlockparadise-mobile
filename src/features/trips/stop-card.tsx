@@ -1,4 +1,6 @@
-import { Pressable, Text, TextInput, View } from "react-native";
+import { Text, TextInput, View } from "react-native";
+import { Image, type ImageRef } from "expo-image";
+import { Pressable } from "react-native-gesture-handler";
 import { type ReactNode } from "react";
 import { router } from "expo-router";
 import { Action } from "@/components/action";
@@ -22,6 +24,8 @@ export function StopCard({
   onEditDay,
   dragHandle,
   menu,
+  previewImage,
+  onPreviewPainted,
 }: {
   stop: TripStop;
   number: number;
@@ -31,6 +35,8 @@ export function StopCard({
   change?: (changes: Partial<StopDraft>) => void;
   onEditDay?: () => void;
   dragHandle?: ReactNode;
+  previewImage?: number | ImageRef;
+  onPreviewPainted?: () => void;
   menu?: {
     disabled: boolean;
     onPress: () => void;
@@ -38,6 +44,7 @@ export function StopCard({
 }) {
   const { colors, typography } = useAppTheme();
   const title = stop.place?.title ?? "Destination unavailable";
+  const placeId = stop.place_id ?? stop.place?.id;
   const detail = [stop.place?.category, stop.place?.area]
     .filter(Boolean)
     .join(" · ");
@@ -113,7 +120,7 @@ export function StopCard({
             }}
           >
             <View style={{ width: 82, alignItems: "flex-start" }}>
-              {!!stop.place?.image && (
+              {(!!previewImage || !!stop.place?.image) && (
                 <View
                   style={{
                     width: 82,
@@ -122,32 +129,46 @@ export function StopCard({
                   }}
                   accessible={false}
                 >
-                  <TripPhoto
-                    source={stop.place.image}
-                    size={82}
-                    label={title}
-                  />
+                  {previewImage ? (
+                    <Image
+                      source={previewImage}
+                      cachePolicy="memory"
+                      contentFit="cover"
+                      accessible={false}
+                      style={{ width: 82, height: 82 }}
+                      onDisplay={onPreviewPainted}
+                      onError={onPreviewPainted}
+                    />
+                  ) : stop.place?.image ? (
+                    <TripPhoto
+                      source={stop.place.image}
+                      size={82}
+                      label={title}
+                    />
+                  ) : null}
                 </View>
               )}
             </View>
             <View style={{ flex: 1, gap: spacing.xs }}>
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={`View ${title}`}
-                disabled={!stop.place_id && !stop.place?.id}
-                onPress={() =>
-                  router.push({
-                    pathname: "/place/[id]",
-                    params: {
-                      id: stop.place_id ?? stop.place!.id!,
-                      planner: "1",
-                    },
-                  })
-                }
-                style={{ minHeight: 48, justifyContent: "center" }}
-              >
-                <EditorialTitle size="card">{title}</EditorialTitle>
-              </Pressable>
+              {placeId ? (
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel={`View ${title}`}
+                  onPress={() =>
+                    router.push({
+                      pathname: "/place/[id]",
+                      params: { id: placeId, planner: "1" },
+                    })
+                  }
+                  style={{ minHeight: 48, justifyContent: "center" }}
+                >
+                  <EditorialTitle size="card">{title}</EditorialTitle>
+                </Pressable>
+              ) : (
+                <View style={{ minHeight: 48, justifyContent: "center" }}>
+                  <EditorialTitle size="card">{title}</EditorialTitle>
+                </View>
+              )}
               {!!detail && (
                 <Text style={{ ...typography.caption, color: colors.muted }}>
                   {detail}
@@ -237,7 +258,7 @@ export function StopCard({
           )}
           {onEditDay && (
             <Action
-              label="Edit this day"
+              label="Edit"
               variant="quiet"
               style={{ alignSelf: "flex-start" }}
               trailingIcon="chevron"

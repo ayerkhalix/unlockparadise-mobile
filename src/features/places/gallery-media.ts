@@ -1,9 +1,15 @@
+import { useEffect } from "react";
+import { Image } from "expo-image";
 import { useQuery } from "@tanstack/react-query";
 import { PixelRatio, Platform } from "react-native";
 import { z } from "zod";
 import { config } from "@/lib/api/config";
 import { protectedImageLocation } from "@/lib/media/protected-image";
-import { displayPhotoDensity, preparedWidth } from "@/lib/media/public-image";
+import {
+  displayPhotoDensity,
+  preparedWidth,
+  publicImageUrl,
+} from "@/lib/media/public-image";
 import { api, useAccount } from "@/lib/query/provider";
 
 const response = z.object({
@@ -78,4 +84,36 @@ export function useGalleryMedia(
     pending: eligible && query.isPending,
     locations: eligible ? query.data : undefined,
   };
+}
+
+export function usePublicGalleryPreload(
+  photos: readonly { source: string }[],
+  width: number,
+  enabled: boolean,
+) {
+  // Use the same sharp variant the visible card requests. Prefetch bytes
+  // separately from mounting and decoding every slide at once.
+  const urls = enabled
+    ? [
+        ...new Set(
+          photos.flatMap(({ source }) => {
+            const url = publicImageUrl(
+              source,
+              config.apiBaseUrl,
+              width,
+              displayPhotoDensity(PixelRatio.get(), false),
+            );
+            return url && !new URL(url).pathname.startsWith("/api/previews/")
+              ? [url]
+              : [];
+          }),
+        ),
+      ].join("\n")
+    : "";
+  useEffect(() => {
+    if (!urls) return;
+    void Image.prefetch(urls.split("\n"), { cachePolicy: "disk" }).catch(
+      () => {},
+    );
+  }, [urls]);
 }

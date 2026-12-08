@@ -7,12 +7,11 @@ export type MapCamera = {
 export type MapViewport = { width: number; height: number };
 type MapPadding = { top: number; bottom: number; left: number; right: number };
 
-export const mapCameraKey = "upd.map-camera.v1";
 export const coastBounds = [114, 5, 124, 15.5] as const;
 
 // The published area bounds frame the same part of the island before
 // the catalog is fetched. Live map pins still come from the catalog.
-const areaBounds = [118.598878, 9.6139, 119.453714279, 11.180920243] as const;
+const islandBounds = [117.4, 8.28, 120.04, 11.94] as const;
 
 const radians = Math.PI / 180;
 const worldY = (latitude: number) =>
@@ -51,7 +50,7 @@ export function overviewCamera(
   view: MapViewport,
   inset: MapPadding,
 ): MapCamera {
-  const [west, south, east, north] = areaBounds;
+  const [west, south, east, north] = islandBounds;
   return {
     center: [(west + east) / 2, (south + north) / 2],
     zoom: Math.min(

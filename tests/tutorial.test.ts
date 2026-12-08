@@ -3,6 +3,8 @@ import test from "node:test";
 import {
   classifyLink,
   emptyWelcome,
+  lastWelcomeSlide,
+  welcomeSlides,
   type WelcomeRecord,
 } from "../src/lib/startup/intent";
 import {
@@ -48,7 +50,11 @@ test("welcome preserves committed slide, ignores stale taps, and keeps replay ou
   welcome.advance(1, "previous");
   welcome.advance(0, "continue");
   welcome.advance(1, "continue");
-  welcome.advance(2, "continue");
+  for (const slide of welcomeSlides.slice(2, -1))
+    welcome.advance(slide, "continue");
+  assert.equal(welcome.getSnapshot().record?.slide, lastWelcomeSlide);
+  assert.equal(welcome.getSnapshot().entryOffered, false);
+  welcome.advance(lastWelcomeSlide, "continue");
   assert.equal(welcome.getSnapshot().entryOffered, true);
   assert.equal(welcome.dismissEntry(), true);
   assert.equal(welcome.dismissEntry(), false);
@@ -60,14 +66,14 @@ test("welcome preserves committed slide, ignores stale taps, and keeps replay ou
   assert.deepEqual(reopened.getSnapshot().record, {
     version: 1,
     state: "completed",
-    slide: 2,
+    slide: lastWelcomeSlide,
   });
   assert.equal(welcome.getSnapshot().replay, false);
   assert.equal(reopened.getSnapshot().entryOffered, false);
 });
 
 test("all slides can skip, first Back exits, and a failed write cannot keep the tour open", async () => {
-  for (const slide of [0, 1, 2] as const) {
+  for (const slide of welcomeSlides) {
     const original: WelcomeRecord = {
       ...emptyWelcome,
       state: "in-progress",
@@ -94,7 +100,7 @@ test("all slides can skip, first Back exits, and a failed write cannot keep the 
 test("an incoming app link closes the optional account screen and preserves tour completion", async () => {
   const store = createWelcomeStore(memory());
   await store.load();
-  for (const slide of [0, 1, 2] as const) store.advance(slide, "continue");
+  for (const slide of welcomeSlides) store.advance(slide, "continue");
   assert.equal(store.getSnapshot().entryOffered, true);
   store.defer("/destinations");
   assert.equal(store.getSnapshot().entryOffered, false);

@@ -8,6 +8,7 @@ import {
 import { useLocalSearchParams, useRouter } from "expo-router";
 import { useState } from "react";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
+import { InfoDialog } from "@/components/info-dialog";
 import { Action } from "@/components/action";
 import { MembershipComparison } from "@/features/profile/membership-comparison";
 import { Icon } from "@/components/icon";
@@ -32,6 +33,7 @@ import { NearbyGuide } from "./nearby-guide";
 import { guideSurface, radius, spacing, useAppTheme } from "@/theme";
 
 export function PlaceScreen() {
+  const [unlockInfo, setUnlockInfo] = useState(false);
   const router = useRouter();
   const params = useLocalSearchParams<{
     id: string;
@@ -172,9 +174,11 @@ export function PlaceScreen() {
           </Text>
           <MembershipComparison guest={!identity} />
           <Action
-            label="View Explorer+ plans"
+            label={identity ? "Explore Explorer+" : "Register for Explorer+"}
             trailingIcon="arrow"
-            onPress={() => router.push("/membership-details")}
+            onPress={() =>
+              router.push(identity ? "/membership-details" : "/sign-up")
+            }
           />
           {!identity && (
             <Action
@@ -358,6 +362,7 @@ export function PlaceScreen() {
             <DestinationMap
               destination={[longitude, latitude]}
               accessPoints={visitorInfo.access_points}
+              onOpenMaps={() => void openMaps(latitude, longitude)}
             />
           </>
         )}
@@ -378,15 +383,9 @@ export function PlaceScreen() {
             />
           </View>
         ))}
-      {display?.area_location !== false &&
-        typeof latitude === "number" &&
-        typeof longitude === "number" && (
-          <Action
-            label="Destination: Open in Maps"
-            trailingIcon="pin"
-            onPress={() => void openMaps(latitude, longitude)}
-          />
-        )}
+      {guide && (
+        <ArrangeDestinationTrip facts={guide.place_details?.guide_facts} />
+      )}
       {visitorNotes}
       {!!mapsError && (
         <Text
@@ -399,74 +398,157 @@ export function PlaceScreen() {
     </>
   );
   const canAddToItinerary = !!guide;
-  const inlineActions = canAddToItinerary && width >= 400 && fontScale < 1.2;
-  return (
-    <DestinationExperience
-      id={place.id}
-      title={place.title}
-      context={placeContext}
-      photos={photos}
-      galleryLabel={display?.gallery === false ? null : guide?.display?.gallery}
-      accountMedia={!!guide}
-      fromNonPremiumGuide={guide?.vip_content === false}
-      locked={locked}
-      overview={overview}
-      directions={directions}
-      initialReviews={params.section === "reviews"}
-      reviews={
-        guide && verifiedOwner
-          ? (scroll) => (
-              <DestinationReviewFeed
-                key={verifiedOwner + guide.id}
-                owner={verifiedOwner}
-                place={guide.id}
-                scroll={scroll}
-              />
-            )
-          : undefined
-      }
-      nearby={
-        guide &&
-        (guide.recommendations.length > 0 || guide.nearby.length > 0) ? (
-          <NearbyGuide key={guide.id} guide={guide} />
-        ) : undefined
-      }
-      actions={
-        premium && verifiedOwner && !locked ? (
-          <DestinationCollectionActions
-            key={verifiedOwner + place.id}
-            id={place.id}
-            compact
-            inline={inlineActions}
-          >
-            {canAddToItinerary && (
-              <Action
-                label="Add to Itinerary"
-                trailingIcon={
-                  fontScale < 1.3 && width >= (inlineActions ? 455 : 355)
-                    ? "trips"
-                    : undefined
-                }
-                style={
-                  inlineActions
-                    ? { flex: 1.35, paddingHorizontal: spacing.sm }
-                    : { alignItems: "stretch" }
-                }
-                onPress={() =>
-                  router.push({
-                    pathname: "/trip-add-place",
-                    params: {
-                      id: place.id,
-                      trip: params.trip,
-                      day: params.day,
-                    },
-                  })
-                }
-              />
-            )}
-          </DestinationCollectionActions>
-        ) : undefined
-      }
+  const inlineActions = canAddToItinerary && width >= 360 && fontScale < 1.2;
+  const startUnlocking = guide && (
+    <Action
+      label="Start unlocking"
+      subtitle="Begin your trip"
+      trailingIcon="navigation"
+      iconPlacement="leading"
+      style={{
+        minHeight: 64,
+        ...(inlineActions && premium && verifiedOwner
+          ? { flex: 2.2, paddingHorizontal: spacing.sm }
+          : undefined),
+      }}
+      onPress={() => setUnlockInfo(true)}
     />
+  );
+  return (
+    <>
+      <DestinationExperience
+        id={place.id}
+        title={place.title}
+        context={placeContext}
+        photos={photos}
+        galleryLabel={
+          display?.gallery === false ? null : guide?.display?.gallery
+        }
+        accountMedia={!!guide}
+        fromNonPremiumGuide={guide?.vip_content === false}
+        locked={locked}
+        overview={overview}
+        directions={directions}
+        initialReviews={params.section === "reviews"}
+        reviews={
+          guide && verifiedOwner
+            ? (scroll) => (
+                <DestinationReviewFeed
+                  key={verifiedOwner + guide.id}
+                  owner={verifiedOwner}
+                  place={guide.id}
+                  scroll={scroll}
+                />
+              )
+            : undefined
+        }
+        nearby={
+          guide &&
+          (guide.recommendations.length > 0 || guide.nearby.length > 0) ? (
+            <NearbyGuide key={guide.id} guide={guide} />
+          ) : undefined
+        }
+        actions={
+          premium && verifiedOwner && !locked ? (
+            <DestinationCollectionActions
+              key={verifiedOwner + place.id}
+              id={place.id}
+              compact
+              inline={inlineActions}
+            >
+              {canAddToItinerary && (
+                <Action
+                  label="Add to Itinerary"
+                  displayLabel={inlineActions ? "Itinerary" : undefined}
+                  variant="secondary"
+                  iconPlacement={inlineActions ? "top" : undefined}
+                  trailingIcon={
+                    fontScale < 1.3 && width >= 355 ? "trips" : undefined
+                  }
+                  style={
+                    inlineActions
+                      ? { flex: 1, paddingHorizontal: spacing.sm }
+                      : { alignItems: "stretch" }
+                  }
+                  onPress={() =>
+                    router.push({
+                      pathname: "/trip-add-place",
+                      params: {
+                        id: place.id,
+                        trip: params.trip,
+                        day: params.day,
+                      },
+                    })
+                  }
+                />
+              )}
+              {startUnlocking}
+            </DestinationCollectionActions>
+          ) : (
+            startUnlocking
+          )
+        }
+      />
+      {unlockInfo && (
+        <InfoDialog
+          title="In-app navigation"
+          icon="navigation"
+          message="Navigation and destination check-ins are coming soon. Visit a destination to add it to your Portfolio once check-ins are available."
+          onClose={() => setUnlockInfo(false)}
+        />
+      )}
+    </>
+  );
+}
+
+function ArrangeDestinationTrip({ facts }: { facts?: Record<string, string> }) {
+  const { colors, typography } = useAppTheme();
+  const [failed, setFailed] = useState(false);
+  const phone = facts?.contact_phone?.trim() || "";
+  const phoneLink =
+    /^\+?[0-9 ()-]{7,30}$/.test(phone) && phone.replace(/\D/g, "").length >= 7
+      ? "tel:" + phone.replace(/[^+0-9]/g, "")
+      : "";
+  const raw = facts?.booking_url ?? "";
+  let booking = "";
+  if (URL.canParse(raw)) {
+    const url = new URL(raw);
+    if (url.protocol === "https:" && !url.username && !url.password)
+      booking = url.href;
+  }
+  if (!phoneLink && !booking) return null;
+  const open = (url: string) => {
+    setFailed(false);
+    void Linking.openURL(url).catch(() => setFailed(true));
+  };
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <EditorialTitle size="card" accessibilityRole="header">
+        Arrange a trip
+      </EditorialTitle>
+      {!!phoneLink && (
+        <Action
+          label={"Call " + phone}
+          variant="secondary"
+          onPress={() => open(phoneLink)}
+        />
+      )}
+      {!!booking && (
+        <Action
+          label="Open booking"
+          variant="secondary"
+          trailingIcon="external"
+          onPress={() => open(booking)}
+        />
+      )}
+      {failed && (
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typography.caption, color: colors.danger }}
+        >
+          Couldn’t open the contact. Try again.
+        </Text>
+      )}
+    </View>
   );
 }

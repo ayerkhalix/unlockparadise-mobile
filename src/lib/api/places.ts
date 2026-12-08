@@ -16,6 +16,9 @@ const summarySchema = z.object({
   title: z.string(),
   vip_content: z.boolean(),
   travel_minutes: z.number().nonnegative().nullable().default(null),
+  published_at: z.string().nullish().catch(null),
+  rating_count: z.number().nonnegative().nullish().catch(null),
+  rating_average: z.number().min(0).max(5).nullish().catch(null),
   accessibility: z.array(z.string()).default([]),
   assets: z.array(z.string()).default([]),
   place_areas: z
@@ -43,6 +46,9 @@ function restrictPremiumSummary(place: PlaceSummary): PlaceSummary {
     slug: place.id,
     title: "Explorer+ destination",
     travel_minutes: null,
+    published_at: null,
+    rating_count: null,
+    rating_average: null,
     accessibility: [],
     assets: [],
     place_media: [],
@@ -59,12 +65,9 @@ export const placesSchema = z.object({ data: z.array(publicPlaceSchema) });
 const memberPlaceSummarySchema = summarySchema.transform((place) =>
   place.vip_content
     ? {
-        ...restrictPremiumSummary(place),
-        title: place.title,
+        ...place,
+        slug: place.id,
         preview_id: place.id,
-        travel_minutes: place.travel_minutes,
-        accessibility: place.accessibility,
-        place_media: place.place_media,
       }
     : place,
 );
@@ -144,6 +147,16 @@ export const accountPlaceDetailSchema = z.object({
           id: z.uuid(),
           name: z.string(),
           kind: z.enum(["food", "coffee", "stay", "activity", "tour", "other"]),
+          stay_type: z
+            .enum([
+              "hotel",
+              "resort",
+              "guesthouse",
+              "hostel",
+              "campsite",
+              "other",
+            ])
+            .optional(),
           note: z.string(),
           maps_url: z.url(),
           contact_phone: z
@@ -230,6 +243,27 @@ export async function readPlacesByTravelTime(
   return [...places.values()].sort((a, b) =>
     compareTravelTime(a.travel_minutes, b.travel_minutes),
   );
+}
+
+export function filterDiscoveryPlaces(places: PlaceSummary[], search: string) {
+  const normalize = (value: string) =>
+    value.normalize("NFD").replace(/\p{M}/gu, "").toLocaleLowerCase();
+  const term = normalize(search.trim());
+  if (!term) return places;
+  const words = term.split(/\s+/);
+  return places
+    .flatMap((place) => {
+      const title = normalize(place.title);
+      const tokens = title.split(/[^\p{L}\p{N}]+/u);
+      if (title.startsWith(term)) return [{ place, rank: 0 }];
+      if (words.every((word) => tokens.some((token) => token.startsWith(word))))
+        return [{ place, rank: 1 }];
+      return term.length > 1 && title.includes(term)
+        ? [{ place, rank: 2 }]
+        : [];
+    })
+    .sort((a, b) => a.rank - b.rank)
+    .map(({ place }) => place);
 }
 
 export function publicPhotos(

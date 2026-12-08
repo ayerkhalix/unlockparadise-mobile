@@ -1,23 +1,29 @@
-import { useEffect, useMemo, useRef, useState, type ComponentRef } from "react";
+import {
+  useCallback,
+  useContext,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
 import { Image } from "expo-image";
 import { View, type LayoutRectangle } from "react-native";
 import type { MapState, SymbolLayerStyle } from "@rnmapbox/maps";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
+import { LaunchInProgress } from "@/lib/startup/map-surface";
 import { discoveryAreaLabels, type MapCanvasProps } from "./map-canvas.types";
 import { brand, loadingMotion, palette, spacing } from "@/theme";
-import Storage from "@/lib/startup/settings-storage";
-import { readBounded } from "@/lib/startup/welcome-state";
-import {
-  mapCameraKey,
-  overviewCamera,
-  parseMapCamera,
-  type MapCamera,
-} from "./map-camera";
+import { overviewCamera, type MapCamera } from "./map-camera";
 import { PalawanMapPlaceholder } from "./palawan-map-placeholder";
 import { hasMapToken, NativeMap } from "./native-mapbox";
 
 const areaZoom = 13;
-const flightDuration = 2200;
+// The staging mobile map opens the sheet before the area flight lands.
+const flightDuration = 1500;
+const sheetRevealDelay = 800;
+const startupMapBudget = 550;
+type OpeningSurface = "coast" | "satellite";
 const areaLabelStyle: SymbolLayerStyle = {
   textField: ["get", "name"],
   textSize: 13,
@@ -32,104 +38,85 @@ export function MapCanvas({
   areas,
   selectedArea,
   onSelectArea,
-  onAreaArrival,
+  onAreaReveal,
   onUnavailable,
   onReady,
   onSurfaceReady,
+  startup,
   location,
   visible,
   overlayTop,
   overlayBottom,
-  areaRevealHeight,
 }: MapCanvasProps) {
   const camera =
     useRef<ComponentRef<typeof import("@rnmapbox/maps").Camera>>(null);
   const [readyAttempt, setReadyAttempt] = useState<number>();
   const ready = readyAttempt === mapAttempt;
+  const launching = useContext(LaunchInProgress);
+  const [openingSurface, setOpeningSurface] = useState<OpeningSurface>();
+  const [allowStartupCoast, setAllowStartupCoast] = useState(false);
+  const [coastPaintedAttempt, setCoastPaintedAttempt] = useState<number>();
+  const coastPainted = coastPaintedAttempt === mapAttempt;
+  const markCoastPainted = useCallback(
+    () => setCoastPaintedAttempt(mapAttempt),
+    [mapAttempt],
+  );
+  const showSatellite = launching ? openingSurface === "satellite" : ready;
+  const { online } = startup;
   const [viewport, setViewport] = useState<LayoutRectangle>();
-  const [stored, setStored] = useState<MapCamera | null>();
   const [initial, setInitial] = useState<{
     camera: MapCamera;
     inset: { top: number; bottom: number; left: number; right: number };
   }>();
   const renderedAttempt = useRef<number>(undefined);
-  const loadedStyleAttempt = useRef<number>(undefined);
-  const lastPersisted = useRef("");
   const { reduceMotion } = useAccessibilityPreferences();
   const lastView = useRef<MapState["properties"] | null>(null);
   const previousView = useRef<MapState["properties"] | null>(null);
-  const flight = useRef<{
-    target: number[];
-    complete: () => void;
-  } | null>(null);
   const selected = areas.find((area) => area.slug === selectedArea);
   const longitude = selected?.coords[0];
   const latitude = selected?.coords[1];
-  useEffect(() => {
-    if (!visible || stored !== undefined || !NativeMap || !hasMapToken) return;
-    let active = true;
-    void readBounded(() => Storage.getItem(mapCameraKey), 550).then((raw) => {
-      if (active) {
-        const restored = parseMapCamera(raw);
-        lastPersisted.current = restored ? JSON.stringify(restored) : "";
-        setStored(restored);
-      }
-    });
-    return () => {
-      active = false;
-    };
-  }, [stored, visible]);
-
-  if (
-    !initial &&
-    viewport?.width &&
-    viewport.height &&
-    stored !== undefined &&
-    visible
-  ) {
+  if (!initial && viewport?.width && viewport.height && visible) {
     const inset = {
       top: Math.min(overlayTop + spacing.lg, viewport.height * 0.25),
       bottom: spacing.xl,
-      left: 32,
-      right: 32,
+      left: spacing.page,
+      right: spacing.page,
     };
-    setInitial({ camera: stored ?? overviewCamera(viewport, inset), inset });
+    setInitial({ camera: overviewCamera(viewport, inset), inset });
   }
 
-  function finishReveal() {
-    if (
-      renderedAttempt.current === mapAttempt ||
-      loadedStyleAttempt.current !== mapAttempt
-    )
-      return;
-    renderedAttempt.current = mapAttempt;
-    setReadyAttempt(mapAttempt);
-    onUnavailable();
-    onReady();
-    onSurfaceReady();
+  // Preparing and rasterizing the coastline competes with the satellite
+  // renderer. Draw it only when the live map needs a fallback.
+  useEffect(() => {
+    if (!launching || !initial || openingSurface || !visible || !online) return;
+    const timeout = setTimeout(
+      () => setAllowStartupCoast(true),
+      startupMapBudget,
+    );
+    return () => clearTimeout(timeout);
+  }, [initial, launching, online, openingSurface, visible]);
+
+  // Keep the first painted backdrop stable through the entire dissolve.
+  if (launching && visible && !openingSurface && (ready || coastPainted)) {
+    setOpeningSurface(ready ? "satellite" : "coast");
   }
 
-  function rememberCamera(properties: MapState["properties"]) {
-    // A selected area's camera belongs to the open sheet. Resume the last
-    // freely browsed position when a cold launch starts without that sheet.
-    if (
-      renderedAttempt.current !== mapAttempt ||
-      !visible ||
-      selectedArea ||
-      previousView.current
-    )
-      return;
-    const serialized = JSON.stringify({
-      center: properties.center,
-      zoom: properties.zoom,
-      bearing: properties.heading,
-      pitch: properties.pitch,
+  useEffect(() => {
+    if (!launching || !openingSurface || !visible) return;
+    let paintedFrame: number | undefined;
+    const commitFrame = requestAnimationFrame(() => {
+      paintedFrame = requestAnimationFrame(onSurfaceReady);
     });
-    if (serialized === lastPersisted.current || !parseMapCamera(serialized))
-      return;
-    lastPersisted.current = serialized;
-    void Storage.setItem(mapCameraKey, serialized).catch(() => {});
-  }
+    return () => {
+      cancelAnimationFrame(commitFrame);
+      if (paintedFrame !== undefined) cancelAnimationFrame(paintedFrame);
+    };
+  }, [launching, onSurfaceReady, openingSurface, visible]);
+
+  useEffect(() => {
+    if (showSatellite) onReady();
+  }, [onReady, showSatellite]);
+
   useEffect(() => {
     if (!NativeMap || !hasMapToken)
       onUnavailable({
@@ -164,45 +151,30 @@ export function MapCanvas({
     if (longitude === undefined || latitude === undefined) return;
     previousView.current ??= lastView.current;
     const duration = reduceMotion === false ? flightDuration : 0;
-    const target = [longitude, latitude];
-    const transition = {
-      target,
-      complete: () => {
-        if (flight.current !== transition) return;
-        flight.current = null;
-        onAreaArrival(selectedArea);
-      },
-    };
-    flight.current = transition;
-    const topPadding = Math.min(overlayTop, viewport.height * 0.25);
     camera.current.setCamera({
-      centerCoordinate: target,
+      centerCoordinate: [longitude, latitude],
       zoomLevel: areaZoom,
       pitch: duration ? 24 : 0,
       heading: duration ? 24 : 0,
       padding: {
-        paddingTop: topPadding,
-        paddingBottom: Math.min(areaRevealHeight, viewport.height - topPadding),
+        paddingTop: 0,
+        paddingBottom: 0,
         paddingLeft: 0,
         paddingRight: 0,
       },
       animationMode: "flyTo",
       animationDuration: duration,
     });
-    // Some offline styles do not emit idle even after their camera settles.
-    const deadline = setTimeout(
-      transition.complete,
-      duration ? duration + 350 : 0,
+    // The sheet starts moving while the map is still flying to the area.
+    const reveal = setTimeout(
+      () => onAreaReveal(selectedArea),
+      duration ? sheetRevealDelay : 0,
     );
-    return () => {
-      clearTimeout(deadline);
-      if (flight.current === transition) flight.current = null;
-    };
+    return () => clearTimeout(reveal);
   }, [
-    areaRevealHeight,
     latitude,
     longitude,
-    onAreaArrival,
+    onAreaReveal,
     overlayTop,
     ready,
     reduceMotion,
@@ -253,10 +225,17 @@ export function MapCanvas({
       />
     );
   const { MapView, Camera, ShapeSource, CircleLayer, SymbolLayer } = NativeMap;
+  const showCoast =
+    coastPainted ||
+    openingSurface === "coast" ||
+    (launching ? !openingSurface && (!online || allowStartupCoast) : !ready);
   const animate = reduceMotion === false;
+  const animateMarkerEntry =
+    animate && !launching && openingSurface !== "satellite";
+  const showMarkers = ready || launching;
   const transition = (delay = 0) => ({
-    duration: animate ? loadingMotion.markerReveal : 0,
-    delay: animate ? delay : 0,
+    duration: animateMarkerEntry ? loadingMotion.markerReveal : 0,
+    delay: animateMarkerEntry ? delay : 0,
   });
   const markerLayers = [
     ...[0, 1].flatMap((batch) => {
@@ -268,7 +247,7 @@ export function MapCanvas({
           id={"area-points-" + batch}
           filter={[...filter]}
           style={{
-            circleRadius: ready ? ["case", ["get", "selected"], 12, 8] : 6,
+            circleRadius: ["case", ["get", "selected"], 12, 8],
             circleColor: [
               "case",
               ["get", "selected"],
@@ -277,10 +256,13 @@ export function MapCanvas({
             ],
             circleStrokeColor: brand.photoPanel,
             circleStrokeWidth: 2,
-            circleStrokeOpacity: ready ? 1 : 0,
+            circleStrokeOpacity: showMarkers ? 1 : 0,
             circleStrokeOpacityTransition: transition(delay),
-            circleRadiusTransition: transition(delay),
-            circleOpacity: ready ? 1 : 0,
+            circleRadiusTransition: {
+              duration: animate ? loadingMotion.markerReveal : 0,
+              delay: 0,
+            },
+            circleOpacity: showMarkers ? 1 : 0,
             circleOpacityTransition: transition(delay),
           }}
         />,
@@ -291,7 +273,7 @@ export function MapCanvas({
           style={{
             circleRadius: ["case", ["get", "selected"], 5, 3],
             circleColor: brand.photoPanel,
-            circleOpacity: ready ? 1 : 0,
+            circleOpacity: showMarkers ? 1 : 0,
             circleOpacityTransition: transition(delay),
           }}
         />,
@@ -303,7 +285,7 @@ export function MapCanvas({
       filter={["!=", ["get", "slug"], "puerto-princesa"]}
       style={{
         ...areaLabelStyle,
-        textOpacity: ready ? 1 : 0,
+        textOpacity: showMarkers ? 1 : 0,
         textOpacityTransition: transition(loadingMotion.markerStagger * 2),
         textVariableAnchor: ["bottom", "top", "left", "right"],
       }}
@@ -314,7 +296,7 @@ export function MapCanvas({
       filter={["==", ["get", "slug"], "puerto-princesa"]}
       style={{
         ...areaLabelStyle,
-        textOpacity: ready ? 1 : 0,
+        textOpacity: showMarkers ? 1 : 0,
         textOpacityTransition: transition(loadingMotion.markerStagger * 2),
         textVariableAnchor: ["right", "left", "bottom", "top"],
       }}
@@ -322,118 +304,124 @@ export function MapCanvas({
   ];
   return (
     <View
-      onLayout={(event) => setViewport(event.nativeEvent.layout)}
+      onLayout={({ nativeEvent: { layout } }) =>
+        setViewport((previous) =>
+          previous?.width === layout.width && previous.height === layout.height
+            ? previous
+            : layout,
+        )
+      }
       style={{ flex: 1, backgroundColor: brand.mapOcean }}
     >
       {initial && viewport && (
         <>
-          <MapView
-            key={mapAttempt}
+          <View
             style={{ flex: 1 }}
-            styleURL="mapbox://styles/mapbox/satellite-v9"
-            projection="mercator"
-            scrollEnabled={ready}
-            zoomEnabled={ready}
-            pitchEnabled={ready}
-            rotateEnabled={ready}
-            logoPosition={{
-              bottom: overlayBottom + spacing.sm,
-              left: spacing.md,
-            }}
-            attributionPosition={{
-              bottom: overlayBottom + spacing.sm,
-              right: spacing.md,
-            }}
-            scaleBarEnabled={false}
-            compassEnabled
-            compassFadeWhenNorth
-            compassPosition={{
-              top: overlayTop + spacing.sm,
-              right: spacing.page,
-            }}
-            onDidFinishLoadingStyle={() => {
-              loadedStyleAttempt.current = mapAttempt;
-            }}
-            onDidFinishLoadingMap={() => {
-              loadedStyleAttempt.current = mapAttempt;
-            }}
-            onDidFinishRenderingFrameFully={finishReveal}
-            onDidFinishRenderingMapFully={finishReveal}
-            onMapLoadingError={(error) => {
-              if (
-                renderedAttempt.current !== mapAttempt &&
-                error?.type === "style"
-              )
-                onUnavailable({ kind: "tiles" });
-            }}
-            onCameraChanged={({ properties }) => {
-              lastView.current = properties;
-            }}
-            onMapIdle={({ properties }) => {
-              lastView.current = properties;
-              rememberCamera(properties);
-              const pending = flight.current;
-              if (
-                pending &&
-                Math.abs(properties.zoom - areaZoom) < 0.05 &&
-                Math.abs(properties.center[0] - pending.target[0]) < 0.005 &&
-                Math.abs(properties.center[1] - pending.target[1]) < 0.005
-              )
-                pending.complete();
-            }}
+            // Reuse the settled map layer while the launch cover is fading.
+            renderToHardwareTextureAndroid={launching && showSatellite}
           >
-            <Camera
-              ref={camera}
-              defaultSettings={{
-                centerCoordinate: initial.camera.center,
-                zoomLevel: initial.camera.zoom,
-                heading: initial.camera.bearing,
-                pitch: initial.camera.pitch,
-                padding: {
-                  paddingTop: initial.inset.top,
-                  paddingBottom: initial.inset.bottom,
-                  paddingLeft: initial.inset.left,
-                  paddingRight: initial.inset.right,
-                },
+            <MapView
+              key={mapAttempt}
+              style={{ flex: 1 }}
+              surfaceView={false}
+              styleURL="mapbox://styles/mapbox/satellite-v9"
+              projection="mercator"
+              scrollEnabled={ready}
+              zoomEnabled={ready}
+              pitchEnabled={ready}
+              rotateEnabled={ready}
+              logoPosition={{
+                bottom: overlayBottom + spacing.sm,
+                left: spacing.md,
               }}
-            />
-            <ShapeSource
-              id="public-areas"
-              shape={shape}
-              hitbox={{ width: 48, height: 48 }}
-              onPress={(event) => {
-                const slug = event.features[0]?.properties?.slug;
-                if (ready && typeof slug === "string") onSelectArea(slug);
+              attributionPosition={{
+                bottom: overlayBottom + spacing.sm,
+                right: spacing.md,
+              }}
+              scaleBarEnabled={false}
+              compassEnabled
+              compassFadeWhenNorth
+              compassPosition={{
+                top: overlayTop + spacing.sm,
+                right: spacing.page,
+              }}
+              onMapLoadingError={(error) => {
+                if (
+                  renderedAttempt.current !== mapAttempt &&
+                  error?.type === "style"
+                )
+                  onUnavailable({ kind: "tiles" });
+              }}
+              onMapIdle={({ properties }) => {
+                lastView.current = properties;
+                // The idle frame includes the final camera, tiles and pin labels.
+                if (
+                  renderedAttempt.current !== mapAttempt &&
+                  Math.abs(properties.zoom - initial.camera.zoom) < 0.05
+                ) {
+                  renderedAttempt.current = mapAttempt;
+                  setReadyAttempt(mapAttempt);
+                  onUnavailable();
+                }
               }}
             >
-              {markerLayers}
-            </ShapeSource>
-            {location && (
+              <Camera
+                ref={camera}
+                defaultSettings={{
+                  centerCoordinate: initial.camera.center,
+                  zoomLevel: initial.camera.zoom,
+                  heading: initial.camera.bearing,
+                  pitch: initial.camera.pitch,
+                  padding: {
+                    paddingTop: initial.inset.top,
+                    paddingBottom: initial.inset.bottom,
+                    paddingLeft: initial.inset.left,
+                    paddingRight: initial.inset.right,
+                  },
+                }}
+              />
               <ShapeSource
-                id="my-location"
-                shape={{ type: "Point", coordinates: location }}
+                id="public-areas"
+                shape={shape}
+                hitbox={{ width: 48, height: 48 }}
+                onPress={(event) => {
+                  const slug = event.features[0]?.properties?.slug;
+                  if (ready && typeof slug === "string") onSelectArea(slug);
+                }}
               >
-                <CircleLayer
-                  id="my-location-dot"
-                  style={{
-                    circleRadius: 7,
-                    circleColor: brand.explorer,
-                    circleStrokeColor: brand.photoPanel,
-                    circleStrokeWidth: 3,
-                  }}
-                />
+                {markerLayers}
               </ShapeSource>
-            )}
-          </MapView>
-          <PalawanMapPlaceholder
-            camera={initial.camera}
-            view={viewport}
-            inset={initial.inset}
-            revealed={ready}
-            visible={visible}
-            motion={animate}
-            onSurfaceReady={onSurfaceReady}
-          />
+              {location && (
+                <ShapeSource
+                  id="my-location"
+                  shape={{ type: "Point", coordinates: location }}
+                >
+                  <CircleLayer
+                    id="my-location-dot"
+                    style={{
+                      circleRadius: 7,
+                      circleColor: brand.explorer,
+                      circleStrokeColor: brand.photoPanel,
+                      circleStrokeWidth: 3,
+                    }}
+                  />
+                </ShapeSource>
+              )}
+            </MapView>
+          </View>
+          {showCoast && (
+            <PalawanMapPlaceholder
+              key={mapAttempt}
+              camera={initial.camera}
+              view={viewport}
+              inset={initial.inset}
+              revealed={showSatellite}
+              immediately={launching && showSatellite}
+              visible={visible}
+              motion={animate && online && !launching}
+              onSurfaceReady={markCoastPainted}
+            />
+          )}
         </>
       )}
     </View>

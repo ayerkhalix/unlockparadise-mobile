@@ -16,10 +16,11 @@ import { BrandWordmark } from "./brand-wordmark";
 import { RoundAction } from "./round-action";
 
 const menu = [
+  { label: "About", route: "/about" },
   { label: "Membership", route: "/membership-details" },
   { label: "Merchandise", route: "/merchandise" },
-  { label: "Settings", route: "/profile-settings" },
   { label: "Help", route: "/help" },
+  { label: "Settings", route: "/profile-settings" },
 ] as const;
 
 export function BrandHeader({
@@ -33,7 +34,7 @@ export function BrandHeader({
 }) {
   const router = useRouter();
   const { colors } = useAppTheme();
-  const { identity } = useAccount();
+  const { identity, restoring } = useAccount();
   const titleColor = overPhoto ? brand.photoPanel : colors.text;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -56,7 +57,10 @@ export function BrandHeader({
     const failure = await signOutCurrentDevice();
     setSigningOut(false);
     if (failure) setSignOutError(failure);
-    else setMenuOpen(false);
+    else {
+      setMenuOpen(false);
+      router.push({ pathname: "/sign-in", params: { source: "sign-out" } });
+    }
   }
 
   return (
@@ -93,6 +97,7 @@ export function BrandHeader({
         />
         <RoundAction
           icon="menu"
+          nativeTouch={compact && !overPhoto}
           label="Open menu"
           color={titleColor}
           expanded={menuOpen}
@@ -110,6 +115,15 @@ export function BrandHeader({
               label,
               onPress: () => router.push(route),
             })),
+            ...(!identity && !restoring
+              ? [
+                  {
+                    label: "Sign in",
+                    onPress: () => router.push("/sign-in-email"),
+                  },
+                  { label: "Register", onPress: () => router.push("/sign-up") },
+                ]
+              : []),
             ...(identity
               ? [
                   {

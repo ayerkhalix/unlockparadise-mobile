@@ -257,7 +257,6 @@ export function destinationGuide(
     ["website", "Website"],
     ["facebook", "Facebook"],
     ["instagram", "Instagram"],
-    ["booking_url", "Booking"],
   ] as const) {
     const value = curated[key];
     if (!value?.startsWith("https://")) continue;

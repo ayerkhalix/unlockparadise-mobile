@@ -9,11 +9,15 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "bundleIdentifier": "ph.unlockparadise.mobile"
+      "buildNumber": "10",
+      "bundleIdentifier": "ph.unlockparadise.mobile",
+      "infoPlist": {
+        "CADisableMinimumFrameDurationOnPhone": true
+      }
     },
     "android": {
       "package": "ph.unlockparadise.mobile",
-      "versionCode": 7,
+      "versionCode": 10,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/app-icon-foreground.png",
         "backgroundImage": "./assets/brand/app-icon-background.png",
@@ -37,17 +41,22 @@
       [
         "expo-splash-screen",
         {
-          "backgroundColor": "#f6f8f7",
-          "image": "./assets/brand/mark.png",
-          "imageWidth": 76,
-          "dark": {
-            "backgroundColor": "#081a27",
-            "image": "./assets/brand/mark.png"
-          }
+          "backgroundColor": "#008b88",
+          "image": "./assets/brand/app-icon-foreground.png",
+          "imageWidth": 256
         }
       ],
       "expo-secure-store",
       "expo-sqlite",
+      [
+        "expo-notifications",
+        {
+          "icon": "./assets/brand/app-icon-foreground.png",
+          "color": "#008b88",
+          "defaultChannel": "trip-reminders-v2",
+          "sounds": ["./assets/brand/paradise_notification.wav"]
+        }
+      ],
       [
         "expo-image-picker",
         {
@@ -62,7 +71,15 @@
           "locationWhenInUsePermission": "Show your location on the Palawan map when you tap My location."
         }
       ],
-      "@rnmapbox/maps"
+      "@rnmapbox/maps",
+      [
+        "expo-audio",
+        {
+          "microphonePermission": false,
+          "recordAudioAndroid": false,
+          "enableBackgroundPlayback": false
+        }
+      ]
     ],
     "experiments": {
       "typedRoutes": true,

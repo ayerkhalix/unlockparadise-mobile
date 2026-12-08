@@ -4,7 +4,7 @@ import { Image } from "expo-image";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
-import { Icon } from "@/components/icon";
+import { ExplorerPlusBadge } from "@/components/explorer-plus-badge";
 import { useAccount } from "@/lib/query/provider";
 import { brand, motion, palette, radius, spacing, useAppTheme } from "@/theme";
 import { travelerTypefaces } from "@/theme/typefaces";
@@ -26,7 +26,7 @@ function MembershipHero({
   compact: boolean;
 }) {
   const { fontsReady, typography } = useAppTheme();
-  const title = active ? "Your Palawan pass" : "Explorer+";
+  const title = active ? "Your key to Palawan" : "Explorer+";
   const detail = active
     ? "Your guides, saved places and trip tools are ready."
     : "Unlock every Palawan guide and plan your trip day by day.";
@@ -62,25 +62,7 @@ function MembershipHero({
           gap: spacing.xs,
         }}
       >
-        {active && (
-          <View
-            style={{
-              flexDirection: "row",
-              alignItems: "center",
-              alignSelf: "flex-start",
-              gap: spacing.xs,
-              borderRadius: radius.pill,
-              backgroundColor: brand.goldWash,
-              paddingHorizontal: spacing.md,
-              paddingVertical: spacing.xs,
-            }}
-          >
-            <Icon name="starFilled" size={14} color={brand.goldInk} />
-            <Text style={{ ...typography.labelStrong, color: brand.goldInk }}>
-              Explorer+
-            </Text>
-          </View>
-        )}
+        <ExplorerPlusBadge />
         <Text
           accessibilityRole="header"
           style={{
@@ -136,11 +118,8 @@ export function MembershipScreen() {
       <MembershipHero active={premium} compact={width < 360} />
       {(!!identity || restoring) && <AccountPanel membershipOnly />}
       {starting && (
-        <Text style={{ ...typography.label, color: colors.muted }}>
-          <Text style={{ ...typography.labelStrong, color: colors.gold }}>
-            From {passPrice(starting)}
-          </Text>
-          {" · One-time payment"}
+        <Text style={{ ...typography.labelStrong, color: colors.gold }}>
+          From {passPrice(starting)}
         </Text>
       )}
       <View style={{ gap: spacing.sm }}>

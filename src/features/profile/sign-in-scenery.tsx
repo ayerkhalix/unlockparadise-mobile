@@ -4,7 +4,7 @@ import { StatusBar } from "expo-status-bar";
 import { StyleSheet, View, type ViewProps } from "react-native";
 import { PhotoShade } from "@/components/photo-shade";
 
-const shorePhoto = require("../../../assets/welcome/nagtabon-beach.webp");
+const shorePhoto = require("../../../assets/welcome/labtay-beach.webp");
 const ocean = "#072c3a";
 const entryShade = `linear-gradient(180deg, rgba(7,44,58,0.44) 0%, rgba(7,44,58,0.03) 26%, rgba(7,44,58,0.67) 51%, ${ocean} 98%)`;
 const formShade = `linear-gradient(180deg, rgba(7,44,58,0.46) 0%, rgba(7,44,58,0.08) 19%, rgba(7,44,58,0.86) 38%, ${ocean} 67%)`;

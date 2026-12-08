@@ -19,6 +19,7 @@ import Animated, {
 import { PhotoShade } from "@/components/photo-shade";
 import { Action } from "@/components/action";
 import { useAppDialog } from "@/components/app-dialog";
+import { FeatureHelp } from "@/components/feature-help";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { RoundAction } from "@/components/round-action";
@@ -64,11 +65,19 @@ function AddItinerary({ empty = false }: { empty?: boolean }) {
 function LibraryHeader() {
   return (
     <View
-      style={{ paddingHorizontal: spacing.page, paddingVertical: spacing.sm }}
+      style={{
+        flexDirection: "row",
+        alignItems: "center",
+        justifyContent: "space-between",
+        gap: spacing.sm,
+        paddingHorizontal: spacing.page,
+        paddingVertical: spacing.sm,
+      }}
     >
       <EditorialTitle accessibilityRole="header" size="title">
         My itineraries
       </EditorialTitle>
+      <FeatureHelp feature="Itineraries" />
     </View>
   );
 }
@@ -76,11 +85,13 @@ function LibraryHeader() {
 function TripRow({
   trip,
   animate,
+  coverTick,
   onManage,
   pending,
 }: {
   trip: TripSummary;
   animate: boolean;
+  coverTick: number;
   onManage: () => void;
   pending: boolean;
 }) {
@@ -136,6 +147,7 @@ function TripRow({
               <TripCover
                 trip={trip}
                 animate={animate}
+                tick={coverTick}
                 size={cardWidth}
                 aspectRatio={cardWidth / (coverHeight || minimumCoverHeight)}
               />
@@ -244,6 +256,7 @@ function OwnedLibrary({ owner }: { owner: string }) {
     AppState.currentState === "active",
   );
   const [visible, setVisible] = useState<Set<string>>(new Set());
+  const [coverTick, setCoverTick] = useState(0);
   const onViewableItemsChanged = useCallback<
     NonNullable<FlatListProps<TripSummary>["onViewableItemsChanged"]>
   >(({ viewableItems }) => {
@@ -281,6 +294,12 @@ function OwnedLibrary({ owner }: { owner: string }) {
     network.isInternetReachable === true &&
     (network.type === NetworkStateType.WIFI ||
       network.type === NetworkStateType.ETHERNET);
+  const rotating = animated && visible.size > 0;
+  useEffect(() => {
+    if (!rotating) return;
+    const timer = setInterval(() => setCoverTick((tick) => tick + 1), 3000);
+    return () => clearInterval(timer);
+  }, [rotating]);
   if (
     query.error instanceof ApiError &&
     [401, 403].includes(query.error.status)
@@ -370,6 +389,7 @@ function OwnedLibrary({ owner }: { owner: string }) {
         <TripRow
           trip={item}
           animate={animated && visible.has(item.id)}
+          coverTick={coverTick}
           pending={deleting === item.id}
           onManage={() => manage(item)}
         />

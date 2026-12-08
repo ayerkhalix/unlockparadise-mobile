@@ -19,6 +19,7 @@ import { useQueryClient } from "@tanstack/react-query";
 import Animated from "react-native-reanimated";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
+import { FeatureHelp, portfolioVisitPrompt } from "@/components/feature-help";
 import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { PageControls } from "@/components/page-controls";
@@ -31,7 +32,7 @@ import { publicPhotos, type PlaceSummary } from "@/lib/api/places";
 import type { TravelerInterest } from "@/lib/api/traveler";
 import { useAccount } from "@/lib/query/provider";
 import { resolveTravelerTheme } from "@/lib/traveler-theme";
-import { brand, radius, spacing, useAppTheme } from "@/theme";
+import { radius, spacing, useAppTheme } from "@/theme";
 import { ProfileAvatar } from "./avatar";
 import { ProfileCollection } from "./profile-collection";
 import { ProfileIdentity } from "./profile-identity";
@@ -46,6 +47,10 @@ const travelerCategories: Record<TravelerInterest, string[]> = {
   culture: ["others"],
   food: ["restaurants"],
   coffee: ["coffee"],
+};
+type CollectionPage = {
+  kind: "bucketlist" | "portfolio";
+  item: CollectionEntry | null;
 };
 const visibleProfilePage = { itemVisiblePercentThreshold: 60 };
 
@@ -65,6 +70,7 @@ export function MemberProfile() {
   const [collection, setCollection] = useState<"bucketlist" | "portfolio">(
     "bucketlist",
   );
+  const collectionPager = useRef<FlatList<CollectionPage>>(null);
   const [visit, setVisit] = useState(0);
   useEffect(() => {
     if (!focused) return;
@@ -109,13 +115,21 @@ export function MemberProfile() {
     : matches;
   const client = useQueryClient();
   const theme = resolveTravelerTheme(interests);
-  const collectionQuery = collection === "bucketlist" ? bucket : portfolio;
-  const collectionRows =
-    collectionQuery.data?.data.filter((entry) => entry.place !== null) ?? [];
+
+  const collectionPages = (["bucketlist", "portfolio"] as const).flatMap(
+    (kind): CollectionPage[] => {
+      const query = kind === "bucketlist" ? bucket : portfolio;
+      const rows =
+        query.data?.data.filter((entry) => entry.place !== null).slice(0, 8) ??
+        [];
+      return rows.length
+        ? rows.map((item) => ({ kind, item }))
+        : [{ kind, item: null }];
+    },
+  );
   const collectionHref = collection === "bucketlist" ? "/saved" : "/portfolio";
   const collectionName =
     collection === "bucketlist" ? "Bucketlist" : "Portfolio";
-  const collectionWidth = cardWidth - 2 * (spacing.sm + 1);
   const viewCollection = (
     <Action
       label={`View all in ${collectionName}`}
@@ -175,28 +189,7 @@ export function MemberProfile() {
             gap: spacing.md,
           }}
         >
-          <View style={{ alignItems: "center" }}>
-            <ProfileAvatar size={58} />
-            <Text
-              style={{
-                ...typography.captionStrong,
-                fontSize: 11,
-                lineHeight: 15,
-                color: premium ? colors.gold : colors.accent,
-                backgroundColor: colors.background,
-                borderWidth: 1,
-                borderColor: premium ? brand.explorerPlus : colors.line,
-                borderRadius: spacing.sm,
-                marginTop: -spacing.xs,
-                paddingHorizontal: spacing.sm,
-                paddingVertical: 2,
-                textAlign: "center",
-                overflow: "hidden",
-              }}
-            >
-              {premium ? "Explorer+" : "Explorer"}
-            </Text>
-          </View>
+          <ProfileAvatar />
           <View
             style={{
               flex: inlineIdentity ? 1 : undefined,
@@ -252,69 +245,6 @@ export function MemberProfile() {
           />
         </View>
       </View>
-      {premium && (
-        <View
-          style={{
-            flexDirection: "row",
-            backgroundColor: colors.surface,
-            borderWidth: 1,
-            borderColor: colors.line,
-            borderRadius: radius.card,
-          }}
-        >
-          {(
-            [
-              ["Bucketlisted", count(bucket), "bucket", "/saved"],
-              ["In Portfolio", count(portfolio), "photos", "/portfolio"],
-            ] as const
-          ).map(([label, value, icon, href], index) => (
-            <Pressable
-              key={href}
-              accessibilityRole="button"
-              accessibilityLabel={`${label}, ${value}`}
-              onPress={() => router.push(href)}
-              style={({ pressed }) => ({
-                flex: 1,
-                alignItems: "center",
-                paddingVertical: spacing.sm,
-                gap: 2,
-                borderLeftWidth: index,
-                borderColor: colors.line,
-                backgroundColor: pressed ? colors.raised : "transparent",
-                borderTopLeftRadius: index ? 0 : radius.control,
-                borderBottomLeftRadius: index ? 0 : radius.control,
-                borderTopRightRadius: index ? radius.control : 0,
-                borderBottomRightRadius: index ? radius.control : 0,
-              })}
-            >
-              <View
-                style={{
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: 6,
-                }}
-              >
-                <Icon name={icon} size={16} color={colors.accent} />
-                <EditorialTitle
-                  size="card"
-                  style={{ fontVariant: ["tabular-nums"] }}
-                >
-                  {value}
-                </EditorialTitle>
-              </View>
-              <Text
-                style={{
-                  ...metadata,
-                  color: colors.text,
-                  textAlign: "center",
-                }}
-              >
-                {label}
-              </Text>
-            </Pressable>
-          ))}
-        </View>
-      )}
       <View style={{ gap: spacing.sm }}>
         <EditorialTitle size="card" accessibilityRole="header">
           For your next adventure
@@ -375,24 +305,17 @@ export function MemberProfile() {
         )}
       </View>
       {premium ? (
-        <View
-          style={{
-            borderWidth: 1,
-            borderColor: colors.line,
-            borderRadius: radius.sheet,
-            borderCurve: "continuous",
-            backgroundColor: colors.surface,
-            padding: spacing.sm,
-            gap: spacing.sm,
-          }}
-        >
+        <View style={{ gap: spacing.sm }}>
           <View
             accessibilityRole="tablist"
             style={{
               flexDirection: "row",
               gap: spacing.xs,
-              borderBottomWidth: 1,
+              padding: spacing.xs,
+              borderWidth: 1,
               borderColor: colors.line,
+              borderRadius: radius.card,
+              backgroundColor: colors.surface,
             }}
           >
             {(["bucketlist", "portfolio"] as const).map((kind) => {
@@ -403,7 +326,16 @@ export function MemberProfile() {
                   key={kind}
                   accessibilityRole="tab"
                   accessibilityState={{ selected }}
-                  onPress={() => setCollection(kind)}
+                  onPress={() => {
+                    setCollection(kind);
+                    const page = collectionPages.findIndex(
+                      (item) => item.kind === kind,
+                    );
+                    collectionPager.current?.scrollToOffset({
+                      offset: page * cardWidth,
+                      animated: false,
+                    });
+                  }}
                   style={({ pressed }) => ({
                     flex: 1,
                     minHeight: 54,
@@ -446,63 +378,79 @@ export function MemberProfile() {
                       flexShrink: 1,
                     }}
                   >
-                    {kind === "bucketlist" ? "Bucketlist" : "Portfolio"}
+                    {kind === "bucketlist" ? "Bucketlist" : "Portfolio"}{" "}
+                    {count(kind === "bucketlist" ? bucket : portfolio)}
                   </Text>
                 </Pressable>
               );
             })}
           </View>
-          {collectionRows.length ? (
-            <ProfileShelf
-              key={collection}
-              width={collectionWidth}
-              label={`${collectionName} destination`}
-              footerAction={viewCollection}
-            >
-              {collectionRows.slice(0, 8).map((item) => (
-                <ProfileCollection
-                  key={item.place_id}
-                  item={item}
-                  width={collectionWidth}
-                />
-              ))}
-            </ProfileShelf>
-          ) : (
-            <>
-              <View
-                style={{
-                  overflow: "hidden",
-                  padding: spacing.page,
-                  borderRadius: radius.card,
-                  backgroundColor: colors.raised,
-                }}
-              >
-                <TravelerScenery theme={theme} variant={collection} />
-                <StatusPanel
-                  skeleton="cover"
-                  inset={false}
-                  title={
-                    collectionQuery.isError
-                      ? "Couldn’t load this collection"
-                      : collectionQuery.isPending
-                        ? "Loading places"
-                        : collection === "portfolio"
-                          ? "No visits yet"
-                          : "Save your next adventure"
-                  }
-                  loading={
-                    collectionQuery.isPending && !collectionQuery.isPaused
-                  }
-                  onRetry={
-                    collectionQuery.isError
-                      ? () => void collectionQuery.refetch()
-                      : undefined
-                  }
-                />
-              </View>
-              {viewCollection}
-            </>
-          )}
+          <FlatList
+            ref={collectionPager}
+            horizontal
+            pagingEnabled
+            directionalLockEnabled
+            showsHorizontalScrollIndicator={false}
+            data={collectionPages}
+            keyExtractor={({ kind, item }) =>
+              kind + (item?.place_id ?? "-empty")
+            }
+            getItemLayout={(_, index) => ({
+              length: cardWidth,
+              offset: index * cardWidth,
+              index,
+            })}
+            onMomentumScrollEnd={({ nativeEvent }) => {
+              const page = Math.round(nativeEvent.contentOffset.x / cardWidth);
+              const next = collectionPages[page]?.kind;
+              if (next) setCollection(next);
+            }}
+            renderItem={({ item: { kind, item } }) => {
+              if (item)
+                return <ProfileCollection item={item} width={cardWidth} />;
+              const query = kind === "bucketlist" ? bucket : portfolio;
+              return (
+                <View
+                  style={{
+                    width: cardWidth,
+                    overflow: "hidden",
+                    padding: spacing.page,
+                    borderRadius: radius.card,
+                    backgroundColor: colors.raised,
+                  }}
+                >
+                  <TravelerScenery theme={theme} variant={kind} />
+                  {kind === "portfolio" && query.isSuccess ? (
+                    <Text style={{ ...typography.body, color: colors.text }}>
+                      {portfolioVisitPrompt}
+                    </Text>
+                  ) : (
+                    <StatusPanel
+                      inset={false}
+                      skeleton="cover"
+                      title={
+                        query.isError
+                          ? "Couldn’t load this collection"
+                          : query.isPending
+                            ? "Loading places"
+                            : "Save your next adventure"
+                      }
+                      loading={query.isPending && !query.isPaused}
+                      onRetry={
+                        query.isError ? () => void query.refetch() : undefined
+                      }
+                    />
+                  )}
+                </View>
+              );
+            }}
+          />
+          <View style={{ flexDirection: "row", alignItems: "center" }}>
+            <FeatureHelp
+              feature={collection === "bucketlist" ? "Bucketlist" : "Portfolio"}
+            />
+            {viewCollection}
+          </View>
         </View>
       ) : (
         <ExplorerPlusPreview feature="collections" />
@@ -515,12 +463,10 @@ function ProfileShelf({
   label,
   width,
   children,
-  footerAction,
 }: {
   label: string;
   width: number;
   children: ReactNode[];
-  footerAction?: ReactNode;
 }) {
   const scroll = useRef<FlatList<ReactNode>>(null);
   const [page, setPage] = useState(0);
@@ -569,21 +515,7 @@ function ProfileShelf({
         onViewableItemsChanged={onViewableItemsChanged}
         viewabilityConfig={visibleProfilePage}
       />
-      {footerAction ? (
-        <View
-          style={{
-            flexDirection: "row",
-            flexWrap: "wrap",
-            alignItems: "center",
-            paddingTop: spacing.xs,
-          }}
-        >
-          {pageControls}
-          {footerAction}
-        </View>
-      ) : (
-        pageControls
-      )}
+      {pageControls}
     </View>
   );
 }
