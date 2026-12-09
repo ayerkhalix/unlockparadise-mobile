@@ -14,9 +14,9 @@ import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { LaunchInProgress } from "@/lib/startup/map-surface";
 import { discoveryAreaLabels, type MapCanvasProps } from "./map-canvas.types";
 import { brand, loadingMotion, palette, spacing } from "@/theme";
-import { overviewCamera, type MapCamera } from "./map-camera";
+import { bearingChange, overviewCamera, type MapCamera } from "./map-camera";
+import { MapTabCompass, NorthResetHint } from "./map-tab-compass";
 import { PalawanMapPlaceholder } from "./palawan-map-placeholder";
-import { MapCredits } from "./map-credits";
 import { hasMapToken, NativeMap } from "./native-mapbox";
 
 const areaZoom = 13;
@@ -53,6 +53,7 @@ export function MapCanvas({
   const [readyAttempt, setReadyAttempt] = useState<number>();
   const ready = readyAttempt === mapAttempt;
   const launching = useContext(LaunchInProgress);
+  const compass = useContext(MapTabCompass);
   const [openingSurface, setOpeningSurface] = useState<OpeningSurface>();
   const [allowStartupCoast, setAllowStartupCoast] = useState(false);
   const [coastPaintedAttempt, setCoastPaintedAttempt] = useState<number>();
@@ -66,12 +67,54 @@ export function MapCanvas({
   const [viewport, setViewport] = useState<LayoutRectangle>();
   const [initial, setInitial] = useState<MapCamera>();
   const renderedAttempt = useRef<number>(undefined);
-  const { reduceMotion } = useAccessibilityPreferences();
+  const { reduceMotion, screenReader } = useAccessibilityPreferences();
   const lastView = useRef<MapState["properties"] | null>(null);
   const previousView = useRef<MapState["properties"] | null>(null);
+  const lastBearing = useRef<number>(undefined);
+  const gestureBearing = useRef<number>(undefined);
+  const rotated = useRef(false);
+  const [showNorthHint, setShowNorthHint] = useState(false);
   const selected = areas.find((area) => area.slug === selectedArea);
   const longitude = selected?.coords[0];
   const latitude = selected?.coords[1];
+  const updateBearing = useCallback(
+    (heading: number) => {
+      if (Number.isFinite(heading) && heading !== lastBearing.current) {
+        lastBearing.current = heading;
+        compass?.bearing.set(heading);
+      }
+    },
+    [compass],
+  );
+  const onCameraChanged = useCallback(
+    ({ properties, gestures }: MapState) => {
+      const previous = lastBearing.current;
+      const heading = properties.heading;
+      updateBearing(heading);
+      if (rotated.current) return;
+      if (!gestures.isGestureActive || screenReader || overlayBottom > 0) {
+        gestureBearing.current = undefined;
+        return;
+      }
+      gestureBearing.current ??= previous ?? heading;
+      if (bearingChange(gestureBearing.current, heading) >= 7) {
+        rotated.current = true;
+        setShowNorthHint(true);
+      }
+    },
+    [overlayBottom, screenReader, updateBearing],
+  );
+  useEffect(() => {
+    if (!compass || !ready || !visible || launching) return;
+    return compass.registerNorthReset(() => {
+      setShowNorthHint(false);
+      camera.current?.setCamera({
+        heading: 0,
+        animationMode: reduceMotion === false ? "easeTo" : "moveTo",
+        animationDuration: reduceMotion === false ? 300 : 0,
+      });
+    });
+  }, [compass, launching, ready, reduceMotion, visible]);
   if (!initial && viewport?.width && viewport.height && visible) {
     setInitial(overviewCamera(viewport));
   }
@@ -267,12 +310,27 @@ export function MapCanvas({
     <SymbolLayer
       key="area-labels"
       id="area-labels"
-      filter={["!=", ["get", "slug"], "puerto-princesa"]}
+      filter={[
+        "all",
+        ["!=", ["get", "slug"], "puerto-princesa"],
+        ["!=", ["get", "slug"], "ppc-south"],
+      ]}
       style={{
         ...areaLabelStyle,
         textOpacity: showMarkers ? 1 : 0,
         textOpacityTransition: transition(loadingMotion.markerStagger * 2),
         textVariableAnchor: ["bottom", "top", "left", "right"],
+      }}
+    />,
+    <SymbolLayer
+      key="puerto-south-label"
+      id="puerto-south-label"
+      filter={["==", ["get", "slug"], "ppc-south"]}
+      style={{
+        ...areaLabelStyle,
+        textOpacity: showMarkers ? 1 : 0,
+        textOpacityTransition: transition(loadingMotion.markerStagger * 2),
+        textVariableAnchor: ["top", "bottom", "left", "right"],
       }}
     />,
     <SymbolLayer
@@ -319,11 +377,17 @@ export function MapCanvas({
                 bottom: ornamentBottom,
                 left: spacing.md,
               }}
-              attributionEnabled={false}
+              attributionEnabled
+              attributionPosition={{
+                bottom: ornamentBottom,
+                right: spacing.md,
+              }}
+              tintColor={brand.photoPanel}
               scaleBarEnabled={false}
-              compassEnabled
-              compassFadeWhenNorth={false}
-              compassPosition={{ bottom: ornamentBottom, right: spacing.md }}
+              compassEnabled={false}
+              onCameraChanged={
+                ready && !launching && visible ? onCameraChanged : undefined
+              }
               onMapLoadingError={(error) => {
                 if (
                   renderedAttempt.current !== mapAttempt &&
@@ -332,6 +396,7 @@ export function MapCanvas({
                   onUnavailable({ kind: "tiles" });
               }}
               onMapIdle={({ properties }) => {
+                updateBearing(properties.heading);
                 lastView.current = properties;
                 // The idle frame includes the final camera, tiles and pin labels.
                 if (
@@ -381,25 +446,6 @@ export function MapCanvas({
                 </ShapeSource>
               )}
             </MapView>
-            {showSatellite && (
-              <MapCredits
-                bottom={ornamentBottom + spacing.lg}
-                feedbackUrl={() => {
-                  const {
-                    center: [longitude, latitude],
-                    zoom,
-                  } = lastView.current ?? initial;
-                  return (
-                    "https://apps.mapbox.com/feedback/#/" +
-                    longitude.toFixed(5) +
-                    "/" +
-                    latitude.toFixed(5) +
-                    "/" +
-                    zoom.toFixed(2)
-                  );
-                }}
-              />
-            )}
           </View>
           {showCoast && (
             <PalawanMapPlaceholder
@@ -414,6 +460,9 @@ export function MapCanvas({
             />
           )}
         </>
+      )}
+      {showNorthHint && visible && !screenReader && overlayBottom === 0 && (
+        <NorthResetHint />
       )}
     </View>
   );

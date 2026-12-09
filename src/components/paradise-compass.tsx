@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, type ComponentProps } from "react";
 import { View, type ColorValue } from "react-native";
 import Animated, {
   Easing,
@@ -47,9 +47,6 @@ export function ParadiseCompass({
   const turn = useSharedValue(0);
   const dimension = sizes[size];
   const ink = color ?? colors.accent;
-  const tick = Math.round(dimension * 0.13);
-  const needleHalf = Math.round(dimension * 0.12);
-  const needleHeight = Math.round(dimension * 0.27);
 
   useEffect(() => {
     if (!visible || reduced) return;
@@ -77,79 +74,75 @@ export function ParadiseCompass({
       style={{ width: dimension, height: dimension }}
     >
       {visible && (
-        <View
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            borderRadius: dimension,
-            borderWidth: 1,
-            borderColor: ink,
-          }}
-        >
-          <View
-            style={{
-              position: "absolute",
-              top: 0,
-              width: 1,
-              height: tick,
-              backgroundColor: ink,
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              bottom: 0,
-              width: 1,
-              height: tick,
-              backgroundColor: ink,
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              left: 0,
-              width: tick,
-              height: 1,
-              backgroundColor: ink,
-            }}
-          />
-          <View
-            style={{
-              position: "absolute",
-              right: 0,
-              width: tick,
-              height: 1,
-              backgroundColor: ink,
-            }}
-          />
-          <Animated.View style={[{ alignItems: "center" }, spin]}>
-            <View
-              style={{
-                width: 0,
-                height: 0,
-                borderLeftWidth: needleHalf,
-                borderRightWidth: needleHalf,
-                borderBottomWidth: needleHeight,
-                borderColor: "transparent",
-                borderBottomColor: ink,
-              }}
-            />
-            <View
-              style={{
-                width: 0,
-                height: 0,
-                borderLeftWidth: needleHalf,
-                borderRightWidth: needleHalf,
-                borderTopWidth: needleHeight,
-                borderColor: "transparent",
-                borderTopColor: color ?? colors.muted,
-                opacity: 0.56,
-              }}
-            />
-          </Animated.View>
-        </View>
+        <CompassDial
+          dimension={dimension}
+          ink={ink}
+          tailColor={color ?? colors.muted}
+          needleStyle={spin}
+        />
       )}
+    </View>
+  );
+}
+
+export function CompassDial({
+  dimension,
+  ink,
+  tailColor = ink,
+  needleStyle,
+}: {
+  dimension: number;
+  ink: ColorValue;
+  tailColor?: ColorValue;
+  needleStyle: ComponentProps<typeof Animated.View>["style"];
+}) {
+  const tick = Math.round(dimension * 0.13);
+  const needleHalf = Math.round(dimension * 0.12);
+  const needleHeight = Math.round(dimension * 0.27);
+  const spoke = { position: "absolute", backgroundColor: ink } as const;
+  const vertical = { ...spoke, width: 1, height: tick };
+  const horizontal = { ...spoke, width: tick, height: 1 };
+  const needle = {
+    width: 0,
+    height: 0,
+    borderLeftWidth: needleHalf,
+    borderRightWidth: needleHalf,
+    borderColor: "transparent",
+  } as const;
+  return (
+    <View
+      style={{
+        width: dimension,
+        height: dimension,
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: dimension,
+        borderWidth: 1,
+        borderColor: ink,
+      }}
+    >
+      <View style={[vertical, { top: 0 }]} />
+      <View style={[vertical, { bottom: 0 }]} />
+      <View style={[horizontal, { left: 0 }]} />
+      <View style={[horizontal, { right: 0 }]} />
+      <Animated.View style={[{ alignItems: "center" }, needleStyle]}>
+        <View
+          style={[
+            needle,
+            { borderBottomWidth: needleHeight, borderBottomColor: ink },
+          ]}
+        />
+        <View
+          style={[
+            needle,
+            {
+              borderTopWidth: needleHeight,
+              borderTopColor: tailColor,
+              opacity: 0.56,
+            },
+          ]}
+        />
+      </Animated.View>
     </View>
   );
 }

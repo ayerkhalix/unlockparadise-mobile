@@ -19,6 +19,7 @@ import { scheduleOnRN } from "react-native-worklets";
 import { Action } from "@/components/action";
 import { BrandedWindow } from "@/components/branded-window";
 import { Icon, type IconName } from "@/components/icon";
+import { featuresForCategories } from "@/lib/api/destination-features";
 import {
   defaultDiscoveryFilters,
   travelTimeLimit,
@@ -35,18 +36,30 @@ const transport: Facet[] = [
   { value: "boat", label: "Boat", icon: "islands" },
   { value: "hike", label: "Hike", icon: "walk" },
 ];
-const features: Facet[] = [
-  { value: "sunrise-view", label: "Sunrise", icon: "sunrise" },
-  { value: "sunset-view", label: "Sunset", icon: "sunset" },
-  { value: "surfing-spot", label: "Surfing", icon: "surf" },
-  { value: "accommodation-available", label: "Accommodation", icon: "stay" },
-];
+const featureIcons: Record<string, IconName> = {
+  sunrise: "sunrise",
+  sunset: "sunset",
+  surf: "surf",
+  kubo: "stay",
+  accommodation: "stay",
+  beach: "beach",
+  water: "river",
+  rivers: "river",
+  waterfalls: "waterfall",
+  food: "food",
+  activities: "activity",
+  culture: "culture",
+  experience: "compass",
+  souvenirs: "saved",
+};
 export function BrowseFilters({
+  category = "",
   filters,
   onApply,
   onReset,
   onClose,
 }: {
+  category?: string;
   filters: DiscoveryFilters;
   onApply: (filters: DiscoveryFilters) => void;
   onReset: () => void;
@@ -103,15 +116,17 @@ export function BrowseFilters({
         ))}
       </FilterGroup>
       <FilterGroup label="Destination features">
-        {features.map(({ value, label, icon }) => (
-          <FilterChip
-            key={value}
-            label={label}
-            icon={icon}
-            selected={draft.assets.includes(value)}
-            onPress={() => toggleFacet("assets", value)}
-          />
-        ))}
+        {featuresForCategories(category ? [category] : []).map(
+          ({ key, value, label }) => (
+            <FilterChip
+              key={value}
+              label={label}
+              icon={featureIcons[key]}
+              selected={draft.assets.includes(value)}
+              onPress={() => toggleFacet("assets", value)}
+            />
+          ),
+        )}
         <FilterChip
           label="Explorer+ only"
           icon="lock"

@@ -16,6 +16,7 @@ type ChoiceDialogProps = {
     tone?: "primary" | "destructive" | "cancel";
     busy?: boolean;
     keepOpen?: boolean;
+    unread?: boolean;
     onPress?: () => void;
   }[];
 };
@@ -67,37 +68,41 @@ function ChoiceRows({
           {message}
         </Text>
       )}
-      {options.map(({ label, selected, tone, busy, keepOpen, onPress }) => (
-        <Action
-          key={label}
-          nativeTouch
-          label={label}
-          busy={busy}
-          compact={compact}
-          tone={drawer ? "photo" : undefined}
-          textColor={drawer ? palette.dark.text : undefined}
-          align={tone ? "center" : "leading"}
-          variant={
-            tone === "destructive"
-              ? "danger"
-              : tone === "primary"
-                ? "primary"
-                : "quiet"
-          }
-          selected={selected}
-          trailingIcon={
-            selected
-              ? "check"
-              : selected === undefined && !tone
-                ? "chevron"
-                : undefined
-          }
-          onPress={() => {
-            if (keepOpen) onPress?.();
-            else dismiss(onPress);
-          }}
-        />
-      ))}
+      {options.map(
+        ({ label, selected, tone, busy, keepOpen, unread, onPress }) => (
+          <Action
+            key={label}
+            nativeTouch
+            label={unread ? label + ", unread" : label}
+            displayLabel={label}
+            unread={unread}
+            busy={busy}
+            compact={compact}
+            tone={drawer ? "photo" : undefined}
+            textColor={drawer ? palette.dark.text : undefined}
+            align={tone ? "center" : "leading"}
+            variant={
+              tone === "destructive"
+                ? "danger"
+                : tone === "primary"
+                  ? "primary"
+                  : "quiet"
+            }
+            selected={selected}
+            trailingIcon={
+              selected
+                ? "check"
+                : selected === undefined && !tone
+                  ? "chevron"
+                  : undefined
+            }
+            onPress={() => {
+              if (keepOpen) onPress?.();
+              else dismiss(onPress);
+            }}
+          />
+        ),
+      )}
     </>
   );
 }

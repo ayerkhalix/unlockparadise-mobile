@@ -257,8 +257,8 @@ function Preferences({
             />
           )}
           <ReminderSwitch
-            title="Travel inspiration"
-            detail="I’d like occasional Palawan ideas and offers by push notification. Up to three a week."
+            title="Palawan offers"
+            detail="Receive travel ideas and offers, up to three a week."
             value={data.inspiration}
             disabled={edit.isPending || (!ready && !data.inspiration)}
             onChange={(value) => toggle("inspiration", value)}

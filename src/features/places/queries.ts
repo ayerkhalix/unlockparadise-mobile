@@ -1,5 +1,6 @@
 import {
   type QueryClient,
+  queryOptions,
   useInfiniteQuery,
   useQuery,
 } from "@tanstack/react-query";
@@ -55,9 +56,8 @@ export function mapCatalogRetryInterval(error: unknown) {
   return error.status === 408 || error.status >= 500 ? 15000 : false;
 }
 
-export function useMapCatalog(enabled = true, recover = false) {
-  return useQuery({
-    enabled,
+export function mapCatalogOptions() {
+  return queryOptions({
     queryKey: mapCatalogQueryKey,
     queryFn: async ({ signal }) => {
       const catalog = await api.get("/api/v1/maps/", mapMetadataSchema, {
@@ -67,6 +67,13 @@ export function useMapCatalog(enabled = true, recover = false) {
         void writeMapCatalogCache(catalog).catch(() => {});
       return catalog;
     },
+  });
+}
+
+export function useMapCatalog(enabled = true, recover = false) {
+  return useQuery({
+    ...mapCatalogOptions(),
+    enabled,
     refetchInterval: ({ state }) =>
       recover && !state.data ? mapCatalogRetryInterval(state.error) : false,
   });
@@ -110,18 +117,14 @@ export function usePlaces(
     },
   });
 }
-export function useTravelTimePlaces(
+export function travelTimePlacesOptions(
   area: string,
   category: string,
-  search: string,
   expected?: number,
   owner?: string,
-  enabled = true,
-  filters?: DiscoveryFilters,
 ) {
   const filterKey = [area, category, expected];
-  return useQuery({
-    enabled,
+  return queryOptions({
     queryKey: owner
       ? [
           "account",
@@ -141,6 +144,21 @@ export function useTravelTimePlaces(
           ),
         expected,
       ),
+  });
+}
+
+export function useTravelTimePlaces(
+  area: string,
+  category: string,
+  search: string,
+  expected?: number,
+  owner?: string,
+  enabled = true,
+  filters?: DiscoveryFilters,
+) {
+  return useQuery({
+    ...travelTimePlacesOptions(area, category, expected, owner),
+    enabled,
     select: (places) =>
       filterDiscoveryPlaces(
         filters ? applyDiscoveryFilters(places, filters) : places,

@@ -4,6 +4,7 @@ import {
   use,
   useEffect,
   useState,
+  useSyncExternalStore,
   type PropsWithChildren,
 } from "react";
 import { AppState, Platform } from "react-native";
@@ -48,9 +49,24 @@ type Identity = {
   cultureTitle?: CultureTitle;
 };
 
+const isOnline = () => onlineManager.isOnline();
+
+function isTemporaryReadFailure(error: unknown) {
+  return (
+    !(error instanceof ApiError) ||
+    error.status === 408 ||
+    error.status === 429 ||
+    error.status >= 500
+  );
+}
+
 function useAccountState(identity: Identity | null, restoring: boolean) {
   const owner = identity?.id;
-  const network = Network.useNetworkState();
+  const online = useSyncExternalStore(
+    onlineManager.subscribe,
+    isOnline,
+    () => true,
+  );
   const query = useQuery({
     queryKey: ["account", owner, "identity"],
     enabled: Boolean(owner),
@@ -65,7 +81,12 @@ function useAccountState(identity: Identity | null, restoring: boolean) {
       return profile;
     },
     staleTime: 0,
-    refetchInterval: 30000,
+    refetchInterval: ({ state }) =>
+      state.error && isTemporaryReadFailure(state.error)
+        ? state.error instanceof ApiError && state.error.status === 429
+          ? 30000
+          : 5000
+        : 30000,
     refetchOnWindowFocus: "always",
     refetchOnReconnect: "always",
   });
@@ -78,16 +99,13 @@ function useAccountState(identity: Identity | null, restoring: boolean) {
     );
     return () => clearTimeout(timer);
   }, [query.dataUpdatedAt]);
+  const denied = query.isError && !isTemporaryReadFailure(query.error);
+  const confirmed =
+    owner && query.data?.data.id === owner ? query.data : undefined;
+  // Keep a verified account's current lease during a transport interruption.
+  // A server denial still takes effect immediately, and the lease never extends offline.
   const profile =
-    owner &&
-    query.data?.data.id === owner &&
-    !query.isError &&
-    !query.isPaused &&
-    query.dataUpdatedAt !== expiredAt &&
-    network.isConnected !== false &&
-    network.isInternetReachable !== false
-      ? query.data
-      : undefined;
+    !denied && query.dataUpdatedAt !== expiredAt ? confirmed : undefined;
   // The website confirms email/password registration before sign-in and only
   // sends social callback sessions through its separate account completion.
   const setupComplete =
@@ -100,14 +118,16 @@ function useAccountState(identity: Identity | null, restoring: boolean) {
     verifiedAt: query.dataUpdatedAt,
     verifiedOwner,
     premium: Boolean(verifiedOwner && profile?.access.premium),
+    clearPremiumCache: Boolean(
+      denied || (query.isSuccess && confirmed && !confirmed.access.premium),
+    ),
+    denied,
     checking: query.isFetching,
     reconnecting: Boolean(
       owner &&
       (query.isPaused ||
-        network.isConnected === false ||
-        network.isInternetReachable === false ||
-        (query.isError &&
-          (!(query.error instanceof ApiError) || query.error.status >= 500))),
+        !online ||
+        (query.isError && isTemporaryReadFailure(query.error))),
     ),
     retry: query.refetch,
   };
@@ -136,7 +156,7 @@ function AccountProvider({
   const account = useAccountState(identity, restoring);
   const owner = identity?.id;
   useEffect(() => {
-    if (!owner || account.premium) return;
+    if (!owner || !account.clearPremiumCache) return;
     const scope = {
       predicate: ({ queryKey }: { queryKey: readonly unknown[] }) =>
         queryKey[0] === "account" &&
@@ -146,14 +166,14 @@ function AccountProvider({
           queryKey[2] === "private-media" ||
           queryKey[2] === "trips" ||
           queryKey[2] === "collections" ||
-          (!account.verifiedOwner &&
+          (account.denied &&
             ["place", "traveler", "profile-photo"].includes(
               String(queryKey[2]),
             ))),
     };
     void client.cancelQueries(scope);
     client.removeQueries(scope);
-  }, [account.premium, account.verifiedOwner, client, owner]);
+  }, [account.clearPremiumCache, account.denied, client, owner]);
   return <AccountContext value={account}>{children}</AccountContext>;
 }
 
@@ -168,8 +188,7 @@ export function DataProvider({
         queries: {
           staleTime: 60000,
           gcTime: 300000,
-          retry: (count, error) =>
-            count < 1 && !(error instanceof ApiError && error.status < 500),
+          retry: (count, error) => count < 2 && isTemporaryReadFailure(error),
         },
         mutations: { retry: false },
       },
@@ -183,13 +202,14 @@ export function DataProvider({
   useEffect(() => {
     let refreshRunning: boolean | undefined;
     let disposed = false;
+    let networkRevision = 0;
     function syncRefresh() {
       const next =
         AppState.currentState === "active" && onlineManager.isOnline();
       if (disposed || refreshRunning === next) return;
       refreshRunning = next;
-      if (next) void supabase?.auth.startAutoRefresh();
-      else void supabase?.auth.stopAutoRefresh();
+      if (next) void supabase?.auth.startAutoRefresh().catch(() => {});
+      else void supabase?.auth.stopAutoRefresh().catch(() => {});
     }
     function setOnline(state: Network.NetworkState) {
       if (disposed) return;
@@ -198,14 +218,28 @@ export function DataProvider({
       );
       syncRefresh();
     }
+    function readNetwork() {
+      const revision = ++networkRevision;
+      void Network.getNetworkStateAsync()
+        .then((state) => {
+          if (revision === networkRevision) setOnline(state);
+        })
+        .catch(() => {});
+    }
     const app = AppState.addEventListener("change", (state) => {
       focusManager.setFocused(state === "active");
+      if (state === "active") readNetwork();
       syncRefresh();
     });
-    const network = Network.addNetworkStateListener(setOnline);
-    void Network.getNetworkStateAsync()
-      .then(setOnline)
-      .catch(() => {});
+    const network = Network.addNetworkStateListener((state) => {
+      networkRevision++;
+      setOnline(state);
+    });
+    const recovery = setInterval(() => {
+      if (AppState.currentState === "active" && !onlineManager.isOnline())
+        readNetwork();
+    }, 5000);
+    readNetwork();
     let previous: string | undefined;
     const auth = supabase?.auth.onAuthStateChange((event, session) => {
       const user = session?.user;
@@ -233,6 +267,7 @@ export function DataProvider({
       disposed = true;
       app.remove();
       network.remove();
+      clearInterval(recovery);
       auth?.data.subscription.unsubscribe();
       supabase?.auth.stopAutoRefresh();
     };

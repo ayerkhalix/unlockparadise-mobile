@@ -1,6 +1,7 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
 import {
+  bearingChange,
   canProjectCoast,
   mapProjection,
   overviewCamera,
@@ -27,20 +28,22 @@ test("the initial Palawan camera can project the coast on standard and narrow sc
 });
 
 test("the reference portrait keeps the four area pins in the supplied composition", () => {
-  const view = { width: 440, height: 873 };
+  const view = { width: 440, height: (1808 * 440) / 956 };
   const project = mapProjection(overviewCamera(view), view);
   const reference = [
-    { coordinates: [119.453714279, 11.180920243], pixels: [940, 966] },
-    { coordinates: [118.938119, 10.096134], pixels: [774, 1429] },
-    { coordinates: [118.703272, 9.928504], pixels: [686, 1506] },
-    { coordinates: [118.598878, 9.6139], pixels: [656, 1638] },
+    { coordinates: [119.453714279, 11.180920243], pixels: [680, 521] },
+    { coordinates: [118.938119, 10.096134], pixels: [573, 905] },
+    { coordinates: [118.703272, 9.928504], pixels: [506, 973] },
+    { coordinates: [118.598878, 9.6139], pixels: [489, 1080] },
   ];
   for (const {
     coordinates: [longitude, latitude],
     pixels: [expectedX, expectedY],
   } of reference) {
     const [x, y] = project(longitude, latitude);
-    assert.ok(Math.hypot(x - expectedX / 3, y - expectedY / 3) < 2);
+    assert.ok(
+      Math.hypot(x - (expectedX * 440) / 956, y - (expectedY * 440) / 956) < 2,
+    );
   }
 });
 
@@ -57,6 +60,12 @@ test("a restored bearing rotates the coastline about the same padded camera cent
   assert.ok(north[0] < center[0]);
   assert.ok(Math.abs(north[1] - center[1]) < 0.001);
   assert.deepEqual(parseMapCamera(JSON.stringify(camera)), camera);
+});
+
+test("a north crossing counts only the degrees actually rotated", () => {
+  assert.equal(bearingChange(359, 1), 2);
+  assert.equal(bearingChange(1, 359), 2);
+  assert.equal(bearingChange(-8, 10), 18);
 });
 
 test("invalid settings and more detailed, tilted, or distant views use a safe fallback", () => {

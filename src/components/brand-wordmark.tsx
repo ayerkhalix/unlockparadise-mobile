@@ -9,12 +9,14 @@ export function BrandWordmark({
   color,
   taglineColor = color,
   prominent = false,
+  centered = prominent,
   showTagline = true,
 }: {
   width: number;
   color: string;
   taglineColor?: string;
   prominent?: boolean;
+  centered?: boolean;
   showTagline?: boolean;
 }) {
   const { typography } = useAppTheme();
@@ -37,8 +39,8 @@ export function BrandWordmark({
           : "Unlock Paradise"
       }
       style={{
-        flex: prominent ? undefined : 1,
-        alignItems: prominent ? "center" : "flex-start",
+        flex: centered ? undefined : 1,
+        alignItems: centered ? "center" : "flex-start",
         gap: prominent ? 5 : 2,
       }}
     >
@@ -74,6 +76,7 @@ export function BrandWordmark({
             letterSpacing: prominent ? 1.1 : 0.45,
             includeFontPadding: false,
             color: taglineColor,
+            textAlign: centered ? "center" : "left",
           }}
         >
           {tagline}

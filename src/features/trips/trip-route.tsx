@@ -1,13 +1,22 @@
 import { router } from "expo-router";
 import { Pressable, ScrollView, Text, View } from "react-native";
 import { EditorialTitle } from "@/components/editorial-title";
+import { Action } from "@/components/action";
 import { Icon } from "@/components/icon";
 import type { TripStop } from "@/lib/api/trips";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { RouteMap } from "./route-map";
+import { shorterRouteOrder } from "./stop-order";
 
-export function TripRoute({ stops }: { stops: TripStop[] }) {
+export function TripRoute({
+  stops,
+  onOptimize,
+}: {
+  stops: TripStop[];
+  onOptimize?: (ids: string[]) => void;
+}) {
   const { colors, typography } = useAppTheme();
+  const shorterOrder = onOptimize ? shorterRouteOrder(stops) : undefined;
   const points = stops.flatMap((stop, index) =>
     stop.place?.coordinates
       ? [{ number: index + 1, coordinates: stop.place.coordinates }]
@@ -76,6 +85,15 @@ export function TripRoute({ stops }: { stops: TripStop[] }) {
               ? "One stop has a map location."
               : "No map locations for this day yet."}
         </Text>
+        {shorterOrder && onOptimize && (
+          <Action
+            label="Optimize route"
+            variant="quiet"
+            trailingIcon="navigation"
+            onPress={() => onOptimize(shorterOrder)}
+            style={{ alignSelf: "flex-start" }}
+          />
+        )}
       </View>
       {points.length > 0 && <RouteMap points={points} />}
     </View>

@@ -9,14 +9,18 @@ type MapPadding = { top: number; bottom: number; left: number; right: number };
 
 export const coastBounds = [114, 5, 124, 15.5] as const;
 
-// Calibrated to the reference portrait view using the four public area pins.
-const openingViewport = { width: 440, height: 873 };
-const openingZoom = 6.563;
+// Calibrated to the Android reference using the four public area pins.
+const openingViewport = { width: 440, height: 832.134 };
+const openingZoom = 6.7241;
 const zeroPadding: MapPadding = { top: 0, bottom: 0, left: 0, right: 0 };
 
 const radians = Math.PI / 180;
 const worldY = (latitude: number) =>
   0.5 - Math.asinh(Math.tan(latitude * radians)) / (2 * Math.PI);
+
+export function bearingChange(from: number, to: number) {
+  return Math.abs(((((to - from) % 360) + 540) % 360) - 180);
+}
 
 export function parseMapCamera(raw?: string | null): MapCamera | null {
   if (!raw) return null;
@@ -54,10 +58,10 @@ export function overviewCamera(view: MapViewport): MapCamera {
     Math.max(1, view.height) / openingViewport.height,
   );
   return {
-    center: [118.6841, 10.4115],
+    center: [118.6541, 10.1451],
     zoom: openingZoom + Math.log2(scale),
     pitch: 0,
-    bearing: 5.3,
+    bearing: 9.36,
   };
 }
 

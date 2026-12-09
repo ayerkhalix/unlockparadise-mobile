@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
 import { Image } from "expo-image";
 import {
   PixelRatio,
@@ -11,12 +11,13 @@ import {
 import { config } from "@/lib/api/config";
 import {
   displayPhotoDensity,
+  photoRequestWidth,
   preparedWidth,
   publicImageUrl,
 } from "@/lib/media/public-image";
 import { protectedImageLocation } from "@/lib/media/protected-image";
 import { api, useAccount } from "@/lib/query/provider";
-import { useQuery } from "@tanstack/react-query";
+import { focusManager, onlineManager, useQuery } from "@tanstack/react-query";
 import { brand, loadingMotion, spacing, useAppTheme } from "@/theme";
 import { useReducedLoadingMotion } from "@/lib/loading-motion";
 import { Icon, type IconName } from "./icon";
@@ -57,9 +58,7 @@ export function PublicPhoto({
     ? publicImageUrl(
         source,
         config.apiBaseUrl,
-        fit === "cover" && sourceAspectRatio
-          ? Math.max(width, (width / aspectRatio) * sourceAspectRatio)
-          : width,
+        photoRequestWidth(width, aspectRatio, sourceAspectRatio, fit),
         displayPhotoDensity(PixelRatio.get(), fullDetail),
         original,
       )
@@ -105,9 +104,7 @@ export function ProtectedPhoto({
     source || "",
   )?.[1];
   const size = preparedWidth(
-    fit === "cover" && sourceAspectRatio
-      ? Math.max(width, (width / aspectRatio) * sourceAspectRatio)
-      : width,
+    photoRequestWidth(width, aspectRatio, sourceAspectRatio, fit),
     displayPhotoDensity(PixelRatio.get(), fullDetail),
   );
   const query = useQuery({
@@ -177,12 +174,48 @@ function PhotoFrame({
 }) {
   const { colors, typography } = useAppTheme();
   const reduced = useReducedLoadingMotion();
-  const [failed, setFailed] = useState<string | null>(null);
+  const [failure, setFailure] = useState<{
+    uri: string;
+    count: number;
+    hidden: boolean;
+  }>();
+  const failed = failure?.uri === uri && failure.hidden;
   const [displayed, setDisplayed] = useState<string | null>(null);
+  useEffect(() => {
+    if (!failure?.hidden || failure.uri !== uri) return;
+    const { count } = failure;
+    let timer: ReturnType<typeof setTimeout> | undefined;
+    function schedule(recovering: boolean) {
+      clearTimeout(timer);
+      if (!onlineManager.isOnline() || !focusManager.isFocused()) return;
+      if (!recovering && count > 2) return;
+      timer = setTimeout(
+        () =>
+          setFailure((current) =>
+            current && current === failure
+              ? {
+                  ...current,
+                  hidden: false,
+                  count: recovering ? 0 : current.count,
+                }
+              : current,
+          ),
+        recovering ? 200 : count * 1200,
+      );
+    }
+    schedule(false);
+    const online = onlineManager.subscribe(() => schedule(true));
+    const focused = focusManager.subscribe(() => schedule(true));
+    return () => {
+      clearTimeout(timer);
+      online();
+      focused();
+    };
+  }, [failure, uri]);
   const heroPending =
     placeholder === "hero" &&
     priority === "high" &&
-    (loading || (uri && uri !== failed && uri !== displayed));
+    (loading || (uri && !failed && uri !== displayed));
   return (
     <View
       style={[
@@ -216,7 +249,7 @@ function PhotoFrame({
           accessibilityState={{ busy: true }}
           style={{ width: "100%", height: "100%" }}
         />
-      ) : !uri || failed === uri ? (
+      ) : !uri || failed ? (
         fallbackIcon ? (
           <Icon
             name={fallbackIcon}
@@ -249,7 +282,11 @@ function PhotoFrame({
           transition={reduced ? 0 : loadingMotion.contentFade}
           cachePolicy={cachePolicy}
           onError={() => {
-            setFailed(uri);
+            setFailure((previous) => ({
+              uri,
+              count: previous?.uri === uri ? previous.count + 1 : 1,
+              hidden: true,
+            }));
             onSourceError?.();
           }}
           onDisplay={() => {

@@ -10,6 +10,7 @@ import { Pressable as GesturePressable } from "react-native-gesture-handler";
 import { useAppTheme, palette, spacing, radius } from "@/theme";
 import { Icon, type IconName } from "./icon";
 import { ParadiseCompass, useDelayedLoading } from "./paradise-compass";
+import { UnreadDot } from "./unread-dot";
 export function Action({
   label,
   onPress,
@@ -27,6 +28,7 @@ export function Action({
   compact = false,
   tone,
   textColor,
+  unread = false,
 }: {
   label: string;
   onPress: (event: {
@@ -46,6 +48,7 @@ export function Action({
   compact?: boolean;
   tone?: "photo";
   textColor?: string;
+  unread?: boolean;
 }) {
   const { colors: themeColors, typography } = useAppTheme();
   const photo = tone === "photo";
@@ -63,6 +66,13 @@ export function Action({
           : colors.accent);
   const filled = variant === "primary";
   const outlined = variant === "secondary" || variant === "danger";
+  const icon = trailingIcon && (
+    <Icon
+      name={trailingIcon}
+      color={ink}
+      size={displayLabel === "" ? 24 : compact ? 16 : 18}
+    />
+  );
   return (
     <TouchTarget
       accessibilityRole="button"
@@ -130,12 +140,19 @@ export function Action({
         >
           {displayLabel ?? label}
         </Text>
-        {trailingIcon && (
-          <Icon
-            name={trailingIcon}
-            color={ink}
-            size={displayLabel === "" ? 24 : compact ? 16 : 18}
-          />
+        {unread ? (
+          <View
+            style={{
+              flexDirection: "row",
+              alignItems: "center",
+              gap: spacing.sm,
+            }}
+          >
+            <UnreadDot />
+            {icon}
+          </View>
+        ) : (
+          icon
         )}
       </View>
       {!!subtitle && (

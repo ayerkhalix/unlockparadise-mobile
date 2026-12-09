@@ -8,10 +8,19 @@ import type {
   NotificationPermissionsStatus,
 } from "expo-notifications";
 import { z } from "zod";
+import { ApiError } from "@/lib/api/client";
 import { changePushSettings } from "@/lib/api/push";
+import storage from "@/lib/startup/settings-storage";
 
 const installationKey = "upd.push.installation";
 const bindingKey = "upd.push.owner";
+const setupKey = "upd.push.setup.v1";
+const setupSchema = z.object({
+  choice: z.enum(["skipped", "alerts", "offers"]),
+  offerOwner: z.uuid().optional(),
+  offerApplied: z.boolean().optional(),
+});
+type PushSetup = z.infer<typeof setupSchema>;
 const projectId = z
   .uuid()
   .safeParse(
@@ -43,6 +52,19 @@ function allowed(
   return permission.granted || permission.ios?.status === provisional;
 }
 
+async function readSetup() {
+  try {
+    const raw = await storage.getItem(setupKey);
+    return raw ? setupSchema.safeParse(JSON.parse(raw)).data : undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+function saveSetup(setup: PushSetup) {
+  return storage.setItem(setupKey, JSON.stringify(setup));
+}
+
 export async function devicePushPermission(owner: string) {
   if (!pushAvailable) return "unavailable";
   const notifications = await pushModule();
@@ -54,14 +76,9 @@ export async function devicePushPermission(owner: string) {
     : "ask";
 }
 
-async function register(
-  owner: string,
-  prompt: boolean,
-  rotatedToken?: DevicePushToken,
+async function createChannels(
+  notifications: Awaited<ReturnType<typeof pushModule>>,
 ) {
-  if (!pushAvailable || !platform || !projectId)
-    throw new Error("Push delivery is unavailable in this build.");
-  const notifications = await pushModule();
   if (platform === "android") {
     await notifications.setNotificationChannelAsync("trip-reminders-v2", {
       name: "Trip reminders",
@@ -74,14 +91,61 @@ async function register(
       importance: notifications.AndroidImportance.DEFAULT,
     });
   }
+}
 
-  const installation = await SecureStore.getItemAsync(installationKey);
+async function requestPermission(
+  notifications: Awaited<ReturnType<typeof pushModule>>,
+  prompt: boolean,
+) {
   let permission = await notifications.getPermissionsAsync();
   const provisional = notifications.IosAuthorizationStatus.PROVISIONAL;
   if (prompt && !allowed(permission, provisional) && permission.canAskAgain)
     permission = await notifications.requestPermissionsAsync();
+  return allowed(permission, provisional);
+}
 
-  if (!allowed(permission, provisional)) {
+export async function canOfferNotificationPermission() {
+  if (!pushAvailable || (await readSetup())) return false;
+  if (await SecureStore.getItemAsync(bindingKey)) return false;
+  const notifications = await pushModule();
+  const permission = await notifications.getPermissionsAsync();
+  if (!permission.canAskAgain) return false;
+  if (platform === "android")
+    return !permission.granted || Number(Platform.Version) < 33;
+  return (
+    permission.ios?.status ===
+      notifications.IosAuthorizationStatus.NOT_DETERMINED ||
+    permission.status === "undetermined"
+  );
+}
+
+export function finishNotificationSetup(offers?: boolean) {
+  return inOrder(async () => {
+    if (offers === undefined) {
+      await saveSetup({ choice: "skipped" });
+      return;
+    }
+    const notifications = await pushModule();
+    await createChannels(notifications);
+    const enabled = await requestPermission(notifications, true);
+    await saveSetup({
+      choice: enabled ? (offers ? "offers" : "alerts") : "skipped",
+    });
+  });
+}
+
+async function register(
+  owner: string,
+  prompt: boolean,
+  rotatedToken?: DevicePushToken,
+  initialInspiration?: true,
+) {
+  if (!pushAvailable || !platform || !projectId)
+    throw new Error("Push delivery is unavailable in this build.");
+  const notifications = await pushModule();
+  await createChannels(notifications);
+  const installation = await SecureStore.getItemAsync(installationKey);
+  if (!(await requestPermission(notifications, prompt))) {
     if (installation)
       await changePushSettings(owner, {
         action: "unregister",
@@ -91,7 +155,7 @@ async function register(
       throw new Error(
         "Allow Unlock Paradise notifications in your phone settings.",
       );
-    return;
+    return false;
   }
 
   const id = installation || randomUUID();
@@ -100,14 +164,32 @@ async function register(
     projectId,
     ...(rotatedToken ? { devicePushToken: rotatedToken } : {}),
   });
-  await changePushSettings(owner, {
-    action: "register",
+  const registration = {
+    action: "register" as const,
     installation_id: id,
     token: token.data,
     platform,
-    custom_sound: true,
-  });
+    custom_sound: true as const,
+  };
+  let savedDefault = false;
+  try {
+    const settings = await changePushSettings(owner, {
+      ...registration,
+      ...(initialInspiration ? { initial_inspiration: true } : {}),
+    });
+    savedDefault = settings.initial_inspiration_saved === true;
+  } catch (error) {
+    // A phone can update before the website deploys the new registration field.
+    if (
+      !initialInspiration ||
+      !(error instanceof ApiError) ||
+      error.status !== 400
+    )
+      throw error;
+    await changePushSettings(owner, registration);
+  }
   await SecureStore.setItemAsync(bindingKey, owner);
+  return savedDefault;
 }
 
 export function enableDevicePush(owner: string) {
@@ -117,8 +199,21 @@ export function enableDevicePush(owner: string) {
 export function refreshDevicePush(owner: string, token?: DevicePushToken) {
   if (!pushAvailable) return Promise.resolve();
   return inOrder(async () => {
-    if ((await SecureStore.getItemAsync(bindingKey)) !== owner) return;
-    await register(owner, false, token);
+    const binding = await SecureStore.getItemAsync(bindingKey);
+    const setup = await readSetup();
+    if (binding !== owner && (!setup || setup.choice === "skipped")) return;
+    const initialInspiration =
+      setup?.choice === "offers" &&
+      !setup.offerApplied &&
+      (!setup.offerOwner || setup.offerOwner === owner);
+    if (!initialInspiration) {
+      await register(owner, false, token);
+      return;
+    }
+    const pending = { ...setup, offerOwner: owner };
+    if (!setup.offerOwner) await saveSetup(pending);
+    if (await register(owner, false, token, true))
+      await saveSetup({ ...pending, offerApplied: true });
   });
 }
 

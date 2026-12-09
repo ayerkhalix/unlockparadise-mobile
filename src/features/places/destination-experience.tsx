@@ -1,7 +1,12 @@
-import { useEffect, useRef, useState, type ReactNode } from "react";
+import {
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import {
   BackHandler,
-  FlatList,
   Platform,
   ScrollView,
   Share,
@@ -9,8 +14,9 @@ import {
   Text,
   View,
   useWindowDimensions,
+  type FlatListProps,
 } from "react-native";
-import { Pressable } from "react-native-gesture-handler";
+import { FlatList, Pressable } from "react-native-gesture-handler";
 import { Stack, useIsFocused, useRouter } from "expo-router";
 import { StatusBar } from "expo-status-bar";
 import Animated, {
@@ -27,6 +33,7 @@ import {
   type SheetScroll,
 } from "@/components/snap-sheet";
 import { PublicPhoto, ProtectedPhoto } from "@/components/public-photo";
+import { sheetStops } from "@/components/sheet-geometry";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { PhotoShade } from "@/components/photo-shade";
@@ -40,14 +47,11 @@ import {
 } from "@/theme";
 import { config } from "@/lib/api/config";
 import { destinationSharePayload } from "@/lib/destination-share";
-import {
-  galleryPhotoId,
-  useGalleryMedia,
-  usePublicGalleryPreload,
-} from "./gallery-media";
+import { galleryPhotoId, useGalleryMedia } from "./gallery-media";
 import { GalleryViewer } from "./gallery-viewer";
 
 const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
+const previewViewability = { itemVisiblePercentThreshold: 60 };
 
 function GuideTab({
   label,
@@ -150,6 +154,14 @@ export function DestinationExperience({
   const [paintedHero, setPaintedHero] = useState(false);
   const [galleryIndex, setGalleryIndex] = useState(0);
   const visiblePhoto = Math.min(photoIndex, Math.max(0, photos.length - 1));
+  const photoBecameVisible = useCallback<
+    NonNullable<
+      FlatListProps<(typeof photos)[number]>["onViewableItemsChanged"]
+    >
+  >(({ viewableItems }) => {
+    const index = viewableItems[0]?.index;
+    if (index != null) setPhotoIndex(index);
+  }, []);
   const [section, setSection] = useState(
     initialReviews ? "Reviews" : "Overview",
   );
@@ -157,21 +169,38 @@ export function DestinationExperience({
   const [footerHeight, setFooterHeight] = useState(actions ? 80 : 0);
   const bottomClearance = actions ? footerHeight : insets.bottom;
   const available = Math.max(0, height - bottomClearance);
-  const heroHeight = available * 0.68;
+  const sheetTop = insets.top + spacing.sm;
+  const preferredPreviewHeight = Math.max(
+    height * 0.3,
+    Math.min(height * 0.35, width * 0.75),
+  );
+  const compactPreview = preferredPreviewHeight < 270 || fontScale >= 1.4;
+  const previewHeight = Math.max(
+    preferredPreviewHeight,
+    sheetTop +
+      spacing.xxl * 2 +
+      (typography.title.lineHeight + typography.body.lineHeight) * fontScale,
+  );
+  const collapsedHeight = available - previewHeight;
+  const [expandedTop, , heroHeight] = sheetStops(
+    available,
+    sheetTop,
+    collapsedHeight,
+    collapsedHeight,
+  );
   const Photo = accountMedia ? ProtectedPhoto : PublicPhoto;
+  const canOpenGallery = !locked && galleryLabel !== null && photos.length > 0;
+  const previewImageWidth = Math.max(
+    width * (canOpenGallery ? 1.5 : 1),
+    heroHeight,
+  );
   const prepared = useGalleryMedia(
     photos,
-    width,
-    false,
+    previewImageWidth,
+    true,
     accountMedia && !locked,
   );
-  const canOpenGallery = !locked && galleryLabel !== null && photos.length > 0;
   const showingGallery = canOpenGallery && fullscreen;
-  usePublicGalleryPreload(
-    photos,
-    width,
-    focused && paintedHero && canOpenGallery && !accountMedia,
-  );
   useEffect(() => {
     if (!focused || !showingGallery) return;
     const subscription = BackHandler.addEventListener(
@@ -203,6 +232,31 @@ export function DestinationExperience({
     setGalleryIndex(index);
     setFullscreen(true);
   };
+  const galleryCount = canOpenGallery && (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={
+        galleryLabel && galleryLabel !== "Gallery"
+          ? "Open " + galleryLabel
+          : "Open fullscreen photos"
+      }
+      onPress={() => openPhotos(visiblePhoto)}
+      style={{
+        minWidth: 48,
+        minHeight: 48,
+        alignSelf: "flex-end",
+        alignItems: "center",
+        justifyContent: "center",
+        borderRadius: radius.pill,
+        paddingHorizontal: spacing.sm,
+        backgroundColor: "rgba(5,31,38,0.5)",
+      }}
+    >
+      <Text style={{ ...typography.label, color: "#ffffff" }}>
+        {visiblePhoto + 1} / {photos.length}
+      </Text>
+    </Pressable>
+  );
   const heroActions = (
     <View
       pointerEvents="box-none"
@@ -224,22 +278,28 @@ export function DestinationExperience({
           router.canGoBack() ? router.back() : router.replace("/destinations")
         }
       />
-      <RoundAction
-        icon="share"
-        label="Share destination"
-        color={brand.photoPanel}
-        style={{ backgroundColor: "rgba(5,31,38,0.5)" }}
-        onPress={async () => {
-          setShareError(false);
-          try {
-            await Share.share(
-              destinationSharePayload(config.apiBaseUrl, id, Platform.OS),
-            );
-          } catch {
-            setShareError(true);
-          }
-        }}
-      />
+      <View
+        pointerEvents="box-none"
+        style={{ flexDirection: "row", gap: spacing.sm }}
+      >
+        {compactPreview && galleryCount}
+        <RoundAction
+          icon="share"
+          label="Share destination"
+          color={brand.photoPanel}
+          style={{ backgroundColor: "rgba(5,31,38,0.5)" }}
+          onPress={async () => {
+            setShareError(false);
+            try {
+              await Share.share(
+                destinationSharePayload(config.apiBaseUrl, id, Platform.OS),
+              );
+            } catch {
+              setShareError(true);
+            }
+          }}
+        />
+      </View>
     </View>
   );
   if (locked) {
@@ -332,6 +392,7 @@ export function DestinationExperience({
               data={photos}
               horizontal
               pagingEnabled
+              directionalLockEnabled
               initialNumToRender={2}
               maxToRenderPerBatch={2}
               windowSize={5}
@@ -344,17 +405,8 @@ export function DestinationExperience({
               })}
               showsHorizontalScrollIndicator={false}
               keyExtractor={(photo) => photo.source}
-              onMomentumScrollEnd={({ nativeEvent }) =>
-                setPhotoIndex(
-                  Math.max(
-                    0,
-                    Math.min(
-                      photos.length - 1,
-                      Math.round(nativeEvent.contentOffset.x / width),
-                    ),
-                  ),
-                )
-              }
+              onViewableItemsChanged={photoBecameVisible}
+              viewabilityConfig={previewViewability}
               renderItem={({ item, index }) => (
                 <Pressable
                   onPress={() => openPhotos(index)}
@@ -371,8 +423,9 @@ export function DestinationExperience({
                     {...item}
                     fromNonPremiumGuide={fromNonPremiumGuide}
                     label={item.alt || title}
-                    width={width}
-                    aspectRatio={width / heroHeight}
+                    width={previewImageWidth}
+                    aspectRatio={width / Math.max(1, heroHeight)}
+                    fullDetail
                     priority={index === visiblePhoto ? "high" : "normal"}
                     placeholder="hero"
                     onDisplay={
@@ -408,35 +461,11 @@ export function DestinationExperience({
               position: "absolute",
               left: spacing.page,
               right: spacing.page,
-              bottom: spacing.xl,
+              bottom: compactPreview ? spacing.lg : spacing.xl,
               gap: spacing.sm,
             }}
           >
-            {galleryLabel !== null && photos.length > 0 && (
-              <Pressable
-                accessibilityRole="button"
-                accessibilityLabel={
-                  galleryLabel && galleryLabel !== "Gallery"
-                    ? "Open " + galleryLabel
-                    : "Open fullscreen photos"
-                }
-                onPress={() => openPhotos(visiblePhoto)}
-                style={{
-                  minWidth: 48,
-                  minHeight: 48,
-                  alignSelf: "flex-end",
-                  alignItems: "center",
-                  justifyContent: "center",
-                  borderRadius: radius.pill,
-                  paddingHorizontal: spacing.sm,
-                  backgroundColor: "rgba(5,31,38,0.5)",
-                }}
-              >
-                <Text style={{ ...typography.label, color: "#ffffff" }}>
-                  {visiblePhoto + 1} / {photos.length}
-                </Text>
-              </Pressable>
-            )}
+            {!compactPreview && galleryCount}
             <EditorialTitle
               size="display"
               color="#ffffff"
@@ -484,12 +513,10 @@ export function DestinationExperience({
         <SnapSheet
           ref={sheet}
           height={available}
-          top={insets.top + spacing.sm}
-          collapsed={
-            fontScale >= 1.4 ? available * 0.42 : available - heroHeight
-          }
-          middle={available * 0.58}
-          initial={height < 650 || fontScale >= 1.4 ? 1 : 2}
+          top={sheetTop}
+          collapsed={collapsedHeight}
+          middle={available - (expandedTop + heroHeight) / 2}
+          initial={2}
           label="Destination information sheet"
           handleColor={surface.muted}
           scrollKey={activeSection}
@@ -567,6 +594,14 @@ export function DestinationExperience({
             index={Math.min(galleryIndex, photos.length - 1)}
             onPage={setGalleryIndex}
             protectedMedia={accountMedia}
+            prepared={
+              accountMedia
+                ? {
+                    pending: prepared.pending,
+                    locations: prepared.fullscreen,
+                  }
+                : undefined
+            }
             fromNonPremiumGuide={fromNonPremiumGuide}
             focused={showingGallery}
             onClose={() => setFullscreen(false)}

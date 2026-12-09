@@ -11,13 +11,12 @@ import { accountPlaceDetailSchema } from "@/lib/api/places";
 import {
   getTrip,
   existingStopDay,
-  getTripLibrary,
-  itineraryLibraryKey,
   tripIdSchema,
   tripKey,
   type StopDraft,
 } from "@/lib/api/trips";
 import { api, useAccount } from "@/lib/query/provider";
+import { itineraryLibraryOptions } from "@/lib/query/travel-library";
 import { radius, spacing, useAppTheme } from "@/theme";
 import {
   useGuideCatalogEntry,
@@ -232,13 +231,8 @@ function OwnedPicker({
     ? publishedAreas
     : (catalog.data?.place_areas ?? []);
   const library = useInfiniteQuery({
-    queryKey: itineraryLibraryKey(owner),
+    ...itineraryLibraryOptions(owner),
     enabled: place.isSuccess,
-    initialPageParam: 1,
-    queryFn: ({ pageParam, signal }) =>
-      getTripLibrary(api, owner, pageParam, signal),
-    getNextPageParam: ({ page, pages }) =>
-      page < pages ? page + 1 : undefined,
   });
   if (place.isError)
     return (

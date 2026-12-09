@@ -90,7 +90,9 @@ export function SnapSheet({
   const headerEnd = useSharedValue(84);
   const fromContent = useSharedValue(false);
   const pullFromScrollTop = useSharedValue(false);
-  const canScroll = index === 0 || (scrollAtMiddle && index === 1);
+  const canScroll =
+    (scroll || Boolean(renderScroll)) &&
+    (index === 0 || (scrollAtMiddle && index === 1));
   const scrollOwnsDrag = Boolean(renderScroll);
   const spring = { ...motion.sheet, reduceMotion: ReduceMotion.System };
   const onScroll = useAnimatedScrollHandler((event) => {
@@ -265,7 +267,9 @@ export function SnapSheet({
             </Animated.ScrollView>
           </GestureDetector>
         ) : (
-          <View style={{ flex: 1 }}>{children}</View>
+          <View onLayout={onScrollLayout} style={{ flex: 1 }}>
+            {children}
+          </View>
         )}
         {footer}
         <View

@@ -91,6 +91,7 @@ export const brand = {
   mapPin: "#079d9b",
   goldWash: "#f8e2b5",
   goldInk: "#66450e",
+  unread: "#d9413d",
 } as const;
 export const filterAccent = {
   light: palette.light.accent,

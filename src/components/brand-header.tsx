@@ -1,6 +1,6 @@
 import { Image } from "expo-image";
-import { useRouter } from "expo-router";
-import { useState } from "react";
+import { useIsFocused, useRouter } from "expo-router";
+import { useContext, useState } from "react";
 import {
   StyleSheet,
   View,
@@ -10,6 +10,8 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { signOutCurrentDevice } from "@/lib/auth/actions";
 import { useAccount } from "@/lib/query/provider";
+import { usePushInbox } from "@/features/notifications/inbox-queries";
+import { LaunchInProgress } from "@/lib/startup/map-surface";
 import { brand, spacing, useAppTheme } from "@/theme";
 import { ChoiceDialog } from "./choice-dialog";
 import { BrandWordmark } from "./brand-wordmark";
@@ -19,6 +21,7 @@ const menu = [
   { label: "About", route: "/about" },
   { label: "Membership", route: "/membership-details" },
   { label: "Merchandise", route: "/merchandise" },
+  { label: "Notifications", route: "/notification-inbox" },
   { label: "Help", route: "/help" },
   { label: "Settings", route: "/profile-settings" },
 ] as const;
@@ -35,6 +38,10 @@ export function BrandHeader({
   const router = useRouter();
   const { colors } = useAppTheme();
   const { identity, restoring } = useAccount();
+  const focused = useIsFocused();
+  const launching = useContext(LaunchInProgress);
+  const inbox = usePushInbox(focused && !launching);
+  const unread = (inbox.data?.pages[0]?.unread ?? 0) > 0;
   const titleColor = overPhoto ? brand.photoPanel : colors.text;
   const insets = useSafeAreaInsets();
   const { width } = useWindowDimensions();
@@ -98,8 +105,9 @@ export function BrandHeader({
         <RoundAction
           icon="menu"
           nativeTouch={compact && !overPhoto}
-          label="Open menu"
+          label={unread ? "Open menu, unread notifications" : "Open menu"}
           color={titleColor}
+          unread={unread}
           expanded={menuOpen}
           onPress={() => setMenuOpen(true)}
         />
@@ -113,6 +121,7 @@ export function BrandHeader({
           options={[
             ...menu.map(({ label, route }) => ({
               label,
+              unread: route === "/notification-inbox" && unread,
               onPress: () => router.push(route),
             })),
             ...(!identity && !restoring

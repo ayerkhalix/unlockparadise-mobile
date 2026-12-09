@@ -20,6 +20,17 @@ export function displayPhotoDensity(density: number, fullDetail: boolean) {
   return fullDetail ? density : Math.min(density, 2.5);
 }
 
+export function photoRequestWidth(
+  width: number,
+  aspectRatio: number,
+  sourceAspectRatio: number | undefined,
+  fit: "cover" | "contain",
+) {
+  return fit === "cover" && sourceAspectRatio
+    ? Math.max(width, (width / aspectRatio) * sourceAspectRatio)
+    : width;
+}
+
 export function publicImageUrl(
   source: string,
   origin: string,

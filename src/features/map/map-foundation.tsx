@@ -6,19 +6,25 @@ import {
   useRef,
   useState,
   useSyncExternalStore,
-  type ComponentRef,
 } from "react";
-import { BackHandler, Platform, StyleSheet, Text, View } from "react-native";
+import {
+  BackHandler,
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
-import { focusManager, onlineManager } from "@tanstack/react-query";
+import {
+  focusManager,
+  onlineManager,
+  useQueryClient,
+} from "@tanstack/react-query";
 import { StatusBar } from "expo-status-bar";
 import * as Location from "expo-location";
 import { selectionAsync } from "expo-haptics";
-import Animated, {
-  FadeIn,
-  ReduceMotion,
-  useReducedMotion,
-} from "react-native-reanimated";
+import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
 import { Action } from "@/components/action";
 import { BrandHeader } from "@/components/brand-header";
 import { EditorialTitle } from "@/components/editorial-title";
@@ -26,9 +32,11 @@ import { RoundAction } from "@/components/round-action";
 import { sheetStops } from "@/components/sheet-geometry";
 import { SnapSheet } from "@/components/snap-sheet";
 import { StatusPanel } from "@/components/status-panel";
+import { BrowseFilters } from "@/features/places/browse-filters";
 import { DestinationFeed } from "@/features/places/destination-feed";
 import {
   mapCatalogRetryInterval,
+  travelTimePlacesOptions,
   useMapCatalog,
 } from "@/features/places/queries";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
@@ -38,9 +46,22 @@ import {
 } from "@/lib/startup/map-surface";
 import { brand, loadingMotion, radius, spacing, useAppTheme } from "@/theme";
 import { categoriesForArea } from "@/lib/api/contracts";
+import { useOnlineTask } from "@/lib/query/online-task";
+import { useAccount } from "@/lib/query/provider";
+import {
+  defaultDiscoveryFilters,
+  discoveryFilterCount,
+  discoveryFiltersForCategory,
+} from "@/lib/api/discovery-filters";
 import { CategoryCards, CategoryDock } from "./discovery-controls";
+import { orderedCategories } from "./category-grid";
+import { prepareCategoryPhotos } from "./category-preparation";
 import { MapCanvas } from "./map-canvas";
-import { discoveryAreaLabels, type MapProblem } from "./map-canvas.types";
+import {
+  discoveryAreaLabels,
+  mapAttributionClearance,
+  type MapProblem,
+} from "./map-canvas.types";
 
 const revealControls = FadeIn.duration(loadingMotion.contentFade).reduceMotion(
   ReduceMotion.System,
@@ -51,9 +72,11 @@ const serverActive = () => true;
 
 export function MapFoundation() {
   const { colors, typography } = useAppTheme();
-  const reduceMotion = useReducedMotion();
-  const categoryScroll = useRef<ComponentRef<typeof Animated.ScrollView>>(null);
+  const { width, fontScale } = useWindowDimensions();
   const focused = useIsFocused();
+  const client = useQueryClient();
+  const { premium, verifiedOwner } = useAccount();
+  const owner = premium ? verifiedOwner : undefined;
   const online = useSyncExternalStore(
     onlineManager.subscribe,
     isOnline,
@@ -71,6 +94,8 @@ export function MapFoundation() {
   const [area, setArea] = useState("");
   const [revealedArea, setRevealedArea] = useState("");
   const [chosenCategory, setCategory] = useState("");
+  const [filters, setFilters] = useState(defaultDiscoveryFilters);
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [height, setHeight] = useState(0);
   const [categoryViewport, setCategoryViewport] = useState(0);
   const [toolbarHeight, setToolbarHeight] = useState(120);
@@ -110,8 +135,12 @@ export function MapFoundation() {
     height > 0,
   );
   const availability = catalog.data?.availability[area];
-  const categories = categoriesForArea(catalog.data, area).filter(
-    ({ slug }) => (availability?.[slug] ?? 0) > 0,
+  const categories = useMemo(
+    () =>
+      categoriesForArea(catalog.data, area).filter(
+        ({ slug }) => (availability?.[slug] ?? 0) > 0,
+      ),
+    [area, availability, catalog.data],
   );
   const category = categories.find(({ slug }) => slug === chosenCategory)?.slug;
   const sheetTop = toolbarHeight + spacing.md;
@@ -119,6 +148,42 @@ export function MapFoundation() {
   const preferredSheetHeight = height * 0.84;
   const stops = sheetStops(height, sheetTop, collapsed, preferredSheetHeight);
   const initialSheetIndex = stops[0] === stops[1] ? 0 : 1;
+  // The handle and title occupy 36 and 48 points in the first sheet detent.
+  const categoryHeight = Math.max(
+    0,
+    height - stops[initialSheetIndex] - 36 - 48 - spacing.md,
+  );
+  const prepareArea = useCallback(
+    async (active: () => boolean) => {
+      const first = orderedCategories(categories, true)[0];
+      const count = first ? availability?.[first.slug] : undefined;
+      if (first && count && count <= 100) {
+        void client.prefetchQuery(
+          travelTimePlacesOptions(area, first.slug, count, owner),
+        );
+      }
+      await prepareCategoryPhotos(
+        categories,
+        { width, fontScale, viewportHeight: categoryHeight },
+        true,
+        active,
+      );
+    },
+    [
+      area,
+      availability,
+      categories,
+      categoryHeight,
+      client,
+      fontScale,
+      owner,
+      width,
+    ],
+  );
+  useOnlineTask(
+    focused && !launching && !!area && !category && categories.length > 0,
+    prepareArea,
+  );
   const fallbackControls = Boolean(
     mapProblem ||
     recoveringMap ||
@@ -156,6 +221,8 @@ export function MapFoundation() {
       setArea(slug);
       setRevealedArea((current) => (current === slug ? slug : ""));
       setCategory("");
+      setFilters(defaultDiscoveryFilters);
+      if (slug !== area) setCategoryViewport(0);
       setSheetIndex(undefined);
       setLocationMessage("");
     },
@@ -165,6 +232,7 @@ export function MapFoundation() {
     setArea("");
     setRevealedArea("");
     setCategory("");
+    setFiltersOpen(false);
   }, []);
 
   useEffect(() => {
@@ -283,7 +351,9 @@ export function MapFoundation() {
               right: spacing.md,
               ...(fallbackControls
                 ? { top: toolbarHeight + spacing.sm }
-                : { bottom: spacing.xxl + spacing.md }),
+                : {
+                    bottom: spacing.sm + mapAttributionClearance,
+                  }),
               gap: spacing.sm,
             }}
           >
@@ -291,7 +361,12 @@ export function MapFoundation() {
               <RoundAction
                 icon="info"
                 label="Tips"
-                onPress={() => router.push("/feature-tips")}
+                onPress={() =>
+                  router.push({
+                    pathname: "/feature-tips",
+                    params: { topic: "map" },
+                  })
+                }
                 style={{ backgroundColor: colors.surface }}
               />
             )}
@@ -405,12 +480,12 @@ export function MapFoundation() {
             collapsed={collapsed}
             middle={preferredSheetHeight}
             initial={initialSheetIndex}
+            scroll={height < 460 || fontScale >= 1.6}
             scrollAtMiddle
             slideIn
             label={selected.name}
             onChange={setSheetIndex}
             scrollKey={category}
-            scrollRef={categoryScroll}
             contentPaddingBottom={spacing.md}
             onScrollLayout={(event) =>
               setCategoryViewport(event.nativeEvent.layout.height)
@@ -436,6 +511,18 @@ export function MapFoundation() {
                       {selected.name}
                     </EditorialTitle>
                   </View>
+                  {category && (
+                    <RoundAction
+                      icon="filters"
+                      nativeTouch
+                      label={
+                        discoveryFilterCount(filters)
+                          ? `Filters, ${discoveryFilterCount(filters)} applied`
+                          : "Filters"
+                      }
+                      onPress={() => setFiltersOpen(true)}
+                    />
+                  )}
                   <RoundAction
                     icon="close"
                     nativeTouch
@@ -450,9 +537,12 @@ export function MapFoundation() {
                     filters
                     categories={categories}
                     selected={category}
-                    onSelect={(slug) =>
-                      setCategory((current) => (current === slug ? "" : slug))
-                    }
+                    onSelect={(slug) => {
+                      setFilters((current) =>
+                        discoveryFiltersForCategory(current, slug),
+                      );
+                      setCategory(chosenCategory === slug ? "" : slug);
+                    }}
                   />
                 )}
               </View>
@@ -465,6 +555,7 @@ export function MapFoundation() {
                       area={area}
                       compact
                       category={category}
+                      filters={filters}
                       expected={availability?.[category]}
                       scroll={scroll}
                     />
@@ -474,15 +565,20 @@ export function MapFoundation() {
           >
             {category ? null : categories.length ? (
               <CategoryCards
+                key={area}
                 categories={categories}
-                onSelect={setCategory}
-                viewportHeight={Math.max(0, categoryViewport - spacing.md)}
-                onScrollToGroup={(y) =>
-                  categoryScroll.current?.scrollTo({
-                    y,
-                    animated: !reduceMotion,
-                  })
+                onSelect={(slug) => {
+                  setFilters((current) =>
+                    discoveryFiltersForCategory(current, slug),
+                  );
+                  setCategory(slug);
+                }}
+                viewportHeight={
+                  categoryViewport
+                    ? Math.max(0, categoryViewport - spacing.md)
+                    : categoryHeight
                 }
+                paged
                 discovery
               />
             ) : (
@@ -490,6 +586,18 @@ export function MapFoundation() {
             )}
           </SnapSheet>
         </View>
+      )}
+      {filtersOpen && category && (
+        <BrowseFilters
+          category={category}
+          filters={filters}
+          onClose={() => setFiltersOpen(false)}
+          onReset={() => setFilters(defaultDiscoveryFilters)}
+          onApply={(next) => {
+            setFilters(next);
+            setFiltersOpen(false);
+          }}
+        />
       )}
     </View>
   );

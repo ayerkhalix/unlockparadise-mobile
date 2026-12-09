@@ -1,5 +1,6 @@
 import { z } from "zod";
 import { api } from "@/lib/query/provider";
+import { notificationTarget } from "@/features/notifications/push-intent";
 
 export const leadMinutesSchema = z.union([
   z.literal(30),
@@ -10,6 +11,7 @@ const pushSettings = z.object({
   trip_reminders: z.boolean(),
   inspiration: z.boolean(),
   delivery_ready: z.boolean(),
+  initial_inspiration_saved: z.boolean().optional(),
   trip: z
     .object({
       enabled: z.boolean(),
@@ -31,6 +33,7 @@ export type PushChange =
       token: string;
       platform: "android" | "ios";
       custom_sound: true;
+      initial_inspiration?: true;
     }
   | { action: "unregister"; installation_id: string }
   | { action: "open"; delivery_id: string }
@@ -64,4 +67,38 @@ export function changePushSettings(
   signal?: AbortSignal,
 ) {
   return api.write("POST", resource, pushSettings, command, owner, signal);
+}
+
+const inboxPage = z.object({
+  notifications: z.array(
+    z.object({
+      id: z.uuid(),
+      title: z.string(),
+      body: z.string(),
+      kind: z.string(),
+      created_at: z.iso.datetime({ offset: true }),
+      opened_at: z.iso.datetime({ offset: true }).nullable(),
+      target: notificationTarget.nullable().catch(null),
+    }),
+  ),
+  unread: z.number().int().nonnegative(),
+  next: z.uuid().nullable(),
+});
+
+export type InboxItem = z.infer<typeof inboxPage>["notifications"][number];
+export const pushInboxKey = (owner?: string) =>
+  ["account", owner, "push-inbox"] as const;
+
+export function getPushInbox(
+  owner: string,
+  before: string | null,
+  signal?: AbortSignal,
+) {
+  return api.get(
+    resource +
+      "?inbox=1" +
+      (before ? "&before=" + encodeURIComponent(before) : ""),
+    inboxPage,
+    { auth: "required", owner, signal },
+  );
 }

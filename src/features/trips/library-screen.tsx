@@ -27,7 +27,6 @@ import { StatusPanel } from "@/components/status-panel";
 import { useTabHeader } from "@/components/tab-header";
 import { ApiError } from "@/lib/api/client";
 import {
-  getTripLibrary,
   getTrip,
   deleteTrip,
   itineraryLibraryKey,
@@ -36,6 +35,7 @@ import {
 } from "@/lib/api/trips";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { api, useAccount } from "@/lib/query/provider";
+import { itineraryLibraryOptions } from "@/lib/query/travel-library";
 import { brand, radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { tripDates } from "./model";
@@ -275,14 +275,7 @@ function OwnedLibrary({ owner }: { owner: string }) {
     );
     return () => listener.remove();
   }, []);
-  const query = useInfiniteQuery({
-    queryKey: itineraryLibraryKey(owner),
-    initialPageParam: 1,
-    queryFn: ({ pageParam, signal }) =>
-      getTripLibrary(api, owner, pageParam, signal),
-    getNextPageParam: ({ page, pages }) =>
-      page < pages ? page + 1 : undefined,
-  });
+  const query = useInfiniteQuery(itineraryLibraryOptions(owner));
   const empty =
     query.isSuccess && !query.data.pages.some((page) => page.data.length);
   const help = usePlannerHelp(empty ? ["create"] : []);

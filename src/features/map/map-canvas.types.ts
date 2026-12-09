@@ -1,4 +1,7 @@
 import type { MapMetadata } from "@/lib/api/contracts";
+import { spacing } from "@/theme";
+
+export const mapAttributionClearance = spacing.lg + spacing.md;
 
 export const discoveryAreaLabels: Record<string, string> = {
   "ppc-north": "Puerto North",

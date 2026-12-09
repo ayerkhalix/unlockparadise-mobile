@@ -15,8 +15,9 @@ import { scheduleOnRN } from "react-native-worklets";
 import { brand, radius } from "@/theme";
 import { easeThrough, PalmLockMark } from "./palm-lock-mark";
 
-const iconGradient = require("../../../assets/brand/app-icon-background.png");
 import { playUnlockSound, prepareUnlockAudio } from "./unlock-audio";
+
+const iconGradient = require("../../../assets/brand/app-icon-background.png");
 
 const unlockSound = require("../../../assets/brand/tour-unlock.wav");
 const releaseDuration = 1480;

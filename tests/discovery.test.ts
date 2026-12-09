@@ -4,7 +4,9 @@ import {
   applyDiscoveryFilters,
   defaultDiscoveryFilters,
   discoveryFilterCount,
+  discoveryFiltersForCategory,
 } from "../src/lib/api/discovery-filters";
+import { featuresForCategories } from "../src/lib/api/destination-features";
 import {
   publicPlaceSchema,
   memberPlacesSchema,
@@ -39,6 +41,30 @@ const photo = {
   focal_y: 20,
   media: { id: mediaId, status: "ready" },
 };
+
+test("category features keep existing accommodation tags and clear unavailable choices", () => {
+  assert.ok(
+    featuresForCategories(["beaches"]).some(({ label }) => label === "Surf"),
+  );
+  assert.ok(
+    featuresForCategories(["rivers"]).some(
+      ({ label }) => label === "Kubo rentals",
+    ),
+  );
+  assert.ok(
+    !featuresForCategories(["islands"]).some(({ label }) => label === "Surf"),
+  );
+  assert.deepEqual(
+    discoveryFiltersForCategory(
+      {
+        ...defaultDiscoveryFilters,
+        assets: ["sunset-view", "Accommodation available"],
+      },
+      "mountain-hikes",
+    ).assets,
+    ["sunset-view"],
+  );
+});
 
 test("distance requests retain filters and round the origin", () => {
   const path = new URL(

@@ -1,17 +1,25 @@
-import { useCallback, useEffect, useRef, type ComponentRef } from "react";
 import {
-  ScrollView,
-  StyleSheet,
-  Text,
-  View,
-  useWindowDimensions,
-} from "react-native";
+  useCallback,
+  useEffect,
+  useRef,
+  useState,
+  type ComponentRef,
+} from "react";
+import { ScrollView, Text, View, useWindowDimensions } from "react-native";
 import { Pressable } from "react-native-gesture-handler";
 import { Icon, type IconName } from "@/components/icon";
 import { PublicPhoto } from "@/components/public-photo";
-import type { MapMetadata } from "@/lib/api/contracts";
+import { PhotoShade } from "@/components/photo-shade";
+import { useReducedLoadingMotion } from "@/lib/loading-motion";
 import { photoCrop } from "@/lib/media/public-image";
-import { radius, spacing, useAppTheme } from "@/theme";
+import { brand, radius, spacing, useAppTheme } from "@/theme";
+import {
+  categoryGrid,
+  categoryPageControlHeight,
+  categoryPageSize,
+  orderedCategories,
+  type Categories,
+} from "./category-grid";
 
 const categoryIcons: Record<string, IconName> = {
   beaches: "beach",
@@ -23,30 +31,6 @@ const categoryIcons: Record<string, IconName> = {
   restaurants: "food",
   others: "compass",
 };
-const categoryOrder = Object.keys(categoryIcons);
-const discoveryOrder = [
-  "beaches",
-  "islands",
-  "rivers",
-  "waterfalls",
-  "mountain-hikes",
-  "others",
-  "restaurants",
-  "coffee",
-];
-type Categories = Readonly<MapMetadata["categories"]>;
-
-function orderedCategories(categories: Categories, discovery = false) {
-  const order = discovery ? discoveryOrder : categoryOrder;
-  const rank = (slug: string) => {
-    const index = order.indexOf(slug);
-    return index === -1 ? order.length : index;
-  };
-  if (categories.some((category) => category.displayOrder)) {
-    return categories;
-  }
-  return [...categories].sort((a, b) => rank(a.slug) - rank(b.slug));
-}
 
 export function CategoryDock({
   categories,
@@ -199,29 +183,13 @@ export function CategoryDock({
   );
 }
 
-function categoryGridLayout(
-  width: number,
-  fontScale: number,
-  largeTiles: boolean,
-) {
-  const frame = Math.min(width, 600);
-  const columns = fontScale >= 1.6 ? 1 : 2;
-  const inset = largeTiles ? spacing.sm : spacing.page;
-  const gap = largeTiles ? spacing.xs + 2 : spacing.sm;
-  const tileWidth = (frame - 2 * inset - (columns - 1) * gap) / columns;
-  const tileHeight = largeTiles
-    ? Math.max(100, tileWidth / (columns === 2 ? 2 : 2.5))
-    : Math.max(88, Math.min(110, tileWidth / 1.8));
-  return { frame, columns, tileWidth, tileHeight, inset, gap };
-}
-
 export function CategoryCards({
   categories,
   onSelect,
   viewportHeight,
   unavailable,
   discovery = false,
-  onScrollToGroup,
+  paged = false,
   largeTiles = false,
   layoutCount,
 }: {
@@ -230,32 +198,34 @@ export function CategoryCards({
   viewportHeight?: number;
   unavailable?: ReadonlySet<string>;
   discovery?: boolean;
-  onScrollToGroup?: (y: number) => void;
+  paged?: boolean;
   largeTiles?: boolean;
   layoutCount?: number;
 }) {
   const { width, fontScale } = useWindowDimensions();
-  const { colors, typography } = useAppTheme();
-  const { frame, columns, tileWidth, tileHeight, inset, gap } =
-    categoryGridLayout(width, fontScale, largeTiles);
+  const { typography } = useAppTheme();
   const ordered = orderedCategories(categories, discovery);
-  const rows = Math.max(
-    1,
-    Math.ceil((layoutCount ?? ordered.length) / columns),
+  const {
+    frame,
+    tileWidth,
+    lastTileWidth,
+    rowHeight,
+    inset,
+    gap,
+    paddingTop,
+    paddingBottom,
+  } = categoryGrid(
+    width,
+    fontScale,
+    ordered.length,
+    largeTiles,
+    viewportHeight,
+    layoutCount,
   );
-  const fillsViewport = viewportHeight !== undefined;
-  const paddingTop = largeTiles ? spacing.sm : spacing.md;
-  const paddingBottom = fillsViewport && !largeTiles ? spacing.md : 0;
-  const rowHeight = Math.max(
-    tileHeight,
-    ((viewportHeight ?? 0) - paddingTop - paddingBottom - (rows - 1) * gap) /
-      rows,
-  );
-  if (onScrollToGroup) {
+  if (paged && ordered.length) {
     const groups: Categories[] = [];
-    const pageSize = 6;
-    for (let start = 0; start < ordered.length; start += pageSize) {
-      groups.push(ordered.slice(start, start + pageSize));
+    for (let start = 0; start < ordered.length; start += categoryPageSize) {
+      groups.push(ordered.slice(start, start + categoryPageSize));
     }
     return (
       <CategoryPages
@@ -264,7 +234,6 @@ export function CategoryCards({
         height={viewportHeight ?? 0}
         unavailable={unavailable}
         onSelect={onSelect}
-        onScrollTo={onScrollToGroup}
       />
     );
   }
@@ -283,12 +252,8 @@ export function CategoryCards({
     >
       {ordered.map((category, index) => {
         const disabled = unavailable?.has(category.slug) ?? false;
-        const lastInOddGrid =
-          fillsViewport &&
-          columns === 2 &&
-          ordered.length % 2 === 1 &&
-          index === ordered.length - 1;
-        const cardWidth = lastInOddGrid ? frame - 2 * inset : tileWidth;
+        const cardWidth =
+          index === ordered.length - 1 ? lastTileWidth : tileWidth;
         const photo = category.image ? photoCrop(category.image) : undefined;
         return (
           <Pressable
@@ -307,9 +272,7 @@ export function CategoryCards({
               minHeight: rowHeight,
               borderRadius: largeTiles ? radius.card : radius.control,
               overflow: "hidden",
-              borderWidth: StyleSheet.hairlineWidth,
-              borderColor: colors.line,
-              backgroundColor: colors.surface,
+              backgroundColor: brand.mapWater,
               opacity: disabled ? 0.55 : pressed ? (discovery ? 0.9 : 0.8) : 1,
             })}
           >
@@ -323,30 +286,35 @@ export function CategoryCards({
                 width={cardWidth}
                 x={photo?.x}
                 y={photo?.y}
+                sourceAspectRatio={category.imageAspectRatio}
+                aspectRatio={cardWidth / rowHeight}
                 fit="cover"
-                original
-                fullDetail
                 label={category.name}
+                fallbackColor={brand.photoPanel}
                 style={{
-                  height: Math.max(52, rowHeight - 34),
+                  height: rowHeight,
                   aspectRatio: undefined,
                 }}
               />
+              <PhotoShade caption />
             </View>
             <View
               style={{
                 flexDirection: "row",
                 alignItems: "center",
+                position: "absolute",
+                left: 0,
+                right: 0,
+                bottom: 0,
                 gap: spacing.xs,
-                paddingHorizontal: spacing.sm,
-                paddingVertical: spacing.xs,
-                minHeight: 32,
+                paddingHorizontal: spacing.md,
+                paddingVertical: spacing.sm,
               }}
             >
               {!discovery && (
                 <Icon
                   name={categoryIcons[category.slug] ?? "compass"}
-                  color={colors.accent}
+                  color={brand.photoPanel}
                   size={15}
                 />
               )}
@@ -355,7 +323,7 @@ export function CategoryCards({
                   ...(largeTiles
                     ? typography.labelStrong
                     : typography.captionStrong),
-                  color: colors.text,
+                  color: brand.photoPanel,
                   flexShrink: 1,
                 }}
               >
@@ -375,72 +343,96 @@ function CategoryPages({
   height,
   unavailable,
   onSelect,
-  onScrollTo,
 }: {
   groups: Categories[];
   width: number;
   height: number;
   unavailable?: ReadonlySet<string>;
   onSelect: (slug: string) => void;
-  onScrollTo: (y: number) => void;
 }) {
   const { colors, typography } = useAppTheme();
-  const offsets = useRef<number[]>([]);
+  const reduced = useReducedLoadingMotion();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const [page, setPage] = useState(0);
   const hasMore = groups.length > 1;
-  const pageControlHeight = 48;
+  const pageControlHeight = categoryPageControlHeight;
+  const next = page < groups.length - 1;
+  const gridHeight = Math.max(0, height - (hasMore ? pageControlHeight : 0));
   return (
     <View style={{ alignSelf: "center", width }}>
-      {groups.map((items, index) => {
-        const next = index < groups.length - 1;
-        return (
+      <ScrollView
+        ref={scroll}
+        horizontal
+        pagingEnabled
+        nestedScrollEnabled
+        directionalLockEnabled
+        scrollEnabled={hasMore}
+        showsHorizontalScrollIndicator={false}
+        decelerationRate="fast"
+        scrollEventThrottle={48}
+        onScroll={({ nativeEvent }) =>
+          setPage(
+            Math.max(
+              0,
+              Math.min(
+                groups.length - 1,
+                Math.round(nativeEvent.contentOffset.x / width),
+              ),
+            ),
+          )
+        }
+      >
+        {groups.map((items, index) => (
           <View
             key={items[0].slug}
-            onLayout={({ nativeEvent }) => {
-              offsets.current[index] = nativeEvent.layout.y;
-            }}
-            style={{ width, minHeight: height }}
+            accessibilityElementsHidden={index !== page}
+            importantForAccessibility={
+              index === page ? "auto" : "no-hide-descendants"
+            }
+            style={{ width, minHeight: gridHeight }}
           >
             <CategoryCards
               categories={items}
               onSelect={onSelect}
               unavailable={unavailable}
-              viewportHeight={
-                height - (hasMore ? pageControlHeight + spacing.sm : 0)
-              }
+              viewportHeight={gridHeight}
               discovery
               largeTiles
               layoutCount={groups[0].length}
             />
-            {hasMore && (
-              <Pressable
-                accessibilityRole="button"
-                onPress={() => {
-                  const y = offsets.current[next ? index + 1 : 0];
-                  if (y !== undefined) onScrollTo(y);
-                }}
-                style={({ pressed }) => ({
-                  alignSelf: "center",
-                  minHeight: pageControlHeight,
-                  marginTop: spacing.sm,
-                  flexDirection: "row",
-                  alignItems: "center",
-                  gap: spacing.xs,
-                  opacity: pressed ? 0.7 : 1,
-                })}
-              >
-                <Text style={{ ...typography.label, color: colors.accent }}>
-                  {next ? "More categories" : "First categories"}
-                </Text>
-                <Icon
-                  name={next ? "down" : "back"}
-                  color={colors.accent}
-                  size={16}
-                />
-              </Pressable>
-            )}
           </View>
-        );
-      })}
+        ))}
+      </ScrollView>
+      {hasMore && (
+        <Pressable
+          accessibilityRole="button"
+          accessibilityLabel={
+            next ? "Show more categories" : "Back to first categories"
+          }
+          accessibilityHint={`Page ${page + 1} of ${groups.length}`}
+          onPress={() =>
+            scroll.current?.scrollTo({
+              x: (next ? page + 1 : 0) * width,
+              animated: !reduced,
+            })
+          }
+          style={({ pressed }) => ({
+            alignSelf: "center",
+            minHeight: pageControlHeight,
+            paddingHorizontal: spacing.md,
+            flexDirection: "row",
+            alignItems: "center",
+            gap: spacing.xs,
+            opacity: pressed ? 0.7 : 1,
+          })}
+        >
+          {next ? null : <Icon name="back" color={colors.accent} size={16} />}
+          <Text style={{ ...typography.label, color: colors.accent }}>
+            {next ? "Swipe left for more categories" : "First categories"}
+          </Text>
+          {next && <Icon name="chevron" color={colors.accent} size={16} />}
+        </Pressable>
+      )}
     </View>
   );
 }

@@ -33,6 +33,7 @@ import {
   WelcomeSurfaceReady,
 } from "@/lib/startup/map-surface";
 import { persistentTab } from "@/lib/startup/last-tab";
+import { TabPreparation } from "@/lib/startup/tab-preparation";
 import { PushIntegration } from "@/features/notifications/push-integration";
 
 export const unstable_settings = { anchor: "(tabs)" };
@@ -85,15 +86,15 @@ function Navigation() {
   const onLogoPainted = useCallback(() => setOverlayPainted(true), []);
   const [launchFinished, setLaunchFinished] = useState(Platform.OS === "web");
   const finishLaunch = useCallback(() => setLaunchFinished(true), []);
-  useTravelerDiscoveryPrompt(
+  const tabsReady =
     Platform.OS !== "web" &&
-      Boolean(persistentTab(path)) &&
-      launchFinished &&
-      !needsWelcome &&
-      !replay &&
-      !entryOffered &&
-      !pendingRoute,
-  );
+    Boolean(persistentTab(path)) &&
+    launchFinished &&
+    !needsWelcome &&
+    !replay &&
+    !entryOffered &&
+    !pendingRoute;
+  useTravelerDiscoveryPrompt(tabsReady);
   useEffect(() => {
     if (
       !pendingRoute ||
@@ -147,7 +148,12 @@ function Navigation() {
             onLayout={() => setHasLayout(true)}
           >
             <StatusBar style={scheme === "dark" ? "light" : "dark"} />
-            {launchFinished && !needsWelcome && <PushIntegration />}
+            {launchFinished && !needsWelcome && (
+              <PushIntegration promptReady={tabsReady} />
+            )}
+            {tabsReady && (
+              <TabPreparation browsing={path === "/destinations"} />
+            )}
             <LaunchInProgress value={!launchFinished}>
               <Stack
                 screenLayout={({ children, route }) => (
@@ -226,8 +232,12 @@ function Navigation() {
                     options={{ title: "App link" }}
                   />
                   <Stack.Screen
-                    name="notifications"
+                    name="notification-inbox"
                     options={{ title: "Notifications" }}
+                  />
+                  <Stack.Screen
+                    name="notifications"
+                    options={{ title: "Notification preferences" }}
                   />
                   <Stack.Screen
                     name="profile-settings"

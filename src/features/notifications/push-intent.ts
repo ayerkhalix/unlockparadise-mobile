@@ -9,22 +9,24 @@ const slug = z
   .string()
   .max(80)
   .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/);
-const notificationIntent = z.discriminatedUnion("type", [
+export const notificationTarget = z.discriminatedUnion("type", [
   z.object({
-    ...common,
     type: z.literal("trip"),
     trip_id: z.uuid(),
     day_id: z.uuid().optional(),
     stop_id: z.uuid().optional(),
   }),
   z.object({
-    ...common,
     type: z.literal("browse"),
+    place_id: z.uuid().optional(),
     area: slug.optional(),
     category: slug.optional(),
   }),
-  z.object({ ...common, type: z.literal("bucketlist"), area: slug.optional() }),
+  z.object({ type: z.literal("bucketlist"), area: slug.optional() }),
 ]);
+
+export type NotificationTarget = z.infer<typeof notificationTarget>;
+const notificationIntent = z.intersection(z.object(common), notificationTarget);
 
 export function readPushIntent(data: unknown, now = Date.now()) {
   const result = notificationIntent.safeParse(data);

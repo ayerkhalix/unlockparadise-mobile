@@ -2,7 +2,6 @@ import { useEffect, useRef, useState } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import {
   applyBucketlistRemovals,
-  getCollection,
   setCollectionPlace,
   type Collection,
   type CollectionOperation,
@@ -10,18 +9,15 @@ import {
 } from "@/lib/api/collections";
 import { ApiError } from "@/lib/api/client";
 import { api, useAccount } from "@/lib/query/provider";
+import { collectionOptions, collectionsKey } from "@/lib/query/travel-library";
 import { useIsFocused } from "expo-router";
 import { useBucketlistFlight } from "./bucketlist-flight";
-
-export const collectionsKey = (owner: string | undefined) =>
-  ["account", owner, "collections"] as const;
 
 export function useCollection(kind: Collection, visible = true) {
   const { verifiedOwner: owner, premium } = useAccount();
   return useQuery({
-    queryKey: [...collectionsKey(owner), kind],
+    ...collectionOptions(owner, kind),
     enabled: Boolean(owner && premium && visible),
-    queryFn: ({ signal }) => getCollection(api, owner!, kind, signal),
   });
 }
 

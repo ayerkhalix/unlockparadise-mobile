@@ -21,6 +21,7 @@ export function PhotoAccountForm({
 }: PropsWithChildren<{ onBack: () => void; compact?: boolean }>) {
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
+  const horizontalPadding = Math.max(insets.left, insets.right) + spacing.page;
   const reduceMotion = useReducedMotion();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
   const offset = useRef(0);
@@ -68,8 +69,7 @@ export function PhotoAccountForm({
             width: "100%",
             maxWidth: 460,
             alignSelf: "center",
-            paddingLeft: insets.left + spacing.page,
-            paddingRight: insets.right + spacing.page,
+            paddingHorizontal: horizontalPadding,
             paddingTop: Math.max(
               insets.top + 48 + spacing.md,
               height * (compact ? 0.105 : 0.16),
@@ -91,7 +91,8 @@ export function PhotoAccountForm({
               accessible={false}
             />
             <BrandWordmark
-              width={Math.min(width - 2 * spacing.page, 375)}
+              centered
+              width={Math.min(width, 460) - 2 * horizontalPadding}
               color={palette.dark.text}
             />
           </View>

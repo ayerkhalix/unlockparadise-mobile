@@ -15,6 +15,7 @@ import { api, useAccount } from "@/lib/query/provider";
 const response = z.object({
   data: z.array(z.object({ id: z.uuid(), width: z.number(), url: z.string() })),
 });
+const pendingPublicPhotos = new Set<string>();
 
 export function galleryPhotoId(source?: string) {
   return /^\/api\/media\/([0-9a-f-]{36})\/(?:\?[^#]*)?$/i.exec(
@@ -34,17 +35,29 @@ export function useGalleryMedia(
   width: number,
   fullDetail: boolean,
   enabled: boolean,
+  fullscreenWidth?: number,
 ) {
   const { verifiedOwner: owner } = useAccount();
   const ids = [
     ...new Set(photos.flatMap(({ source }) => galleryPhotoId(source) ?? [])),
   ];
   const size = galleryPhotoWidth(width, fullDetail);
+  const fullSize = fullscreenWidth
+    ? galleryPhotoWidth(fullscreenWidth, true)
+    : size;
   const eligible = Boolean(
     enabled && owner && ids.length && Platform.OS !== "web",
   );
   const query = useQuery({
-    queryKey: ["account", owner, "private-media", "gallery", ids, size],
+    queryKey: [
+      "account",
+      owner,
+      "private-media",
+      "gallery",
+      ids,
+      size,
+      fullSize,
+    ],
     enabled: eligible,
     retry: false,
     staleTime: 20_000,
@@ -61,28 +74,29 @@ export function useGalleryMedia(
             "/api/v1/gallery-media/?ids=" +
               encodeURIComponent(batch) +
               "&width=" +
-              size,
+              size +
+              (fullSize === size ? "" : "&full_width=" + fullSize),
             response,
             { auth: "required", owner: owner!, signal },
           ),
         ),
       );
-      return Object.fromEntries(
-        replies.flatMap(({ data }) =>
-          data.flatMap(({ id, width, url }) => {
-            const location =
-              width === size &&
-              ids.includes(id) &&
-              protectedImageLocation(url, config.supabaseUrl);
-            return location ? [[id, location]] : [];
-          }),
-        ),
-      );
+      const locations: Record<number, Record<string, string>> = {};
+      for (const { data } of replies) {
+        for (const { id, width, url } of data) {
+          if ((width !== size && width !== fullSize) || !ids.includes(id))
+            continue;
+          const location = protectedImageLocation(url, config.supabaseUrl);
+          if (location) (locations[width] ??= {})[id] = location;
+        }
+      }
+      return locations;
     },
   });
   return {
-    pending: eligible && query.isPending,
-    locations: eligible ? query.data : undefined,
+    pending: eligible && query.isPending && !query.isPaused,
+    locations: eligible ? query.data?.[size] : undefined,
+    fullscreen: eligible ? query.data?.[fullSize] : undefined,
   };
 }
 
@@ -90,9 +104,8 @@ export function usePublicGalleryPreload(
   photos: readonly { source: string }[],
   width: number,
   enabled: boolean,
+  fullDetail = false,
 ) {
-  // Use the same sharp variant the visible card requests. Prefetch bytes
-  // separately from mounting and decoding every slide at once.
   const urls = enabled
     ? [
         ...new Set(
@@ -101,7 +114,7 @@ export function usePublicGalleryPreload(
               source,
               config.apiBaseUrl,
               width,
-              displayPhotoDensity(PixelRatio.get(), false),
+              displayPhotoDensity(PixelRatio.get(), fullDetail),
             );
             return url && !new URL(url).pathname.startsWith("/api/previews/")
               ? [url]
@@ -112,8 +125,13 @@ export function usePublicGalleryPreload(
     : "";
   useEffect(() => {
     if (!urls) return;
-    void Image.prefetch(urls.split("\n"), { cachePolicy: "disk" }).catch(
-      () => {},
-    );
+    const batch = urls
+      .split("\n")
+      .filter((url) => !pendingPublicPhotos.has(url));
+    if (!batch.length) return;
+    batch.forEach((url) => pendingPublicPhotos.add(url));
+    void Image.prefetch(batch, { cachePolicy: "disk" })
+      .catch(() => {})
+      .finally(() => batch.forEach((url) => pendingPublicPhotos.delete(url)));
   }, [urls]);
 }

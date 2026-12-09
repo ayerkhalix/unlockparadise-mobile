@@ -19,6 +19,7 @@ import { discoveryAreaLabels } from "@/features/map/map-canvas.types";
 import {
   defaultDiscoveryFilters,
   discoveryFilterCount,
+  discoveryFiltersForCategory,
 } from "@/lib/api/discovery-filters";
 import { filterAccent, radius, spacing, useAppTheme } from "@/theme";
 import { BrowseFilters } from "./browse-filters";
@@ -95,6 +96,7 @@ function BrowseFeed({
   const showCategories = !category && !activeSearch && !activeFilters;
   function selectCategory(slug: string) {
     if (slug !== category) resetHeader?.();
+    setFilters((current) => discoveryFiltersForCategory(current, slug));
     setCategory(slug);
   }
   const controls = (
@@ -290,6 +292,7 @@ function BrowseFeed({
       />
       {filtersOpen && (
         <BrowseFilters
+          category={category}
           filters={filters}
           onClose={() => setFiltersOpen(false)}
           onReset={() => {

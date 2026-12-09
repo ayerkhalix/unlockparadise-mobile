@@ -1,8 +1,6 @@
-import { useEffect, useState } from "react";
-import { Image } from "expo-image";
+import { useState } from "react";
 import {
   Modal,
-  PixelRatio,
   Pressable,
   ScrollView,
   SectionList,
@@ -21,10 +19,10 @@ import {
   GalleryViewer,
   galleryBackdrop,
 } from "@/features/places/gallery-viewer";
+import { usePublicGalleryPreload } from "@/features/places/gallery-media";
 import { WebsiteAction } from "@/features/profile/website-action";
 import { radius, spacing, useAppTheme } from "@/theme";
-import { photoCrop, publicImageUrl } from "@/lib/media/public-image";
-import { config } from "@/lib/api/config";
+import { photoCrop } from "@/lib/media/public-image";
 import { merchPrice, useMerchCatalog, type MerchProduct } from "./catalog";
 
 function Price({ product, amount }: { product: MerchProduct; amount: number }) {
@@ -216,23 +214,17 @@ export function MerchDetail() {
   const [index, setIndex] = useState(0);
   const [gallery, setGallery] = useState(false);
   const [showGuide, setShowGuide] = useState(false);
-  const images = product?.images;
-  useEffect(() => {
-    const urls = (images ?? []).flatMap(
-      (source) =>
-        publicImageUrl(
-          source,
-          config.apiBaseUrl,
-          width * 1.5,
-          PixelRatio.get(),
-        ) ?? [],
-    );
-    if (
-      urls.length &&
-      !urls.some((url) => new URL(url).pathname.startsWith("/api/previews/"))
-    )
-      void Image.prefetch(urls, { cachePolicy: "memory-disk" }).catch(() => {});
-  }, [images, width]);
+  const [paintedProduct, setPaintedProduct] = useState<string>();
+  const photos = (product?.images ?? []).map((source, index) => ({
+    ...photoCrop(source),
+    alt: product?.imageAlts?.[index],
+  }));
+  usePublicGalleryPreload(
+    photos,
+    width * 1.5,
+    Boolean(product && paintedProduct === product.slug && !gallery),
+    true,
+  );
   if (!product) {
     return (
       <StatusPanel
@@ -247,10 +239,6 @@ export function MerchDetail() {
     );
   }
   const frame = Math.min(width, 680) - 2 * spacing.page;
-  const photos = product.images.map((source, index) => ({
-    ...photoCrop(source),
-    alt: product.imageAlts?.[index],
-  }));
   const page = Math.min(index, Math.max(photos.length - 1, 0));
   const size =
     selection || (product.sizes.length === 1 ? product.sizes[0] : "");
@@ -287,6 +275,7 @@ export function MerchDetail() {
               label={product.imageAlts?.[page] || product.name}
               aspectRatio={1}
               priority="high"
+              onDisplay={() => setPaintedProduct(product.slug)}
             />
           </Pressable>
           {photos.length > 1 && (

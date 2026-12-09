@@ -51,6 +51,7 @@ export function GalleryViewer({
   onPage,
   protectedMedia,
   fromNonPremiumGuide,
+  prepared,
   focused = true,
   onClose,
 }: {
@@ -60,6 +61,7 @@ export function GalleryViewer({
   onPage: (index: number) => void;
   protectedMedia: boolean;
   fromNonPremiumGuide: boolean;
+  prepared?: { pending: boolean; locations?: Record<string, string> };
   focused?: boolean;
   onClose: () => void;
 }) {
@@ -68,7 +70,13 @@ export function GalleryViewer({
   const { typography } = useAppTheme();
   const { screenReader } = useAccessibilityPreferences();
   const [controls, setControls] = useState(true);
-  const prepared = useGalleryMedia(photos, width * 1.5, true, protectedMedia);
+  const galleryMedia = useGalleryMedia(
+    photos,
+    width * 1.5,
+    true,
+    protectedMedia && !prepared,
+  );
+  const delivery = prepared ?? galleryMedia;
   const loaded = useRef(new Set<string>());
   const opened = useRef<number | undefined>(undefined);
   const started = useRef(0);
@@ -189,6 +197,7 @@ export function GalleryViewer({
   }
 
   const pinch = usePinchGesture({
+    enabled: focused,
     onActivate: (event) => {
       if (changingPage.get()) return;
       pinching.set(true);
@@ -235,6 +244,7 @@ export function GalleryViewer({
     },
   });
   const pan = usePanGesture({
+    enabled: focused,
     minDistance: 9,
     maxPointers: 1,
     onActivate: () => {
@@ -341,6 +351,7 @@ export function GalleryViewer({
     },
   });
   const doubleTap = useTapGesture({
+    enabled: focused,
     numberOfTaps: 2,
     maxDelay: 240,
     maxDistance: 9,
@@ -349,6 +360,7 @@ export function GalleryViewer({
     },
   });
   const singleTap = useTapGesture({
+    enabled: focused,
     maxDistance: 9,
     onDeactivate: (event) => {
       if (!event.canceled) scheduleOnRN(toggleControls);
@@ -422,9 +434,9 @@ export function GalleryViewer({
                     width={width * 1.5}
                     fullDetail
                     priority={page === index ? "high" : "normal"}
-                    preparing={prepared.pending}
+                    preparing={delivery.pending}
                     preparedLocation={
-                      prepared.locations?.[galleryPhotoId(source) ?? ""]
+                      delivery.locations?.[galleryPhotoId(source) ?? ""]
                     }
                     fromNonPremiumGuide={fromNonPremiumGuide}
                     aspectRatio={width / height}

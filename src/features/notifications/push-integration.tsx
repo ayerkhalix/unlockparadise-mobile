@@ -1,17 +1,46 @@
-import { router } from "expo-router";
-import type { NotificationResponse } from "expo-notifications";
-import { useEffect, useRef, useState } from "react";
+import { onlineManager, useQueryClient } from "@tanstack/react-query";
+import type { DevicePushToken, NotificationResponse } from "expo-notifications";
+import {
+  useCallback,
+  useEffect,
+  useEffectEvent,
+  useRef,
+  useState,
+} from "react";
 import { AppState } from "react-native";
 import { useAccount } from "@/lib/query/provider";
-import { changePushSettings } from "@/lib/api/push";
+import { pushInboxKey, pushSettingsKey } from "@/lib/api/push";
 import { pushAvailable, pushModule, refreshDevicePush } from "./device-push";
+import { useOpenInboxItem } from "./inbox-queries";
+import { NotificationPermissionPrompt } from "./notification-permission-prompt";
+import { openNotification } from "./open-notification";
 import { readPushIntent } from "./push-intent";
 
-export function PushIntegration() {
+export function PushIntegration({ promptReady }: { promptReady: boolean }) {
   const { verifiedOwner, identity, restoring, checking, reconnecting } =
     useAccount();
+  const client = useQueryClient();
   const [response, setResponse] = useState<NotificationResponse | null>(null);
   const handled = useRef<string>(undefined);
+  const markOpened = useOpenInboxItem();
+  const sync = useCallback(
+    (token?: DevicePushToken) => {
+      if (verifiedOwner && onlineManager.isOnline())
+        void refreshDevicePush(verifiedOwner, token)
+          .then(() =>
+            client.invalidateQueries({
+              queryKey: pushSettingsKey(verifiedOwner),
+            }),
+          )
+          .catch(() => {});
+    },
+    [client, verifiedOwner],
+  );
+  const refreshInbox = useEffectEvent((data: unknown) => {
+    const intent = readPushIntent(data);
+    if (intent && intent.owner === verifiedOwner)
+      void client.invalidateQueries({ queryKey: pushInboxKey(verifiedOwner) });
+  });
 
   useEffect(() => {
     if (!pushAvailable) return;
@@ -30,7 +59,13 @@ export function PushIntegration() {
         });
         const subscription =
           notifications.addNotificationResponseReceivedListener(setResponse);
-        dispose = () => subscription.remove();
+        const received = notifications.addNotificationReceivedListener(
+          (entry) => refreshInbox(entry.request.content.data),
+        );
+        dispose = () => {
+          subscription.remove();
+          received.remove();
+        };
         const last = await notifications.getLastNotificationResponseAsync();
         if (!closed && last) setResponse((current) => current ?? last);
       })
@@ -43,29 +78,29 @@ export function PushIntegration() {
 
   useEffect(() => {
     if (!pushAvailable || !verifiedOwner) return;
-    const owner = verifiedOwner;
     let closed = false;
     let dispose: (() => void) | undefined;
-    const sync = () => void refreshDevicePush(owner).catch(() => {});
     sync();
     const appState = AppState.addEventListener("change", (state) => {
       if (state === "active") sync();
     });
+    const connected = onlineManager.subscribe((online) => {
+      if (online && AppState.currentState === "active") sync();
+    });
     void pushModule()
       .then((notifications) => {
         if (closed) return;
-        const subscription = notifications.addPushTokenListener((token) => {
-          void refreshDevicePush(owner, token).catch(() => {});
-        });
+        const subscription = notifications.addPushTokenListener(sync);
         dispose = () => subscription.remove();
       })
       .catch(() => {});
     return () => {
       closed = true;
       appState.remove();
+      connected();
       dispose?.();
     };
-  }, [verifiedOwner]);
+  }, [sync, verifiedOwner]);
 
   useEffect(() => {
     if (
@@ -82,32 +117,17 @@ export function PushIntegration() {
       .then((module) => module.clearLastNotificationResponseAsync())
       .catch(() => {});
     if (!verifiedOwner || intent?.owner !== verifiedOwner) return;
-    void changePushSettings(verifiedOwner, {
-      action: "open",
-      delivery_id: intent.delivery_id,
-    }).catch(() => {});
-    if (intent.type === "trip") {
-      router.push({
-        pathname: "/trip/[id]",
-        params: {
-          id: intent.trip_id,
-          day: intent.day_id,
-          stop: intent.stop_id,
-        },
-      });
-    } else if (intent.type === "bucketlist") {
-      router.navigate("/saved");
-    } else {
-      router.navigate({
-        pathname: "/destinations",
-        params: {
-          push: response.notification.request.identifier,
-          area: intent.area,
-          category: intent.category,
-        },
-      });
-    }
-  }, [checking, identity, reconnecting, response, restoring, verifiedOwner]);
+    void markOpened(verifiedOwner, intent.delivery_id).catch(() => {});
+    openNotification(intent, request.identifier);
+  }, [
+    checking,
+    identity,
+    markOpened,
+    reconnecting,
+    response,
+    restoring,
+    verifiedOwner,
+  ]);
 
-  return null;
+  return <NotificationPermissionPrompt ready={promptReady} onComplete={sync} />;
 }

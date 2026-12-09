@@ -1,4 +1,8 @@
 import { compareTravelTime, type PlaceSummary } from "./places";
+import {
+  destinationFeatureKey,
+  featuresForCategories,
+} from "./destination-features";
 
 export const travelTimeLimit = 80;
 export const travelTimeStep = 10;
@@ -24,6 +28,22 @@ export const defaultDiscoveryFilters: DiscoveryFilters = {
   descending: false,
   explorerPlus: false,
 };
+
+export function discoveryFiltersForCategory(
+  filters: DiscoveryFilters,
+  category: string,
+) {
+  const available = featuresForCategories(category ? [category] : []);
+  const assets = filters.assets.filter((value) =>
+    available.some(
+      ({ value: feature }) =>
+        destinationFeatureKey(feature) === destinationFeatureKey(value),
+    ),
+  );
+  return assets.length === filters.assets.length
+    ? filters
+    : { ...filters, assets };
+}
 
 function hasTimeRange({ minimum, maximum }: DiscoveryFilters) {
   return minimum > 0 || maximum < travelTimeLimit;
@@ -58,6 +78,7 @@ export function applyDiscoveryFilters(
   filters: DiscoveryFilters,
 ) {
   const { minimum, maximum, sort, explorerPlus, access, assets } = filters;
+  const selectedAssets = new Set(assets.map(destinationFeatureKey));
   const rangeActive = hasTimeRange(filters);
   const direction = filters.descending ? -1 : 1;
   return places
@@ -73,7 +94,10 @@ export function applyDiscoveryFilters(
         return false;
       return (
         matchesFacet(place.accessibility, access) &&
-        matchesFacet(place.assets, assets)
+        (!selectedAssets.size ||
+          place.assets.some((asset) =>
+            selectedAssets.has(destinationFeatureKey(asset)),
+          ))
       );
     })
     .sort((a, b) => {

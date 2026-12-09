@@ -17,6 +17,7 @@ import { TripBanner } from "./trip-banner";
 import { Action } from "@/components/action";
 import { useAppDialog } from "@/components/app-dialog";
 import { EditorialTitle } from "@/components/editorial-title";
+import { FeatureHelp } from "@/components/feature-help";
 import { Icon } from "@/components/icon";
 import { RoundAction } from "@/components/round-action";
 import { StatusPanel } from "@/components/status-panel";
@@ -611,6 +612,7 @@ function Planner({
               )
             }
           />
+          <FeatureHelp feature="Itineraries" />
         </View>
         <View
           accessibilityRole="tablist"
@@ -800,7 +802,34 @@ function Planner({
             Hold and drag a stop to reorder
           </Text>
         )}
-        {mode === "My route" && <TripRoute stops={stops} />}
+        {mode === "My route" && (
+          <TripRoute
+            stops={stops}
+            onOptimize={
+              saving || draft || editor
+                ? undefined
+                : (ids) =>
+                    showDialog(
+                      "Use a shorter route?",
+                      "Flexible stops will follow a shorter path between their map pins. Scheduled visits stay in place.",
+                      [
+                        { text: "Keep current order", style: "cancel" },
+                        {
+                          text: "Apply order",
+                          onPress: () =>
+                            change({
+                              action: "reorder",
+                              payload: {
+                                day_id: selectedDay.id,
+                                item_ids: ids,
+                              },
+                            }),
+                        },
+                      ],
+                    )
+            }
+          />
+        )}
       </View>
     );
   }
