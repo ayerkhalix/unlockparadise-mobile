@@ -47,7 +47,11 @@ import {
 } from "@/theme";
 import { config } from "@/lib/api/config";
 import { destinationSharePayload } from "@/lib/destination-share";
-import { galleryPhotoId, useGalleryMedia } from "./gallery-media";
+import {
+  galleryPhotoId,
+  useGalleryMedia,
+  usePublicGalleryPreload,
+} from "./gallery-media";
 import { GalleryViewer } from "./gallery-viewer";
 
 const fadeIn = FadeIn.duration(motion.reveal).reduceMotion(ReduceMotion.System);
@@ -199,6 +203,13 @@ export function DestinationExperience({
     previewImageWidth,
     true,
     accountMedia && !locked,
+    width * 1.5,
+  );
+  usePublicGalleryPreload(
+    photos,
+    previewImageWidth,
+    canOpenGallery && !accountMedia,
+    true,
   );
   const showingGallery = canOpenGallery && fullscreen;
   useEffect(() => {

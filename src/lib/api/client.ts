@@ -238,17 +238,17 @@ export function createApiClient({
     },
     getMediaLocation(
       id: string,
-      width: number,
+      width: number | undefined,
       owner: string,
       signal?: AbortSignal,
     ) {
       if (
         !/^[0-9a-f]{8}(?:-[0-9a-f]{4}){3}-[0-9a-f]{12}$/i.test(id) ||
-        ![256, 384, 640, 1080, 1920].includes(width)
+        (width !== undefined && ![256, 384, 640, 1080, 1920].includes(width))
       )
         throw new Error("Unsupported image request.");
       const url = new URL(`/api/media/${id}/`, origin);
-      url.searchParams.set("width", String(width));
+      if (width !== undefined) url.searchParams.set("width", String(width));
       return request(
         url,
         { auth: "required", owner, signal },

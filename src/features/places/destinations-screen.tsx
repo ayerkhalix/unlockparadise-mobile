@@ -265,6 +265,7 @@ function BrowseFeed({
               <CategoryCards
                 discovery
                 categories={categories}
+                coverArea={selectedArea?.slug ?? ""}
                 onSelect={selectCategory}
                 viewportHeight={Math.max(
                   0,

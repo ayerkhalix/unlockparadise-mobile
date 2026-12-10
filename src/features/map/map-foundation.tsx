@@ -54,7 +54,11 @@ import {
   discoveryFiltersForCategory,
 } from "@/lib/api/discovery-filters";
 import { CategoryCards, CategoryDock } from "./discovery-controls";
-import { orderedCategories } from "./category-grid";
+import {
+  categoryGrid,
+  categoryPageSize,
+  orderedCategories,
+} from "./category-grid";
 import { prepareCategoryPhotos } from "./category-preparation";
 import { MapCanvas } from "./map-canvas";
 import {
@@ -145,13 +149,38 @@ export function MapFoundation() {
   const category = categories.find(({ slug }) => slug === chosenCategory)?.slug;
   const sheetTop = toolbarHeight + spacing.md;
   const collapsed = 124;
-  const preferredSheetHeight = height * 0.84;
+  const standardSheetHeight = height * 0.84;
+  const standardStops = sheetStops(
+    height,
+    sheetTop,
+    collapsed,
+    standardSheetHeight,
+  );
+  const headerHeight = 36 + 48 + spacing.md;
+  const compactCategories =
+    !category && categories.length > 0 && categories.length <= 4;
+  const standardGrid = categoryGrid(
+    width,
+    fontScale,
+    categoryPageSize,
+    true,
+    Math.max(0, height - standardStops[1] - headerHeight),
+  );
+  const rows = Math.ceil(categories.length / (fontScale >= 1.6 ? 1 : 2));
+  const shortGridHeight =
+    standardGrid.paddingTop +
+    standardGrid.paddingBottom +
+    rows * standardGrid.rowHeight +
+    Math.max(0, rows - 1) * standardGrid.gap;
+  const preferredSheetHeight = compactCategories
+    ? Math.min(standardSheetHeight, headerHeight + shortGridHeight)
+    : standardSheetHeight;
   const stops = sheetStops(height, sheetTop, collapsed, preferredSheetHeight);
   const initialSheetIndex = stops[0] === stops[1] ? 0 : 1;
   // The handle and title occupy 36 and 48 points in the first sheet detent.
   const categoryHeight = Math.max(
     0,
-    height - stops[initialSheetIndex] - 36 - 48 - spacing.md,
+    height - stops[initialSheetIndex] - headerHeight,
   );
   const prepareArea = useCallback(
     async (active: () => boolean) => {
@@ -485,6 +514,7 @@ export function MapFoundation() {
             slideIn
             label={selected.name}
             onChange={setSheetIndex}
+            onDismiss={closeArea}
             scrollKey={category}
             contentPaddingBottom={spacing.md}
             onScrollLayout={(event) =>
@@ -567,6 +597,7 @@ export function MapFoundation() {
               <CategoryCards
                 key={area}
                 categories={categories}
+                coverArea={area}
                 onSelect={(slug) => {
                   setFilters((current) =>
                     discoveryFiltersForCategory(current, slug),
@@ -574,9 +605,11 @@ export function MapFoundation() {
                   setCategory(slug);
                 }}
                 viewportHeight={
-                  categoryViewport
-                    ? Math.max(0, categoryViewport - spacing.md)
-                    : categoryHeight
+                  compactCategories
+                    ? shortGridHeight
+                    : categoryViewport
+                      ? Math.max(0, categoryViewport - spacing.md)
+                      : categoryHeight
                 }
                 paged
                 discovery

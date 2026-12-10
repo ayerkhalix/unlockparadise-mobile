@@ -20,7 +20,7 @@ export function MapTabNeedle({
   const needleStyle = useAnimatedStyle(() => ({
     transform: [{ rotate: -bearing.get() + "deg" }],
   }));
-  return <CompassDial dimension={32} ink={color} needleStyle={needleStyle} />;
+  return <CompassDial dimension={36} ink={color} needleStyle={needleStyle} />;
 }
 
 const hintKey = "upd.map.north-tip.v1";

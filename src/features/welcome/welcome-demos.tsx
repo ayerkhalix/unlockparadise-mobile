@@ -41,7 +41,7 @@ export function MapExperience({
     if (!animate || beaches) return;
     const timer = setTimeout(
       () => setStage(stage === "categories" ? "tap" : "beaches"),
-      stage === "categories" ? 3500 : 180,
+      stage === "categories" ? 2275 : 180,
     );
     return () => clearTimeout(timer);
   }, [animate, beaches, stage]);
@@ -163,7 +163,7 @@ export function ItineraryExample({
     if (!animate || touched) return;
     const timer = setTimeout(
       () => scroll.current?.scrollToEnd({ animated: true }),
-      2600,
+      1690,
     );
     return () => clearTimeout(timer);
   }, [animate, touched]);

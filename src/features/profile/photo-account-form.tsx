@@ -4,12 +4,11 @@ import { BrandWordmark } from "@/components/brand-wordmark";
 import {
   KeyboardAvoidingView,
   ScrollView,
-  TextInput,
   View,
   useWindowDimensions,
 } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
-import { useReducedMotion } from "react-native-reanimated";
+import { useInputReveal } from "@/lib/use-input-reveal";
 import { RoundAction } from "@/components/round-action";
 import { palette, spacing } from "@/theme";
 import { SignInScenery } from "./sign-in-scenery";
@@ -22,34 +21,8 @@ export function PhotoAccountForm({
   const { height, width } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const horizontalPadding = Math.max(insets.left, insets.right) + spacing.page;
-  const reduceMotion = useReducedMotion();
   const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
-  const offset = useRef(0);
-
-  function revealInput(viewportHeight: number) {
-    const form = scroll.current;
-    const content = form?.getInnerViewRef();
-    const input = TextInput.State.currentlyFocusedInput();
-    if (!form || !content || !input) return;
-    input.measureLayout(content, (_x, y, _width, inputHeight) => {
-      if (TextInput.State.currentlyFocusedInput() !== input) return;
-      const top = Math.max(0, y - spacing.sm);
-      const bottom = Math.min(
-        y + inputHeight + spacing.md,
-        top + viewportHeight,
-      );
-      const target = Math.min(
-        Math.max(offset.current, bottom - viewportHeight),
-        top,
-      );
-      if (target !== offset.current) {
-        form.scrollTo({
-          y: target,
-          animated: !reduceMotion,
-        });
-      }
-    });
-  }
+  const keyboard = useInputReveal(scroll);
 
   return (
     <SignInScenery form onAccessibilityEscape={onBack}>
@@ -60,11 +33,7 @@ export function PhotoAccountForm({
           keyboardShouldPersistTaps="handled"
           keyboardDismissMode="none"
           contentInsetAdjustmentBehavior="never"
-          onLayout={({ nativeEvent }) => revealInput(nativeEvent.layout.height)}
-          onScroll={({ nativeEvent }) => {
-            offset.current = nativeEvent.contentOffset.y;
-          }}
-          scrollEventThrottle={32}
+          {...keyboard.scrollProps}
           contentContainerStyle={{
             width: "100%",
             maxWidth: 460,
@@ -74,7 +43,8 @@ export function PhotoAccountForm({
               insets.top + 48 + spacing.md,
               height * (compact ? 0.105 : 0.16),
             ),
-            paddingBottom: insets.bottom + spacing.xl,
+            paddingBottom:
+              insets.bottom + spacing.xl + keyboard.keyboardOverlap,
             gap: spacing.md,
           }}
         >

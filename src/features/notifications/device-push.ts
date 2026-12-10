@@ -119,6 +119,10 @@ export async function canOfferNotificationPermission() {
   );
 }
 
+export async function skippedNotificationSetup() {
+  return (await readSetup())?.choice === "skipped";
+}
+
 export function finishNotificationSetup(offers?: boolean) {
   return inOrder(async () => {
     if (offers === undefined) {

@@ -23,11 +23,13 @@ import {
   podiumEnter,
   tileEnter,
   trophyEnter,
+  visitEnter,
 } from "./welcome-motion";
 import {
   firstPaintImages,
   SceneImage,
   tourMap,
+  tourUnlockedVisit,
   tourVisits,
   type ReportWelcomeImage,
   type WelcomeImages,
@@ -97,7 +99,7 @@ export function WelcomeArt({
               entering={animate ? tileEnter[index * 2] : undefined}
               style={[
                 styles.photoTile,
-                { minHeight: Math.max(96, height * 0.62) },
+                { minHeight: Math.max(92, height * 0.53) },
               ]}
             >
               <SceneImage
@@ -117,6 +119,29 @@ export function WelcomeArt({
             </Animated.View>
           ))}
         </View>
+        <Animated.View
+          entering={animate ? visitEnter : undefined}
+          style={[styles.unlockedVisit, { backgroundColor: colors.surface }]}
+        >
+          <SceneImage
+            index={tourVisits.length}
+            source={images?.[tourVisits.length] ?? tourUnlockedVisit.image}
+            accessible={false}
+            style={styles.visitPhoto}
+            contentFit="cover"
+          />
+          <View style={{ flex: 1, gap: spacing.xs }}>
+            <Text style={{ ...typography.captionStrong, color: colors.accent }}>
+              Trip unlocked
+            </Text>
+            <Text style={{ ...typography.labelStrong, color: colors.text }}>
+              {tourUnlockedVisit.title}
+            </Text>
+          </View>
+          <View style={[styles.visitCheck, { backgroundColor: colors.raised }]}>
+            <Icon name="check" color={colors.accent} size={18} />
+          </View>
+        </Animated.View>
       </View>
     );
 
@@ -277,6 +302,15 @@ const styles = StyleSheet.create({
     backgroundColor: brand.photoInk,
     padding: spacing.sm,
   },
+  unlockedVisit: {
+    flexDirection: "row",
+    alignItems: "center",
+    gap: spacing.sm,
+    borderRadius: radius.control,
+    padding: spacing.sm,
+  },
+  visitPhoto: { width: 64, height: 52, borderRadius: radius.control - 4 },
+  visitCheck: { padding: spacing.sm, borderRadius: radius.pill },
   pin: {
     position: "absolute",
     width: 18,

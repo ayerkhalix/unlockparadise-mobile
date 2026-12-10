@@ -1,9 +1,11 @@
 import { Image } from "expo-image";
 import { router, useFocusEffect, useIsFocused } from "expo-router";
+import { StatusBar } from "expo-status-bar";
 import { useCallback, useContext, useEffect, useRef, useState } from "react";
 import {
   BackHandler,
   Platform,
+  Pressable,
   ScrollView,
   StyleSheet,
   Text,
@@ -33,7 +35,7 @@ import {
   type WelcomeAction,
 } from "@/lib/startup/welcome-state";
 import { useWelcome, welcomeStore } from "@/lib/startup/welcome-store";
-import { radius, spacing, useAppTheme } from "@/theme";
+import { palette, radius, spacing, useAppTheme } from "@/theme";
 import { WelcomeArt } from "./welcome-art";
 import { WelcomeFinale } from "./welcome-finale";
 import { loadWelcomeImages, type WelcomeImages } from "./welcome-samples";
@@ -74,7 +76,6 @@ const slides = [
   },
   {
     title: "No time to waste!",
-    description: "Start unlocking the side of Palawan they don’t tell you.",
   },
 ] as const;
 
@@ -91,13 +92,15 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
   const [sample, setSample] = useState(emptyWelcome);
   const [unlocking, setUnlocking] = useState(false);
   const unlockingRef = useRef(false);
-  const { colors, typography } = useAppTheme();
+  const theme = useAppTheme();
+  const { typography } = theme;
   const { height, width, fontScale } = useWindowDimensions();
   const insets = useSafeAreaInsets();
   const record = replay ? sample : (state.record ?? emptyWelcome);
   const step = record.slide;
   const slide = slides[step];
   const finale = step === lastWelcomeSlide;
+  const colors = finale ? palette.dark : theme.colors;
   const preload = useRef<{
     step: number;
     request: Promise<WelcomeImages>;
@@ -108,6 +111,9 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
   >({});
   const wide = width >= 720 && width > height && fontScale < 1.5;
   const compact = height < 720 || fontScale >= 1.4;
+  const finaleWidth =
+    Math.min(640, width) - insets.left - insets.right - 2 * spacing.page;
+  const shortFinale = wide || compact || width > height;
   const artHeight = Math.min(
     wide ? 390 : 430,
     Math.max(
@@ -122,8 +128,8 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
 
   useEffect(() => {
     if (!replay || !focused || welcomePending(sample)) return;
-    if (router.canGoBack()) router.back();
-    else router.replace("/help");
+    router.dismissTo("/");
+    welcomeStore.endReplay();
   }, [focused, replay, sample]);
 
   const prepare = useCallback((target: number) => {
@@ -212,11 +218,36 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
     }, [act]),
   );
 
+  const copy = (
+    <View style={{ flex: wide && !finale ? 0.85 : undefined, gap: spacing.sm }}>
+      <Animated.View entering={animate ? titleEnter : undefined}>
+        <EditorialTitle
+          accessibilityRole="header"
+          size="display"
+          color={colors.text}
+          textBreakStrategy="balanced"
+          lineBreakStrategyIOS="push-out"
+          style={finale ? { textAlign: "center" } : undefined}
+        >
+          {slide.title}
+        </EditorialTitle>
+      </Animated.View>
+      {"description" in slide && (
+        <Animated.View entering={animate ? captionEnter : undefined}>
+          <Text style={{ ...typography.body, color: colors.muted }}>
+            {slide.description}
+          </Text>
+        </Animated.View>
+      )}
+    </View>
+  );
+
   return (
     <View
       onAccessibilityEscape={() => act("previous")}
       style={{ flex: 1, backgroundColor: colors.background }}
     >
+      {finale && focused && <StatusBar style="light" />}
       <View
         style={[
           styles.frame,
@@ -243,6 +274,7 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
         <Action
           label="Skip"
           variant="quiet"
+          tone={finale ? "photo" : undefined}
           style={{ paddingHorizontal: spacing.md }}
           onPress={() => act("skip")}
         />
@@ -264,61 +296,77 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
             style={{ flex: 1 }}
             contentContainerStyle={[
               styles.frame,
+              finale && styles.finaleFrame,
               {
                 flexGrow: 1,
-                justifyContent: "center",
                 paddingLeft: insets.left + spacing.page,
                 paddingRight: insets.right + spacing.page,
-                paddingVertical: spacing.lg,
-                gap: spacing.lg,
-                flexDirection: wide ? "row" : "column",
-                alignItems: wide ? "center" : "stretch",
+                paddingTop: finale && !shortFinale ? spacing.xl : spacing.lg,
+                paddingBottom: finale ? spacing.md : spacing.lg,
+                gap: finale ? spacing.md : spacing.lg,
+                flexDirection: wide && !finale ? "row" : "column",
+                alignItems: wide && !finale ? "center" : "stretch",
+                justifyContent: "center",
               },
             ]}
           >
-            <View style={{ flex: wide ? 1.15 : undefined }}>
-              {finale ? (
-                <WelcomeFinale
-                  height={artHeight}
-                  active={unlocking}
-                  onFinish={finishUnlock}
-                  onPainted={
-                    !replay && launching ? markWelcomeSurface : undefined
-                  }
-                />
-              ) : (
-                <WelcomeArt
-                  step={step}
-                  height={artHeight}
-                  animate={animate}
-                  images={prepared[step]}
-                  onPainted={
-                    !replay && launching ? markWelcomeSurface : undefined
-                  }
-                />
-              )}
-            </View>
-            <View style={{ flex: wide ? 0.85 : undefined, gap: spacing.sm }}>
-              <Animated.View entering={animate ? titleEnter : undefined}>
-                <EditorialTitle
-                  accessibilityRole="header"
-                  size="display"
-                  textBreakStrategy="balanced"
-                  lineBreakStrategyIOS="push-out"
+            {finale ? (
+              <>
+                {copy}
+                <Pressable
+                  accessibilityRole="button"
+                  accessibilityLabel="Start unlocking paradise"
+                  accessibilityState={{ busy: unlocking }}
+                  disabled={unlocking || launching}
+                  onPress={() => act("continue")}
+                  style={{
+                    flexGrow: 1,
+                    minHeight: shortFinale
+                      ? 184
+                      : Math.min(420, finaleWidth * 0.82),
+                    maxHeight: 620,
+                  }}
                 >
-                  {slide.title}
-                </EditorialTitle>
-              </Animated.View>
-              <Animated.View entering={animate ? captionEnter : undefined}>
-                <Text
-                  textBreakStrategy={finale ? "balanced" : undefined}
-                  lineBreakStrategyIOS={finale ? "push-out" : undefined}
-                  style={{ ...typography.body, color: colors.muted }}
-                >
-                  {slide.description}
-                </Text>
-              </Animated.View>
-            </View>
+                  <WelcomeFinale
+                    orbitSize={Math.min(
+                      shortFinale ? 160 : 315,
+                      finaleWidth * 0.72,
+                    )}
+                    active={unlocking}
+                    onFinish={finishUnlock}
+                    onPainted={
+                      !replay && launching ? markWelcomeSurface : undefined
+                    }
+                  />
+                </Pressable>
+                <Animated.View entering={animate ? captionEnter : undefined}>
+                  <Text
+                    style={{
+                      ...typography.labelStrong,
+                      color: colors.accent,
+                      textAlign: "center",
+                    }}
+                  >
+                    Tap the icon to start unlocking paradise!
+                  </Text>
+                </Animated.View>
+              </>
+            ) : (
+              <>
+                <View style={{ flex: wide ? 1.15 : undefined }}>
+                  <WelcomeArt
+                    step={step}
+                    height={artHeight}
+                    animate={animate}
+                    images={prepared[step]}
+                    onPainted={
+                      !replay && launching ? markWelcomeSurface : undefined
+                    }
+                  />
+                </View>
+                {copy}
+              </>
+            )}
           </ScrollView>
         </Animated.View>
       </View>
@@ -326,6 +374,7 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
       <View
         style={[
           styles.frame,
+          finale && styles.finaleFrame,
           {
             paddingLeft: insets.left + spacing.page,
             paddingRight: insets.right + spacing.page,
@@ -347,6 +396,8 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
               index={index}
               step={step}
               animate={animate}
+              accent={colors.accent}
+              track={colors.line}
             />
           ))}
         </View>
@@ -357,16 +408,20 @@ export function WelcomeScreen({ replay = false }: { replay?: boolean }) {
             <Action
               label="Back"
               variant="secondary"
+              tone={finale ? "photo" : undefined}
+              textColor={finale ? colors.accent : undefined}
+              style={finale ? { backgroundColor: colors.surface } : undefined}
               onPress={() => act("previous")}
             />
           )}
-          <Action
-            label={finale ? "Start unlocking" : "Continue"}
-            busy={unlocking}
-            style={{ flexGrow: 1 }}
-            trailingIcon="arrow"
-            onPress={() => act("continue")}
-          />
+          {!finale && (
+            <Action
+              label="Continue"
+              style={{ flexGrow: 1 }}
+              trailingIcon="arrow"
+              onPress={() => act("continue")}
+            />
+          )}
         </View>
       </View>
     </View>
@@ -377,12 +432,15 @@ function ProgressSegment({
   index,
   step,
   animate,
+  accent,
+  track,
 }: {
   index: number;
   step: number;
   animate: boolean;
+  accent: string;
+  track: string;
 }) {
-  const { colors } = useAppTheme();
   const fill = useAnimatedStyle(() => ({
     opacity: withTiming(index === step ? 1 : index < step ? 0.36 : 0, {
       duration: animate ? 320 : 0,
@@ -391,17 +449,10 @@ function ProgressSegment({
   }));
   return (
     <View
-      style={[
-        styles.segment,
-        { flex: 1, height: 4, backgroundColor: colors.line },
-      ]}
+      style={[styles.segment, { flex: 1, height: 4, backgroundColor: track }]}
     >
       <Animated.View
-        style={[
-          styles.segment,
-          { flex: 1, backgroundColor: colors.accent },
-          fill,
-        ]}
+        style={[styles.segment, { flex: 1, backgroundColor: accent }, fill]}
       />
     </View>
   );
@@ -409,6 +460,7 @@ function ProgressSegment({
 
 const styles = StyleSheet.create({
   frame: { width: "100%", maxWidth: 1040, alignSelf: "center" },
+  finaleFrame: { maxWidth: 640 },
   stage: { flex: 1, overflow: "hidden" },
   segment: { borderRadius: radius.pill },
 });

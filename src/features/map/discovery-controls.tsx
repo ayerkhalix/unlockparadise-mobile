@@ -6,6 +6,9 @@ import {
   type ComponentRef,
 } from "react";
 import { ScrollView, Text, View, useWindowDimensions } from "react-native";
+import { useQueries } from "@tanstack/react-query";
+import { api } from "@/lib/query/provider";
+import { placesPath, placesSchema, publicPhotos } from "@/lib/api/places";
 import { Pressable } from "react-native-gesture-handler";
 import { Icon, type IconName } from "@/components/icon";
 import { PublicPhoto } from "@/components/public-photo";
@@ -185,6 +188,7 @@ export function CategoryDock({
 
 export function CategoryCards({
   categories,
+  coverArea,
   onSelect,
   viewportHeight,
   unavailable,
@@ -194,6 +198,7 @@ export function CategoryCards({
   layoutCount,
 }: {
   categories: Categories;
+  coverArea?: string;
   onSelect: (slug: string) => void;
   viewportHeight?: number;
   unavailable?: ReadonlySet<string>;
@@ -204,7 +209,39 @@ export function CategoryCards({
 }) {
   const { width, fontScale } = useWindowDimensions();
   const { typography } = useAppTheme();
-  const ordered = orderedCategories(categories, discovery);
+  const missing =
+    coverArea === undefined
+      ? []
+      : categories.filter(
+          (category) => !category.image && !unavailable?.has(category.slug),
+        );
+  const covers = useQueries({
+    queries: missing.map(({ slug }) => ({
+      queryKey: ["public", "category-cover", coverArea, slug],
+      staleTime: 300_000,
+      queryFn: async ({ signal }) => {
+        const listing = await api.get(
+          placesPath(coverArea ?? "", slug, "", 0, undefined, 100),
+          placesSchema,
+          { signal },
+        );
+        const ordinary = listing.data.find(
+          (place) => !place.vip_content && publicPhotos(place).length,
+        );
+        return ordinary ? (publicPhotos(ordinary)[0]?.source ?? "") : "";
+      },
+    })),
+  });
+  const images = new Map(
+    missing.map(({ slug }, index) => [slug, covers[index]?.data]),
+  );
+  const ordered = orderedCategories(
+    categories.map((category) => ({
+      ...category,
+      image: category.image || images.get(category.slug) || "",
+    })),
+    discovery,
+  );
   const {
     frame,
     tileWidth,
@@ -291,6 +328,7 @@ export function CategoryCards({
                 fit="cover"
                 label={category.name}
                 fallbackColor={brand.photoPanel}
+                fallbackIcon="photos"
                 style={{
                   height: rowHeight,
                   aspectRatio: undefined,

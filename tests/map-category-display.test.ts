@@ -11,6 +11,7 @@ test("area overrides swap the photo and hide categories while preserving the sha
       imageAspectRatio: 1,
     },
     { name: "Islands", slug: "islands", image: "/default-island.webp" },
+    { name: "Mountains", slug: "mountain-hikes", image: "" },
   ];
   const metadata = mapMetadataSchema.parse({
     areas: [],
@@ -25,12 +26,19 @@ test("area overrides swap the photo and hide categories while preserving the sha
         },
         islands: { visible: false },
       },
+      "puerto-north": {
+        "mountain-hikes": { visible: true, image: "/mountains.webp" },
+      },
     },
   });
   assert.deepEqual(categoriesForArea(metadata, "el-nido"), [
     { ...categories[0], image: "/el-nido-beach.webp", imageAspectRatio: 2 },
+    { ...categories[2], image: "/mountains.webp", imageAspectRatio: undefined },
   ]);
-  assert.deepEqual(categoriesForArea(metadata, "puerto-princesa"), categories);
+  assert.deepEqual(categoriesForArea(metadata, "puerto-princesa"), [
+    ...categories.slice(0, 2),
+    { ...categories[2], image: "/mountains.webp", imageAspectRatio: undefined },
+  ]);
   const legacy = mapMetadataSchema.parse({
     areas: [],
     categories,

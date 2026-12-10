@@ -211,12 +211,34 @@ export function DataProvider({
       if (next) void supabase?.auth.startAutoRefresh().catch(() => {});
       else void supabase?.auth.stopAutoRefresh().catch(() => {});
     }
+    function applyOnline(online: boolean) {
+      if (disposed) return;
+      onlineManager.setOnline(online);
+      syncRefresh();
+    }
+
     function setOnline(state: Network.NetworkState) {
       if (disposed) return;
-      onlineManager.setOnline(
+      applyOnline(
         state.isConnected !== false && state.isInternetReachable !== false,
       );
-      syncRefresh();
+      if (
+        !state.isConnected ||
+        state.isInternetReachable !== false ||
+        AppState.currentState !== "active"
+      )
+        return;
+
+      // Network validation can lag behind a Wi-Fi or mobile network switch.
+      // A successful request to the configured backend is stronger evidence.
+      const revision = networkRevision;
+      void fetch(new URL("/api/health/", config.apiBaseUrl).toString(), {
+        signal: AbortSignal.timeout(3000),
+      })
+        .then((response) => {
+          if (response.ok && revision === networkRevision) applyOnline(true);
+        })
+        .catch(() => {});
     }
     function readNetwork() {
       const revision = ++networkRevision;

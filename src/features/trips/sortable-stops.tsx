@@ -26,6 +26,7 @@ import Animated, {
 import { scheduleOnRN, scheduleOnUI } from "react-native-worklets";
 import { Icon } from "@/components/icon";
 import type { TripStop } from "@/lib/api/trips";
+import { useInputReveal } from "@/lib/use-input-reveal";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { dragPosition, stopLandingOffset, type StopFrame } from "./stop-order";
 
@@ -328,6 +329,7 @@ export function SortableStopDay({
   bottomInset: number;
 }) {
   const ref = useAnimatedRef<ScrollView>();
+  const keyboard = useInputReveal(ref);
   const gesture = useNativeGesture();
   const height = useSharedValue(0);
   const contentHeight = useSharedValue(0);
@@ -341,14 +343,20 @@ export function SortableStopDay({
         style={{ flex: 1 }}
         contentContainerStyle={{
           padding: spacing.page,
-          paddingBottom: spacing.xl + bottomInset,
+          paddingBottom: spacing.xl + bottomInset + keyboard.keyboardOverlap,
         }}
-        scrollEventThrottle={16}
+        {...keyboard.scrollProps}
         automaticallyAdjustKeyboardInsets
         keyboardDismissMode="on-drag"
         keyboardShouldPersistTaps="handled"
-        onLayout={(event) => height.set(event.nativeEvent.layout.height)}
-        onContentSizeChange={(_, size) => contentHeight.set(size)}
+        onLayout={(event) => {
+          height.set(event.nativeEvent.layout.height);
+          keyboard.scrollProps.onLayout();
+        }}
+        onContentSizeChange={(_, size) => {
+          contentHeight.set(size);
+          keyboard.scrollProps.onContentSizeChange();
+        }}
       >
         {header}
         <SortableStops

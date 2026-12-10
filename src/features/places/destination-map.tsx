@@ -1,13 +1,15 @@
-import { Action } from "@/components/action";
+import { StatusPanel } from "@/components/status-panel";
 
 export type DestinationMapProps = {
   destination: [number, number];
-  onOpenMaps: () => void;
   accessPoints: { latitude: number; longitude: number; name: string }[];
 };
 
-export function DestinationMap({ onOpenMaps }: DestinationMapProps) {
+export function DestinationMap(_props: DestinationMapProps) {
   return (
-    <Action label="Open in Maps" trailingIcon="pin" onPress={onOpenMaps} />
+    <StatusPanel
+      inset={false}
+      title="Interactive destination map is available in the mobile app"
+    />
   );
 }

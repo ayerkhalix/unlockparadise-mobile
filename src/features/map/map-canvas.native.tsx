@@ -8,8 +8,8 @@ import {
   type ComponentRef,
 } from "react";
 import { Image } from "expo-image";
-import { View, type LayoutRectangle } from "react-native";
-import type { MapState, SymbolLayerStyle } from "@rnmapbox/maps";
+import { Pressable, Text, View, type LayoutRectangle } from "react-native";
+import type { MapState } from "@rnmapbox/maps";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { LaunchInProgress } from "@/lib/startup/map-surface";
 import { discoveryAreaLabels, type MapCanvasProps } from "./map-canvas.types";
@@ -25,14 +25,9 @@ const flightDuration = 1500;
 const sheetRevealDelay = 800;
 const startupMapBudget = 550;
 type OpeningSurface = "coast" | "satellite";
-const areaLabelStyle: SymbolLayerStyle = {
-  textField: ["get", "name"],
-  textSize: 13,
-  textRadialOffset: 1.15,
-  textColor: palette.dark.text,
-  textHaloColor: palette.dark.background,
-  textHaloWidth: 2,
-};
+const labelAbove = { x: 0.5, y: 1 };
+const labelBelow = { x: 0.5, y: 0 };
+const labelLeft = { x: 1, y: 0.5 };
 
 export function MapCanvas({
   mapAttempt,
@@ -152,6 +147,16 @@ export function MapCanvas({
   }, [onReady, showSatellite]);
 
   useEffect(() => {
+    if (!NativeMap || !hasMapToken || !initial || !online || !visible || ready)
+      return;
+    const watchdog = setTimeout(() => {
+      if (renderedAttempt.current !== mapAttempt)
+        onUnavailable({ kind: "tiles" });
+    }, 6500);
+    return () => clearTimeout(watchdog);
+  }, [initial, mapAttempt, onUnavailable, online, ready, visible]);
+
+  useEffect(() => {
     if (!NativeMap || !hasMapToken)
       onUnavailable({
         kind: "preview",
@@ -251,7 +256,7 @@ export function MapCanvas({
         accessibilityLabel="Static Palawan overview"
       />
     );
-  const { MapView, Camera, ShapeSource, CircleLayer, SymbolLayer } = NativeMap;
+  const { MapView, Camera, ShapeSource, CircleLayer, MarkerView } = NativeMap;
   const ornamentBottom = overlayBottom + spacing.sm;
   const showCoast =
     coastPainted ||
@@ -307,43 +312,6 @@ export function MapCanvas({
         />,
       ];
     }),
-    <SymbolLayer
-      key="area-labels"
-      id="area-labels"
-      filter={[
-        "all",
-        ["!=", ["get", "slug"], "puerto-princesa"],
-        ["!=", ["get", "slug"], "ppc-south"],
-      ]}
-      style={{
-        ...areaLabelStyle,
-        textOpacity: showMarkers ? 1 : 0,
-        textOpacityTransition: transition(loadingMotion.markerStagger * 2),
-        textVariableAnchor: ["bottom", "top", "left", "right"],
-      }}
-    />,
-    <SymbolLayer
-      key="puerto-south-label"
-      id="puerto-south-label"
-      filter={["==", ["get", "slug"], "ppc-south"]}
-      style={{
-        ...areaLabelStyle,
-        textOpacity: showMarkers ? 1 : 0,
-        textOpacityTransition: transition(loadingMotion.markerStagger * 2),
-        textVariableAnchor: ["top", "bottom", "left", "right"],
-      }}
-    />,
-    <SymbolLayer
-      key="puerto-princesa-label"
-      id="puerto-princesa-label"
-      filter={["==", ["get", "slug"], "puerto-princesa"]}
-      style={{
-        ...areaLabelStyle,
-        textOpacity: showMarkers ? 1 : 0,
-        textOpacityTransition: transition(loadingMotion.markerStagger * 2),
-        textVariableAnchor: ["right", "left", "bottom", "top"],
-      }}
-    />,
   ];
   return (
     <View
@@ -380,7 +348,7 @@ export function MapCanvas({
               attributionEnabled
               attributionPosition={{
                 bottom: ornamentBottom,
-                right: spacing.md,
+                left: spacing.md + 88,
               }}
               tintColor={brand.photoPanel}
               scaleBarEnabled={false}
@@ -399,10 +367,7 @@ export function MapCanvas({
                 updateBearing(properties.heading);
                 lastView.current = properties;
                 // The idle frame includes the final camera, tiles and pin labels.
-                if (
-                  renderedAttempt.current !== mapAttempt &&
-                  Math.abs(properties.zoom - initial.zoom) < 0.05
-                ) {
+                if (renderedAttempt.current !== mapAttempt) {
                   renderedAttempt.current = mapAttempt;
                   setReadyAttempt(mapAttempt);
                   onUnavailable();
@@ -429,6 +394,47 @@ export function MapCanvas({
               >
                 {markerLayers}
               </ShapeSource>
+              {ready &&
+                areas.map((area) => {
+                  const left = area.slug === "puerto-princesa";
+                  const below = area.slug === "ppc-south";
+                  const name = discoveryAreaLabels[area.slug] ?? area.name;
+                  return (
+                    <MarkerView
+                      key={area.slug}
+                      coordinate={area.coords}
+                      allowOverlap
+                      anchor={
+                        left ? labelLeft : below ? labelBelow : labelAbove
+                      }
+                    >
+                      <Pressable
+                        accessibilityRole="button"
+                        accessibilityLabel={`Explore ${name}`}
+                        onPress={() => onSelectArea(area.slug)}
+                        style={{
+                          paddingRight: left ? 16 : 0,
+                          paddingTop: below ? 15 : 0,
+                          paddingBottom: !left && !below ? 15 : 0,
+                        }}
+                      >
+                        <Text
+                          numberOfLines={1}
+                          maxFontSizeMultiplier={1.25}
+                          style={{
+                            color: palette.dark.text,
+                            fontSize: 13,
+                            textShadowColor: palette.dark.background,
+                            textShadowOffset: { width: 0, height: 1 },
+                            textShadowRadius: 3,
+                          }}
+                        >
+                          {name}
+                        </Text>
+                      </Pressable>
+                    </MarkerView>
+                  );
+                })}
               {location && (
                 <ShapeSource
                   id="my-location"

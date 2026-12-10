@@ -68,12 +68,17 @@ export const tourBucketlist = [
     image: require("../../../assets/feature-previews/calampinay-river-lagoon.webp"),
   },
   { title: "Nagtabon Beach", category: "Beaches", image: nagtabon },
+  { title: "Salakot Falls", category: "Waterfalls", image: salakot },
 ] as const;
 
 export const tourVisits = [
   ["Cowrie Island", cowrie],
   ["Canigaran Beach", canigaran],
 ] as const;
+export const tourUnlockedVisit = {
+  title: "Nagtabon View Deck",
+  image: viewDeck,
+} as const;
 
 const imagesByStep = [
   [tourMap],
@@ -83,7 +88,7 @@ const imagesByStep = [
   ],
   tourStops.map(({ image }) => image),
   tourBucketlist.map(({ image }) => image),
-  tourVisits.map(([, image]) => image),
+  [...tourVisits.map(([, image]) => image), tourUnlockedVisit.image],
   [],
   [],
 ] as const;

@@ -1,4 +1,4 @@
-import { useCallback, useState } from "react";
+import { useCallback, useEffect, useState } from "react";
 import { BackHandler, Platform, Text, View } from "react-native";
 import { router, useFocusEffect } from "expo-router";
 import Animated from "react-native-reanimated";
@@ -7,6 +7,7 @@ import { Action } from "@/components/action";
 import { FeatureHelp, portfolioVisitPrompt } from "@/components/feature-help";
 import { RoundAction } from "@/components/round-action";
 import { EditorialTitle } from "@/components/editorial-title";
+import { Icon } from "@/components/icon";
 import { StatusPanel } from "@/components/status-panel";
 import {
   undoRemoval,
@@ -25,6 +26,7 @@ import { useCollection, useCollectionAction } from "./collection-queries";
 const labels = { bucketlist: "Bucketlist", portfolio: "Portfolio" };
 
 function BucketlistHeading({ children }: React.PropsWithChildren) {
+  const { colors } = useAppTheme();
   return (
     <View
       style={{
@@ -36,13 +38,28 @@ function BucketlistHeading({ children }: React.PropsWithChildren) {
         gap: spacing.sm,
       }}
     >
-      <EditorialTitle
-        size="title"
-        accessibilityRole="header"
-        style={{ flexShrink: 1 }}
+      <View
+        style={{
+          flexDirection: "row",
+          alignItems: "center",
+          gap: spacing.sm,
+          flexShrink: 1,
+        }}
       >
-        Bucketlist
-      </EditorialTitle>
+        <View
+          accessible={false}
+          importantForAccessibility="no-hide-descendants"
+        >
+          <Icon name="bucket" size={25} color={colors.accent} />
+        </View>
+        <EditorialTitle
+          size="title"
+          accessibilityRole="header"
+          style={{ flexShrink: 1 }}
+        >
+          Bucketlist
+        </EditorialTitle>
+      </View>
       <View
         style={{ flexDirection: "row", alignItems: "center", gap: spacing.xs }}
       >
@@ -72,6 +89,12 @@ function CollectionList({ kind }: { kind: Collection }) {
     ? rows.filter((row) => selection.has(row.place_id))
     : [];
   const selectedCount = selectedRows.length;
+  const allSelected = rows.length > 0 && selectedCount === rows.length;
+  useEffect(() => {
+    if (!undo.length) return;
+    const timer = setTimeout(() => setUndo([]), 5000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   const heading = bucketlist && !selecting && (
     <BucketlistHeading>
       {rows.length > 0 && (
@@ -256,6 +279,19 @@ function CollectionList({ kind }: { kind: Collection }) {
             >
               {selectedCount} selected
             </Text>
+            <Action
+              label={allSelected ? "Deselect all" : "Select all"}
+              compact
+              variant="quiet"
+              disabled={!!busy || !rows.length}
+              onPress={() =>
+                setSelection(
+                  new Set(
+                    allSelected ? [] : rows.map(({ place_id }) => place_id),
+                  ),
+                )
+              }
+            />
             <RoundAction
               label={`Remove ${selectedCount} ${selectedCount === 1 ? "destination" : "destinations"}`}
               icon="trash"
@@ -265,7 +301,7 @@ function CollectionList({ kind }: { kind: Collection }) {
               onPress={() => void removeSelected()}
             />
             <Action
-              label="Done"
+              label={selectedCount ? "Cancel" : "Done"}
               compact
               variant="quiet"
               disabled={!!busy}

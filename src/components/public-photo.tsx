@@ -54,13 +54,15 @@ export function PublicPhoto({
   original = false,
   ...props
 }: PhotoProps & { original?: boolean }) {
+  const [originalFor, setOriginalFor] = useState<string>();
+  const usingOriginal = original || (!!source && originalFor === source);
   const uri = source
     ? publicImageUrl(
         source,
         config.apiBaseUrl,
         photoRequestWidth(width, aspectRatio, sourceAspectRatio, fit),
         displayPhotoDensity(PixelRatio.get(), fullDetail),
-        original,
+        usingOriginal,
       )
     : null;
   return (
@@ -70,6 +72,10 @@ export function PublicPhoto({
       aspectRatio={aspectRatio}
       fit={fit}
       fullDetail={fullDetail}
+      frameKey={source}
+      onSourceError={
+        source && !usingOriginal ? () => setOriginalFor(source) : undefined
+      }
       cachePolicy={
         uri && new URL(uri).pathname.startsWith("/api/previews/")
           ? "memory"
@@ -97,9 +103,9 @@ export function ProtectedPhoto({
 }) {
   const { verifiedOwner: owner, premium } = useAccount();
   const eligible = Boolean(owner && (premium || fromNonPremiumGuide));
-  const [unavailableLocation, setUnavailableLocation] = useState<string>();
-  const prepared =
-    preparedLocation !== unavailableLocation ? preparedLocation : undefined;
+  const [recovery, setRecovery] = useState<{ source?: string; step: number }>();
+  const step = recovery?.source === source ? (recovery?.step ?? 0) : 0;
+  const prepared = step === 0 ? preparedLocation : undefined;
   const id = /^\/api\/media\/([0-9a-f-]{36})\/(?:\?[^#]*)?$/i.exec(
     source || "",
   )?.[1];
@@ -108,17 +114,22 @@ export function ProtectedPhoto({
     displayPhotoDensity(PixelRatio.get(), fullDetail),
   );
   const query = useQuery({
-    queryKey: ["account", owner, "private-media", id, size],
+    queryKey: ["account", owner, "private-media", id, size, step],
     enabled:
       eligible &&
       Boolean(id) &&
       Platform.OS !== "web" &&
-      !preparing &&
+      (!preparing || step > 0) &&
       !prepared,
     queryFn: async ({ signal }) => {
       if (!owner || !id) return null;
       return protectedImageLocation(
-        await api.getMediaLocation(id, size, owner, signal),
+        await api.getMediaLocation(
+          id,
+          step === 2 ? undefined : size,
+          owner,
+          signal,
+        ),
         config.supabaseUrl,
       );
     },
@@ -126,23 +137,35 @@ export function ProtectedPhoto({
     // existing account scope (cleared on sign-out or entitlement loss).
     staleTime: 20_000,
     gcTime: 25_000,
-    retry: false,
   });
+  // An older public upload can redirect to the site's legacy media host.
+  const publicFallback =
+    fromNonPremiumGuide && source && !query.isPending
+      ? publicImageUrl(
+          source,
+          config.apiBaseUrl,
+          width,
+          PixelRatio.get(),
+          step === 2,
+        )
+      : null;
   return (
     <PhotoFrame
       {...props}
-      uri={
-        eligible
-          ? (prepared ?? (!query.isError ? query.data : null) ?? null)
-          : null
-      }
+      uri={eligible ? (prepared ?? query.data ?? publicFallback ?? null) : null}
       cachePolicy="none"
       aspectRatio={aspectRatio}
       fit={fit}
       fullDetail={fullDetail}
-      loading={query.isFetching || preparing}
+      frameKey={owner && id ? owner + ":" + id : undefined}
+      loading={
+        eligible &&
+        (query.isFetching ||
+          (!prepared && !!id && query.isPending) ||
+          (preparing && !step))
+      }
       onSourceError={
-        prepared ? () => setUnavailableLocation(prepared) : undefined
+        step < 2 ? () => setRecovery({ source, step: step + 1 }) : undefined
       }
     />
   );
@@ -166,11 +189,13 @@ function PhotoFrame({
   fallbackIcon,
   placeholder,
   onSourceError,
+  frameKey = uri,
 }: Omit<PhotoProps, "source" | "width" | "sourceAspectRatio"> & {
   uri: string | null;
   cachePolicy: "none" | "memory" | "memory-disk";
   loading?: boolean;
   onSourceError?: () => void;
+  frameKey?: string | null;
 }) {
   const { colors, typography } = useAppTheme();
   const reduced = useReducedLoadingMotion();
@@ -180,7 +205,14 @@ function PhotoFrame({
     hidden: boolean;
   }>();
   const failed = failure?.uri === uri && failure.hidden;
-  const [displayed, setDisplayed] = useState<string | null>(null);
+  const retrying = Boolean(failed && failure && failure.count <= 2);
+  const [displayed, setDisplayed] = useState<{
+    key: string | null;
+    uri: string;
+  }>();
+  const lastPhoto = displayed?.key === frameKey ? displayed?.uri : undefined;
+  const activeUri =
+    uri && !failed ? uri : uri || loading ? lastPhoto : undefined;
   useEffect(() => {
     if (!failure?.hidden || failure.uri !== uri) return;
     const { count } = failure;
@@ -215,7 +247,8 @@ function PhotoFrame({
   const heroPending =
     placeholder === "hero" &&
     priority === "high" &&
-    (loading || (uri && !failed && uri !== displayed));
+    !lastPhoto &&
+    (loading || retrying || (uri && !failed));
   return (
     <View
       style={[
@@ -242,14 +275,14 @@ function PhotoFrame({
           <ParadiseCompass size="medium" color={brand.photoPanel} />
         </View>
       )}
-      {!uri && loading ? (
+      {!activeUri && (loading || retrying) ? (
         <View
           accessible
           accessibilityLabel="Loading photo"
           accessibilityState={{ busy: true }}
           style={{ width: "100%", height: "100%" }}
         />
-      ) : !uri || failed ? (
+      ) : !activeUri ? (
         fallbackIcon ? (
           <Icon
             name={fallbackIcon}
@@ -271,17 +304,18 @@ function PhotoFrame({
         )
       ) : (
         <Image
-          source={{ uri }}
+          source={{ uri: activeUri }}
           style={{ width: "100%", height: "100%" }}
           accessibilityLabel={label}
           contentFit={fit}
           contentPosition={{ left: `${x}%`, top: `${y}%` }}
-          recyclingKey={uri}
+          recyclingKey={frameKey ?? undefined}
           priority={priority}
           allowDownscaling={!fullDetail}
           transition={reduced ? 0 : loadingMotion.contentFade}
           cachePolicy={cachePolicy}
           onError={() => {
+            if (!uri || uri !== activeUri || failed) return;
             setFailure((previous) => ({
               uri,
               count: previous?.uri === uri ? previous.count + 1 : 1,
@@ -290,7 +324,7 @@ function PhotoFrame({
             onSourceError?.();
           }}
           onDisplay={() => {
-            if (placeholder === "hero") setDisplayed(uri);
+            setDisplayed({ key: frameKey, uri: activeUri });
             onDisplay?.();
           }}
           onLoad={onImageSize ? ({ source }) => onImageSize(source) : undefined}

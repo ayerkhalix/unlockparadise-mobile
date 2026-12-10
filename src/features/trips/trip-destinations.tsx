@@ -104,7 +104,11 @@ export function useAddTripStop(owner: string) {
       );
       void query.invalidateQueries({ queryKey: itineraryLibraryKey(owner) });
       confirmStructure();
-      return true;
+      const stop = result.items.find(
+        (item) =>
+          item.day_id === day && (item.place_id ?? item.place?.id) === place,
+      );
+      return { stopId: stop?.id };
     } catch (failure) {
       if (controller.signal.aborted) return false;
       setError(
@@ -259,6 +263,7 @@ function Catalog({
           {categories.length ? (
             <CategoryCards
               categories={categories}
+              coverArea={trip.areas?.slug ?? ""}
               onSelect={selectCategory}
               unavailable={unavailable}
               viewportHeight={gridHeight}
@@ -426,7 +431,12 @@ function Catalog({
               onPress={() =>
                 router.push({
                   pathname: "/place/[id]",
-                  params: { id: item.id, trip: trip.id, day: selectedDay.id },
+                  params: {
+                    id: item.id,
+                    trip: trip.id,
+                    day: selectedDay.id,
+                    source: explore ? "explore" : undefined,
+                  },
                 })
               }
               style={{
@@ -476,7 +486,7 @@ function Catalog({
                   void bucketAction.change(
                     item.id,
                     [isSaved ? "unsave" : "save"],
-                    event.nativeEvent,
+                    explore ? undefined : event.nativeEvent,
                   )
                 }
                 style={({ pressed }) => ({
@@ -501,7 +511,12 @@ function Catalog({
                 onPress={() =>
                   router.push({
                     pathname: "/trip-add-place",
-                    params: { id: item.id, trip: trip.id, day: selectedDay.id },
+                    params: {
+                      id: item.id,
+                      trip: trip.id,
+                      day: selectedDay.id,
+                      source: explore ? "explore" : undefined,
+                    },
                   })
                 }
               />

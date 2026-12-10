@@ -35,12 +35,12 @@ const compassMarks = [
 ] as const;
 
 export function WelcomeFinale({
-  height,
+  orbitSize,
   active,
   onPainted,
   onFinish,
 }: {
-  height: number;
+  orbitSize: number;
   active: boolean;
   onPainted?: () => void;
   onFinish: () => void;
@@ -49,7 +49,7 @@ export function WelcomeFinale({
   const reduceMotion = useReducedMotion();
   const audioReady = useRef(false);
   const progress = useSharedValue(0);
-  const scale = Math.min(270, height * 0.93);
+  const scale = orbitSize;
   const shake = useAnimatedStyle(() => {
     const t = progress.get();
     const build =
@@ -127,7 +127,7 @@ export function WelcomeFinale({
     <View
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[styles.stage, { height }]}
+      style={styles.stage}
     >
       <Image
         source={iconGradient}
@@ -185,6 +185,7 @@ export function WelcomeFinale({
 
 const styles = StyleSheet.create({
   stage: {
+    flex: 1,
     alignItems: "center",
     justifyContent: "center",
     borderRadius: radius.sheet,

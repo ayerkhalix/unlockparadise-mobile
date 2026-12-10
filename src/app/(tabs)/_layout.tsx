@@ -16,9 +16,9 @@ export const unstable_settings = { anchor: "(map)" };
 
 const tabs = [
   { name: "destinations", title: "Browse", icon: "photos" },
-  { name: "trips", title: "Itineraries", icon: "trips" },
-  { name: "(map)", title: "Map", icon: "compass" },
   { name: "saved", title: "Bucketlist", icon: "bucket" },
+  { name: "(map)", title: "Map", icon: "compass" },
+  { name: "trips", title: "Itineraries", icon: "trips" },
   { name: "profile", title: "Profile", icon: "avatar" },
 ] satisfies {
   name: string;
@@ -158,7 +158,7 @@ export default function TabsLayout() {
                   style={[
                     focused ? typography.label : typography.caption,
                     styles.label,
-                    { color },
+                    { color: icon === "compass" ? colors.accent : color },
                   ]}
                 >
                   {title}
@@ -171,14 +171,7 @@ export default function TabsLayout() {
                   importantForAccessibility="no-hide-descendants"
                   style={
                     icon === "compass"
-                      ? [
-                          styles.compass,
-                          {
-                            backgroundColor: focused
-                              ? colors.action
-                              : colors.raised,
-                          },
-                        ]
+                      ? [styles.compass, { backgroundColor: colors.action }]
                       : [
                           styles.icon,
                           focused && { backgroundColor: colors.raised },
@@ -186,18 +179,15 @@ export default function TabsLayout() {
                   }
                 >
                   {icon === "compass" ? (
-                    <MapTabNeedle
-                      bearing={bearing}
-                      color={focused ? colors.onAction : colors.accent}
-                    />
+                    <MapTabNeedle bearing={bearing} color={colors.onAction} />
                   ) : icon === "avatar" ? (
-                    <ProfileAvatar size={26} />
+                    <ProfileAvatar size={29} />
                   ) : icon === "bucket" ? (
                     <View ref={target} collapsable={false}>
                       <Animated.View style={pulseStyle}>
                         <Icon
                           name="bucket"
-                          size={21}
+                          size={24}
                           color={focused ? colors.accent : colors.muted}
                         />
                       </Animated.View>
@@ -205,7 +195,7 @@ export default function TabsLayout() {
                   ) : (
                     <Icon
                       name={icon}
-                      size={21}
+                      size={24}
                       color={focused ? colors.accent : colors.muted}
                     />
                   )}

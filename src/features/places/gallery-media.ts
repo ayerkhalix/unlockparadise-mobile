@@ -4,6 +4,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PixelRatio, Platform } from "react-native";
 import { z } from "zod";
 import { config } from "@/lib/api/config";
+import { ApiError } from "@/lib/api/client";
 import { protectedImageLocation } from "@/lib/media/protected-image";
 import {
   displayPhotoDensity,
@@ -59,16 +60,16 @@ export function useGalleryMedia(
       fullSize,
     ],
     enabled: eligible,
-    retry: false,
+    retry: (count, error) =>
+      count < 1 && (!(error instanceof ApiError) || error.status >= 500),
     staleTime: 20_000,
     gcTime: 25_000,
-    refetchOnWindowFocus: false,
     queryFn: async ({ signal }) => {
       const batches = Array.from(
         { length: Math.ceil(ids.length / 24) },
         (_, index) => ids.slice(index * 24, (index + 1) * 24).join(","),
       );
-      const replies = await Promise.all(
+      const replies = await Promise.allSettled(
         batches.map((batch) =>
           api.get(
             "/api/v1/gallery-media/?ids=" +
@@ -82,8 +83,11 @@ export function useGalleryMedia(
         ),
       );
       const locations: Record<number, Record<string, string>> = {};
-      for (const { data } of replies) {
-        for (const { id, width, url } of data) {
+      if (replies.every((reply) => reply.status === "rejected"))
+        throw replies.find((reply) => reply.status === "rejected")?.reason;
+      for (const reply of replies) {
+        if (reply.status !== "fulfilled") continue;
+        for (const { id, width, url } of reply.value.data) {
           if ((width !== size && width !== fullSize) || !ids.includes(id))
             continue;
           const location = protectedImageLocation(url, config.supabaseUrl);
@@ -94,7 +98,7 @@ export function useGalleryMedia(
     },
   });
   return {
-    pending: eligible && query.isPending && !query.isPaused,
+    pending: eligible && query.isPending,
     locations: eligible ? query.data?.[size] : undefined,
     fullscreen: eligible ? query.data?.[fullSize] : undefined,
   };

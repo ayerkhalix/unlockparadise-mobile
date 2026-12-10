@@ -12,10 +12,13 @@ test("native sharing emits only the opaque link and keeps the existing destinati
   assert.deepEqual(destinationSharePayload(origin, id, "android"), {
     message: url,
   });
-  assert.deepEqual(classifyLink(url), {
-    kind: "destination",
-    route: `/place/${id}`,
-  });
+  for (const host of [origin, "https://unlockparadise.ph"]) {
+    assert.deepEqual(classifyLink(`${host}/place/${id}/`), {
+      kind: "destination",
+      route: `/place/${id}`,
+    });
+  }
+  assert.equal(classifyLink(`https://example.org/place/${id}/`).kind, "map");
 });
 
 test("invalid IDs and non-public origins cannot enter the share sheet", () => {

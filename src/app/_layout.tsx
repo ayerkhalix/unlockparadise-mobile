@@ -60,7 +60,7 @@ function Navigation() {
   const { colors, scheme, typography, fontsSettled } = useAppTheme();
   const { fontScale, height } = useWindowDimensions();
   const path = usePathname();
-  const { record, replay, pendingRoute, entryOffered } = useWelcome();
+  const { record, replay, pendingRoute } = useWelcome();
   const needsWelcome = welcomePending(record);
   const reduced = useReducedLoadingMotion();
   const [hasLayout, setHasLayout] = useState(false);
@@ -92,7 +92,6 @@ function Navigation() {
     launchFinished &&
     !needsWelcome &&
     !replay &&
-    !entryOffered &&
     !pendingRoute;
   useTravelerDiscoveryPrompt(tabsReady);
   useEffect(() => {
@@ -185,7 +184,7 @@ function Navigation() {
                   animationDuration: loadingMotion.detailTransition,
                 }}
               >
-                <Stack.Protected guard={needsWelcome || entryOffered}>
+                <Stack.Protected guard={needsWelcome}>
                   <Stack.Screen
                     name="welcome"
                     options={{ headerShown: false, gestureEnabled: false }}

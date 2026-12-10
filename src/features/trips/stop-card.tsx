@@ -1,4 +1,4 @@
-import { Text, TextInput, View } from "react-native";
+import { Keyboard, Text, TextInput, View } from "react-native";
 import { Image, type ImageRef } from "expo-image";
 import { Pressable } from "react-native-gesture-handler";
 import { type ReactNode } from "react";
@@ -237,7 +237,14 @@ export function StopCard({
               }}
             >
               {editing ? (
-                <Action label="Done" variant="quiet" onPress={() => edit()} />
+                <Action
+                  label="Done"
+                  variant="quiet"
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    edit();
+                  }}
+                />
               ) : (
                 <>
                   <Action

@@ -1,6 +1,6 @@
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { router, usePreventRemove } from "expo-router";
-import { useLayoutEffect, useRef, useState } from "react";
+import { useLayoutEffect, useRef, useState, type ComponentRef } from "react";
 import {
   Keyboard,
   Platform,
@@ -9,6 +9,7 @@ import {
   TextInput,
   View,
 } from "react-native";
+import { useInputReveal } from "@/lib/use-input-reveal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { useAppDialog } from "@/components/app-dialog";
@@ -32,7 +33,7 @@ import {
 import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
-import { tripDates } from "./model";
+import { tripDates, tripDayDate } from "./model";
 import { TripDatePicker } from "./trip-date-picker";
 
 function Form({
@@ -45,6 +46,8 @@ function Form({
   setAreaOnly?: boolean;
 }) {
   const showDialog = useAppDialog();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const keyboard = useInputReveal(scroll);
   const client = useQueryClient();
   const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
@@ -56,7 +59,7 @@ function Form({
   const canChooseArea = !baseline || assigningArea;
   const [area, setArea] = useState<string>();
   const [choosingArea, setChoosingArea] = useState(assigningArea);
-  const [dated, setDated] = useState(Boolean(initial?.start_date));
+  const [dated, setDated] = useState(!initial || Boolean(initial.start_date));
   const [start, setStart] = useState(initial?.start_date ?? null);
   const [end, setEnd] = useState(initial?.end_date ?? null);
   const [days, setDays] = useState(String(initial?.itinerary_days.length ?? 1));
@@ -190,12 +193,14 @@ function Form({
 
   return (
     <ScrollView
+      ref={scroll}
+      {...keyboard.scrollProps}
       automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
       contentContainerStyle={{
         padding: spacing.page,
         gap: spacing.lg,
-        paddingBottom: bottom + spacing.xl,
+        paddingBottom: bottom + spacing.xl + keyboard.keyboardOverlap,
       }}
     >
       <EditorialTitle accessibilityRole="header" size="display">
@@ -286,17 +291,24 @@ function Form({
             style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}
           >
             <Action
-              label="Flexible"
-              variant={dated ? "secondary" : "primary"}
+              label="Set dates"
+              variant={dated ? "primary" : "secondary"}
+              selected={dated}
               onPress={() => {
-                setDated(false);
-                setField(undefined);
+                Keyboard.dismiss();
+                setDated(true);
+                setField(start ? undefined : "start");
               }}
             />
             <Action
-              label="Set dates"
-              variant={dated ? "primary" : "secondary"}
-              onPress={() => setDated(true)}
+              label="Flexible"
+              variant={dated ? "secondary" : "primary"}
+              selected={!dated}
+              onPress={() => {
+                Keyboard.dismiss();
+                setDated(false);
+                setField(undefined);
+              }}
             />
           </View>
           {dated ? (
@@ -304,23 +316,40 @@ function Form({
               <View
                 style={{
                   flexDirection: "row",
-                  flexWrap: "wrap",
                   gap: spacing.sm,
                 }}
               >
                 <Action
+                  compact
+                  style={{ flex: 1, minWidth: 0 }}
                   label={
-                    start ? `Start · ${tripDates(start, start)}` : "Start date"
+                    start
+                      ? `Start date, ${tripDates(start, start)}`
+                      : "Start date"
+                  }
+                  displayLabel={
+                    start ? `Start · ${tripDayDate(start, 1)}` : "Start date"
                   }
                   variant="secondary"
                   trailingIcon="trips"
-                  onPress={() => setField("start")}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setField("start");
+                  }}
                 />
                 <Action
-                  label={end ? `End · ${tripDates(end, end)}` : "End date"}
+                  compact
+                  style={{ flex: 1, minWidth: 0 }}
+                  label={end ? `End date, ${tripDates(end, end)}` : "End date"}
+                  displayLabel={
+                    end ? `End · ${tripDayDate(end, 1)}` : "End date"
+                  }
                   variant="secondary"
                   trailingIcon="trips"
-                  onPress={() => setField("end")}
+                  onPress={() => {
+                    Keyboard.dismiss();
+                    setField("end");
+                  }}
                 />
               </View>
               {field && (

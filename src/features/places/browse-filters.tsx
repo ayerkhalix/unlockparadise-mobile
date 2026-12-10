@@ -1,5 +1,5 @@
 import { useCallback, useEffect, useState, type ReactNode } from "react";
-import { Platform, Text, View } from "react-native";
+import { Platform, ScrollView, Text, View } from "react-native";
 import {
   GestureDetector,
   Pressable,
@@ -104,7 +104,7 @@ export function BrowseFilters({
         </View>
       }
     >
-      <FilterGroup label="Accessible by">
+      <FilterGroup label="Accessible by" singleRow>
         {transport.map(({ value, label, icon }) => (
           <FilterChip
             key={value}
@@ -139,42 +139,72 @@ export function BrowseFilters({
           }
         />
       </FilterGroup>
-      <TravelTimeRange
-        minimum={draft.minimum}
-        maximum={draft.maximum}
-        onChange={(bound, value) =>
-          setDraft((current) => ({
-            ...current,
-            [bound]:
-              bound === "minimum"
-                ? Math.min(value, current.maximum - travelTimeStep)
-                : Math.max(value, current.minimum + travelTimeStep),
-          }))
-        }
-      />
+      <FilterGroup>
+        <TravelTimeRange
+          minimum={draft.minimum}
+          maximum={draft.maximum}
+          onChange={(bound, value) =>
+            setDraft((current) => ({
+              ...current,
+              [bound]:
+                bound === "minimum"
+                  ? Math.min(value, current.maximum - travelTimeStep)
+                  : Math.max(value, current.minimum + travelTimeStep),
+            }))
+          }
+        />
+      </FilterGroup>
     </BrandedWindow>
   );
 }
 
 function FilterGroup({
   label,
+  singleRow = false,
   children,
 }: {
-  label: string;
+  label?: string;
+  singleRow?: boolean;
   children: ReactNode;
 }) {
   const { colors, typography } = useAppTheme();
   return (
-    <View style={{ gap: spacing.sm, paddingTop: spacing.sm }}>
-      <Text
-        accessibilityRole="header"
-        style={{ ...typography.labelStrong, color: colors.text }}
-      >
-        {label}
-      </Text>
-      <View style={{ flexDirection: "row", flexWrap: "wrap", gap: spacing.sm }}>
-        {children}
-      </View>
+    <View
+      style={{
+        gap: spacing.xs,
+        padding: spacing.sm,
+        borderWidth: 1,
+        borderColor: colors.line,
+        borderRadius: radius.control,
+      }}
+    >
+      {label && (
+        <Text
+          accessibilityRole="header"
+          style={{ ...typography.labelStrong, color: colors.text }}
+        >
+          {label}
+        </Text>
+      )}
+      {singleRow ? (
+        <ScrollView
+          horizontal
+          nestedScrollEnabled
+          contentContainerStyle={{ gap: spacing.xs }}
+        >
+          {children}
+        </ScrollView>
+      ) : (
+        <View
+          style={
+            label
+              ? { flexDirection: "row", flexWrap: "wrap", gap: spacing.xs }
+              : undefined
+          }
+        >
+          {children}
+        </View>
+      )}
     </View>
   );
 }
@@ -203,12 +233,11 @@ function FilterChip({
         alignItems: "center",
         maxWidth: "100%",
         minHeight: 48,
-        paddingHorizontal: spacing.md,
-        paddingVertical: spacing.sm,
+        paddingHorizontal: spacing.sm,
         gap: spacing.xs,
         borderWidth: 1,
         borderColor: selected ? ink : colors.line,
-        borderRadius: radius.pill,
+        borderRadius: radius.control,
         backgroundColor: selected || pressed ? colors.raised : colors.surface,
       })}
     >

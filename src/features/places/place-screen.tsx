@@ -40,7 +40,10 @@ export function PlaceScreen() {
     trip?: string;
     day?: string;
     section?: string;
+    source?: string;
   }>();
+  const fromExplore =
+    params.source === "explore" && typeof params.trip === "string";
   const id =
     typeof params.id === "string" && /^[a-zA-Z0-9-]{1,120}$/.test(params.id)
       ? params.id
@@ -52,13 +55,22 @@ export function PlaceScreen() {
     useAccount();
   const summary = usePlaceSummary(id);
   const detail = usePlaceDetail(id, Boolean(summary?.vip_content));
+  const terminalGuideError =
+    detail.error instanceof ApiError &&
+    [401, 403, 404].includes(detail.error.status);
   const guide =
-    verifiedOwner && !detail.isError ? detail.data?.data : undefined;
+    verifiedOwner && !terminalGuideError ? detail.data?.data : undefined;
   const category = useGuideCategory(guide, summary);
   const place = guide || summary;
   const locked = Boolean(place?.vip_content && !guide);
   const display = guide?.display?.visible;
-  const gallery = guide ? mediaPhotos(guide) : place ? publicPhotos(place) : [];
+  const guidePhotos = guide ? mediaPhotos(guide) : [];
+  const accountGallery = guidePhotos.length > 0;
+  const gallery = accountGallery
+    ? guidePhotos
+    : summary
+      ? publicPhotos(summary)
+      : [];
   const photos = display?.gallery === false ? gallery.slice(0, 1) : gallery;
   const signInAction = !identity && !restoring && (
     <Action
@@ -67,19 +79,6 @@ export function PlaceScreen() {
       onPress={() => router.push("/sign-in")}
     />
   );
-  const [mapsError, setMapsError] = useState("");
-  async function openMaps(latitude: number, longitude: number) {
-    setMapsError("");
-    try {
-      await Linking.openURL(
-        `https://www.google.com/maps/search/?api=1&query=${latitude},${longitude}`,
-      );
-    } catch {
-      setMapsError(
-        "Maps couldn’t open. Try again when a maps app or browser is available.",
-      );
-    }
-  }
   const restricted =
     detail.error instanceof ApiError && detail.error.status === 403;
   const missing =
@@ -362,7 +361,6 @@ export function PlaceScreen() {
             <DestinationMap
               destination={[longitude, latitude]}
               accessPoints={visitorInfo.access_points}
-              onOpenMaps={() => void openMaps(latitude, longitude)}
             />
           </>
         )}
@@ -375,31 +373,17 @@ export function PlaceScreen() {
                 {point.directions}
               </Text>
             )}
-            <Action
-              label={`${point.type}: Open in Maps`}
-              variant="secondary"
-              trailingIcon="pin"
-              onPress={() => void openMaps(point.latitude, point.longitude)}
-            />
           </View>
         ))}
       {guide && (
         <ArrangeDestinationTrip facts={guide.place_details?.guide_facts} />
       )}
       {visitorNotes}
-      {!!mapsError && (
-        <Text
-          accessibilityRole="alert"
-          style={{ ...typography.body, color: surface.danger }}
-        >
-          {mapsError}
-        </Text>
-      )}
     </>
   );
   const canAddToItinerary = !!guide;
   const inlineActions = canAddToItinerary && width >= 360 && fontScale < 1.2;
-  const startUnlocking = guide && (
+  const startUnlocking = !fromExplore && guide && (
     <Action
       label="Start unlocking"
       subtitle="Begin your trip"
@@ -424,7 +408,7 @@ export function PlaceScreen() {
         galleryLabel={
           display?.gallery === false ? null : guide?.display?.gallery
         }
-        accountMedia={!!guide}
+        accountMedia={accountGallery}
         fromNonPremiumGuide={guide?.vip_content === false}
         locked={locked}
         overview={overview}
@@ -455,6 +439,7 @@ export function PlaceScreen() {
               id={place.id}
               compact
               inline={inlineActions}
+              animate={!fromExplore}
             >
               {canAddToItinerary && (
                 <Action
@@ -477,6 +462,7 @@ export function PlaceScreen() {
                         id: place.id,
                         trip: params.trip,
                         day: params.day,
+                        source: params.source,
                       },
                     })
                   }

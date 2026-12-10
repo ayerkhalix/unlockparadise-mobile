@@ -1,7 +1,15 @@
 import { useInfiniteQuery, useQuery } from "@tanstack/react-query";
 import { useLocalSearchParams, useRouter } from "expo-router";
-import { useEffect, useState } from "react";
-import { Platform, ScrollView, Text, TextInput, View } from "react-native";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import {
+  Keyboard,
+  Platform,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from "react-native";
+import { useInputReveal } from "@/lib/use-input-reveal";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
@@ -36,12 +44,14 @@ function ChooseDay({
   place,
   areaSlugs,
   initialDay,
+  fromExplore,
 }: {
   owner: string;
   tripId: string;
   place: string;
   areaSlugs: string[];
   initialDay?: string;
+  fromExplore: boolean;
 }) {
   const router = useRouter();
   const { colors, typography } = useAppTheme();
@@ -50,7 +60,7 @@ function ChooseDay({
     queryFn: ({ signal }) => getTrip(api, owner, tripId, signal),
   });
   const [selected, setSelected] = useState(initialDay);
-  const [added, setAdded] = useState(false);
+  const [added, setAdded] = useState<{ day: string; stop?: string }>();
   const [draft, setDraft] = useState<StopDraft>({
     notes: "",
     start_time: null,
@@ -60,8 +70,16 @@ function ChooseDay({
   const action = useAddTripStop(owner);
   // Dismiss after the write guard has been released by the rendered state.
   useEffect(() => {
-    if (added && !action.busy) router.back();
-  }, [action.busy, added, router]);
+    if (!added || action.busy) return;
+    if (fromExplore) {
+      router.dismissTo({
+        pathname: "/trip/[id]",
+        params: { id: tripId, day: added.day, stop: added.stop, added: "1" },
+      });
+    } else {
+      router.back();
+    }
+  }, [action.busy, added, fromExplore, router, tripId]);
   if (
     trip.error instanceof ApiError &&
     [401, 403, 404].includes(trip.error.status)
@@ -116,6 +134,16 @@ function ChooseDay({
               }}
             >
               <Action
+                label="Set time"
+                compact
+                variant={timed ? "primary" : "secondary"}
+                disabled={action.busy}
+                onPress={() => {
+                  Keyboard.dismiss();
+                  setTimed(true);
+                }}
+              />
+              <Action
                 label="Flexible"
                 compact
                 variant={timed ? "secondary" : "primary"}
@@ -128,13 +156,6 @@ function ChooseDay({
                     end_time: null,
                   }));
                 }}
-              />
-              <Action
-                label="Set time"
-                compact
-                variant={timed ? "primary" : "secondary"}
-                disabled={action.busy}
-                onPress={() => setTimed(true)}
               />
             </View>
             {timed && (
@@ -182,7 +203,7 @@ function ChooseDay({
         label="Add destination"
         disabled={
           !!alreadyAdded ||
-          added ||
+          !!added ||
           (timed &&
             (!draft.start_time ||
               !draft.end_time ||
@@ -190,7 +211,9 @@ function ChooseDay({
         }
         busy={action.busy}
         onPress={async () => {
-          if (await action.add(current, day.id, place, draft)) setAdded(true);
+          Keyboard.dismiss();
+          const result = await action.add(current, day.id, place, draft);
+          if (result) setAdded({ day: day.id, stop: result.stopId });
         }}
       />
     </View>
@@ -202,13 +225,17 @@ function OwnedPicker({
   id,
   trip,
   day,
+  fromExplore,
 }: {
   owner: string;
   id: string;
   trip?: string;
   day?: string;
+  fromExplore: boolean;
 }) {
   const router = useRouter();
+  const scroll = useRef<ComponentRef<typeof ScrollView>>(null);
+  const keyboard = useInputReveal(scroll);
   const { colors, typography } = useAppTheme();
   const { bottom } = useSafeAreaInsets();
   const [selected, select] = useState(trip);
@@ -232,7 +259,7 @@ function OwnedPicker({
     : (catalog.data?.place_areas ?? []);
   const library = useInfiniteQuery({
     ...itineraryLibraryOptions(owner),
-    enabled: place.isSuccess,
+    enabled: place.isSuccess && !fromExplore,
   });
   if (place.isError)
     return (
@@ -292,13 +319,15 @@ function OwnedPicker({
   ].filter((row) => areaNames.has(row.area));
   return (
     <ScrollView
+      ref={scroll}
+      {...keyboard.scrollProps}
       keyboardShouldPersistTaps="handled"
       keyboardDismissMode="on-drag"
       automaticallyAdjustKeyboardInsets={Platform.OS === "ios"}
       contentContainerStyle={{
         padding: spacing.page,
         gap: spacing.md,
-        paddingBottom: bottom + spacing.xl,
+        paddingBottom: bottom + spacing.xl + keyboard.keyboardOverlap,
       }}
     >
       <EditorialTitle accessibilityRole="header" size="title">
@@ -306,11 +335,13 @@ function OwnedPicker({
       </EditorialTitle>
       {selected ? (
         <>
-          <Action
-            label="Choose a different itinerary"
-            variant="quiet"
-            onPress={() => select(undefined)}
-          />
+          {!fromExplore && (
+            <Action
+              label="Choose a different itinerary"
+              variant="quiet"
+              onPress={() => select(undefined)}
+            />
+          )}
           <ChooseDay
             key={selected}
             owner={owner}
@@ -318,6 +349,7 @@ function OwnedPicker({
             place={id}
             areaSlugs={areaSlugs}
             initialDay={selected === trip ? day : undefined}
+            fromExplore={fromExplore}
           />
         </>
       ) : (
@@ -381,7 +413,8 @@ function OwnedPicker({
 }
 
 export default function AddPlaceRoute() {
-  const { id, trip, day } = useLocalSearchParams();
+  const { id, trip, day, source } = useLocalSearchParams();
+  const itinerary = tripIdSchema.safeParse(trip).data;
   const { verifiedOwner: owner, premium } = useAccount();
   const place = tripIdSchema.safeParse(id);
   if (!owner || !premium || Platform.OS === "web") return <TripAccess />;
@@ -390,7 +423,8 @@ export default function AddPlaceRoute() {
       key={owner + place.data}
       owner={owner}
       id={place.data}
-      trip={tripIdSchema.safeParse(trip).data}
+      trip={itinerary}
+      fromExplore={source === "explore" && !!itinerary}
       day={tripIdSchema.safeParse(day).data}
     />
   ) : (

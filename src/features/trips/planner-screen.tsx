@@ -40,6 +40,7 @@ import { api, useAccount } from "@/lib/query/provider";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { TripAccess } from "./access";
 import { dayStops, overlappingStops, tripDayDate, visitTime } from "./model";
+import { useTripReminderOffer } from "@/features/notifications/trip-reminder-offer";
 import { SortableStopDay } from "./sortable-stops";
 import { SortableDays } from "./sortable-days";
 import { StopCard, type StopEditor } from "./stop-card";
@@ -132,17 +133,22 @@ function Planner({
   latest,
   initialDay,
   initialStop,
+  addedStop,
+  paused,
 }: {
   owner: string;
   latest: Trip;
   initialDay?: string;
   initialStop?: string;
+  addedStop?: boolean;
+  paused: boolean;
 }) {
   const showDialog = useAppDialog();
   const client = useQueryClient();
   const insets = useSafeAreaInsets();
   const { colors, typography } = useAppTheme();
   const [draft, setDraft] = useState<Draft>();
+  const reminder = useTripReminderOffer(owner, latest, !paused);
   const [dayId, selectDay] = useState(
     () =>
       latest.itinerary_days.find((day) => day.id === initialDay)?.id ??
@@ -172,6 +178,7 @@ function Planner({
   const conflict =
     !!draft && (failure?.conflict || latest.version !== base.version);
   const canSave =
+    !paused &&
     !!draft &&
     !conflict &&
     draft.items.size <= 50 &&
@@ -304,8 +311,13 @@ function Planner({
     );
   }
 
-  usePreventRemove(Boolean(draft) || saving, ({ repeat }) =>
-    continueWith(() => repeat()),
+  usePreventRemove(
+    Boolean(draft) || saving || reminder.available,
+    ({ repeat }) =>
+      continueWith(() => {
+        repeat();
+        if (reminder.available) void reminder.offer();
+      }),
   );
 
   function openDay(id: string) {
@@ -568,7 +580,13 @@ function Planner({
           overflow: "hidden",
         }}
       >
-        <TripBanner trip={base} />
+        {mode === "Schedule" ? (
+          <EditorialTitle size="section" style={{ padding: spacing.md }}>
+            {base.title}
+          </EditorialTitle>
+        ) : (
+          <TripBanner trip={base} />
+        )}
         <View
           style={{
             flexDirection: "row",
@@ -651,7 +669,7 @@ function Planner({
             }}
           >
             <Text style={{ ...typography.captionStrong, color: colors.accent }}>
-              Scheduled stop
+              {addedStop ? "Destination added" : "Scheduled stop"}
             </Text>
             <EditorialTitle size="card">
               {reminderStop.place?.title ?? "Destination unavailable"}
@@ -661,7 +679,7 @@ function Planner({
             </Text>
           </View>
         )}
-        {!!notes && (
+        {mode !== "Schedule" && !!notes && (
           <View
             style={{
               borderTopWidth: StyleSheet.hairlineWidth,
@@ -763,7 +781,8 @@ function Planner({
             Schedule
           </EditorialTitle>
           <Text style={{ ...typography.caption, color: colors.muted }}>
-            Palawan local time
+            {days.length} {days.length === 1 ? "day" : "days"} · Palawan local
+            time
           </Text>
         </View>
       )}
@@ -939,15 +958,45 @@ function Planner({
           }}
           ListHeaderComponent={plannerHeader}
           renderSectionHeader={({ section }) => renderDayHeader(section)}
-          renderItem={({ item: stop, index, section }) => (
-            <View style={{ marginBottom: spacing.sm }}>
-              <StopCard
-                stop={stop}
-                number={index + 1}
-                overlapping={overlaps.has(stop.id)}
-                onEditDay={() => openDay(section.id)}
-              />
-            </View>
+          renderItem={({ item: stop, section }) => (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityHint="Open this day to edit its stops"
+              onPress={() => openDay(section.id)}
+              style={({ pressed }) => ({
+                minHeight: 56,
+                paddingVertical: spacing.sm,
+                paddingHorizontal: spacing.md,
+                flexDirection: "row",
+                flexWrap: "wrap",
+                alignItems: "center",
+                gap: spacing.sm,
+                backgroundColor: pressed ? colors.raised : colors.surface,
+                borderBottomWidth: StyleSheet.hairlineWidth,
+                borderBottomColor: colors.line,
+              })}
+            >
+              <Text
+                style={{
+                  ...typography.captionStrong,
+                  color: colors.accent,
+                  minWidth: 104,
+                }}
+              >
+                {visitTime(stop).split(" · ")[0]}
+              </Text>
+              <View style={{ flex: 1, minWidth: 110 }}>
+                <Text style={{ ...typography.bodyStrong, color: colors.text }}>
+                  {stop.place?.title ?? "Destination unavailable"}
+                </Text>
+                {overlaps.has(stop.id) && (
+                  <Text style={{ ...typography.caption, color: colors.gold }}>
+                    Overlapping time
+                  </Text>
+                )}
+              </View>
+              <Icon name="chevron" size={16} color={colors.muted} />
+            </Pressable>
           )}
           renderSectionFooter={() => <View style={{ height: spacing.md }} />}
           ListFooterComponent={plannerFooter}
@@ -1146,14 +1195,19 @@ function OwnedTrip({
   id,
   initialDay,
   initialStop,
+  addedStop,
+  paused,
 }: {
   owner: string;
   id: string;
   initialDay?: string;
   initialStop?: string;
+  addedStop?: boolean;
+  paused: boolean;
 }) {
   const query = useQuery({
     queryKey: tripKey(owner, id),
+    enabled: !paused,
     queryFn: ({ signal }) => getTrip(api, owner, id, signal),
     refetchOnMount: "always",
   });
@@ -1170,12 +1224,24 @@ function OwnedTrip({
     );
   if (query.data)
     return (
-      <Planner
-        owner={owner}
-        latest={query.data}
-        initialDay={initialDay}
-        initialStop={initialStop}
-      />
+      <View style={{ flex: 1 }}>
+        <View style={{ flex: 1, display: paused ? "none" : "flex" }}>
+          <Planner
+            owner={owner}
+            latest={query.data}
+            initialDay={initialDay}
+            initialStop={initialStop}
+            addedStop={addedStop}
+            paused={paused}
+          />
+        </View>
+        {paused && (
+          <StatusPanel
+            title="Reconnecting to your itinerary"
+            message="Your edits are still here."
+          />
+        )}
+      </View>
     );
   if (query.isPending)
     return (
@@ -1199,15 +1265,33 @@ export function TripPlannerScreen({
   id,
   requestedDay,
   requestedStop,
+  addedStop,
 }: {
   id: string | string[] | undefined;
   requestedDay?: string | string[];
   requestedStop?: string | string[];
+  addedStop?: boolean;
 }) {
-  const { verifiedOwner: owner, premium } = useAccount();
+  const { identity, verifiedOwner, premium, reconnecting, checking, denied } =
+    useAccount();
+  const verified = premium ? verifiedOwner : undefined;
+  const [lastOwner, setLastOwner] = useState(verified);
+  if (verified && verified !== lastOwner) setLastOwner(verified);
+  if (
+    lastOwner &&
+    (identity?.id !== lastOwner || denied || (verifiedOwner && !premium))
+  )
+    setLastOwner(undefined);
+  const paused =
+    !verifiedOwner &&
+    !denied &&
+    (reconnecting || checking) &&
+    !!lastOwner &&
+    lastOwner === identity?.id;
+  const owner = verified ?? (paused ? lastOwner : undefined);
   const parsed = tripIdSchema.safeParse(id);
   if (!parsed.success) return <StatusPanel title="Itinerary unavailable" />;
-  if (!owner || !premium || Platform.OS === "web") return <TripAccess />;
+  if (!owner || Platform.OS === "web") return <TripAccess />;
   return (
     <OwnedTrip
       key={`${owner}:${parsed.data}:${requestedDay ?? ""}:${requestedStop ?? ""}`}
@@ -1215,6 +1299,8 @@ export function TripPlannerScreen({
       id={parsed.data}
       initialDay={tripIdSchema.safeParse(requestedDay).data}
       initialStop={tripIdSchema.safeParse(requestedStop).data}
+      addedStop={addedStop}
+      paused={paused}
     />
   );
 }

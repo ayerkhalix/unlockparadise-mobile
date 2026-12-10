@@ -7,7 +7,6 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { MembershipComparison } from "@/features/profile/membership-comparison";
 import { WebsiteAction } from "@/features/profile/website-action";
 import { useAccount } from "@/lib/query/provider";
-import { welcomeStore } from "@/lib/startup/welcome-store";
 import { spacing, useAppTheme } from "@/theme";
 
 export default function SignUpRoute() {
@@ -64,10 +63,7 @@ export default function SignUpRoute() {
         <Action
           label="Continue as guest"
           variant="quiet"
-          onPress={() => {
-            welcomeStore.dismissEntry();
-            router.dismissTo("/");
-          }}
+          onPress={() => router.dismissTo("/")}
         />
       </View>
     </ScrollView>

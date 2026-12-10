@@ -191,7 +191,7 @@ export function NotificationInbox() {
           ) : (
             <StatusPanel
               inset={false}
-              title="You’re all caught up"
+              title="No notifications yet"
               message="Trip updates and offers will appear here."
             />
           )

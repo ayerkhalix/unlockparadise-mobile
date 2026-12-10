@@ -53,13 +53,9 @@ test("welcome preserves committed slide, ignores stale taps, and keeps replay ou
   for (const slide of welcomeSlides.slice(2, -1))
     welcome.advance(slide, "continue");
   assert.equal(welcome.getSnapshot().record?.slide, lastWelcomeSlide);
-  assert.equal(welcome.getSnapshot().entryOffered, false);
   welcome.advance(lastWelcomeSlide, "continue");
-  assert.equal(welcome.getSnapshot().entryOffered, true);
-  assert.equal(welcome.dismissEntry(), true);
-  assert.equal(welcome.dismissEntry(), false);
   welcome.beginReplay();
-  welcome.defer();
+  welcome.endReplay();
   await new Promise<void>((resolve) => setImmediate(resolve));
   const reopened = createWelcomeStore(storage);
   await reopened.load();
@@ -69,7 +65,6 @@ test("welcome preserves committed slide, ignores stale taps, and keeps replay ou
     slide: lastWelcomeSlide,
   });
   assert.equal(welcome.getSnapshot().replay, false);
-  assert.equal(reopened.getSnapshot().entryOffered, false);
 });
 
 test("all slides can skip, first Back exits, and a failed write cannot keep the tour open", async () => {
@@ -94,16 +89,13 @@ test("all slides can skip, first Back exits, and a failed write cannot keep the 
   await store.load();
   store.advance(0, "skip");
   assert.equal(welcomePending(store.getSnapshot().record), false);
-  assert.equal(store.getSnapshot().entryOffered, false);
 });
 
-test("an incoming app link closes the optional account screen and preserves tour completion", async () => {
+test("an incoming app link preserves completed tour state", async () => {
   const store = createWelcomeStore(memory());
   await store.load();
   for (const slide of welcomeSlides) store.advance(slide, "continue");
-  assert.equal(store.getSnapshot().entryOffered, true);
   store.defer("/destinations");
-  assert.equal(store.getSnapshot().entryOffered, false);
   assert.equal(store.getSnapshot().record?.state, "completed");
   assert.equal(store.takePendingRoute("/destinations"), true);
 });

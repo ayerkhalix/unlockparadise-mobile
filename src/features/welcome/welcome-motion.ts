@@ -34,6 +34,7 @@ export const stopEnter = [
 ] as const;
 export const mapEnter = arrival(65, 665, 10, 1.045);
 export const trophyEnter = arrival(235, 465, 18, 0.94);
+export const visitEnter = arrival(950, 450, 10, 0.98);
 export const podiumEnter = [
   arrival(150, 390, 19),
   arrival(75, 415, 24),

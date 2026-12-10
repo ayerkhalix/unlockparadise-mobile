@@ -1,7 +1,7 @@
 import { useEffect, useRef } from "react";
 import { useAudioPlayer } from "expo-audio";
 import { StatusBar } from "expo-status-bar";
-import { AppState, StyleSheet, View } from "react-native";
+import { AppState, StyleSheet } from "react-native";
 import Animated, {
   cancelAnimation,
   Easing,
@@ -9,17 +9,20 @@ import Animated, {
   useAnimatedStyle,
   useReducedMotion,
   useSharedValue,
+  withDelay,
   withTiming,
 } from "react-native-reanimated";
 import { scheduleOnRN } from "react-native-worklets";
 import { brand } from "@/theme";
 
-import { easeThrough, PalmLockMark } from "./palm-lock-mark";
+import { PalmLockMark } from "./palm-lock-mark";
 
 import { playUnlockSound, prepareUnlockAudio } from "./unlock-audio";
 
 const unlockTrack = require("../../../assets/brand/unlock.wav");
-const releaseDuration = 740;
+const releaseDuration = 660;
+const openHold = 260;
+const fadeDuration = 240;
 // Peak of the first latch in the mixed WAV.
 const latch = 345 / releaseDuration;
 
@@ -36,14 +39,8 @@ export function LaunchUnlock({
   const player = useAudioPlayer(unlockTrack);
   const canPlaySound = useRef(false);
   const progress = useSharedValue(0);
-  // The shackle and the dissolve overlap on one timeline. Keep the mark fixed
-  // in size and position so the reveal has one focal point.
-  const mark = useAnimatedStyle(() => ({
-    opacity: 1 - easeThrough(progress.get(), latch + 0.08, 0.96),
-  }));
-  const veil = useAnimatedStyle(() => ({
-    opacity: 1 - easeThrough(progress.get(), latch + 0.02, 1),
-  }));
+  const dissolve = useSharedValue(0);
+  const overlay = useAnimatedStyle(() => ({ opacity: 1 - dissolve.get() }));
   useEffect(() => {
     if (reduceMotion) return;
     let mounted = true;
@@ -68,16 +65,28 @@ export function LaunchUnlock({
       started = true;
       if (!reduceMotion && canPlaySound.current) playUnlockSound(player);
       progress.set(
-        withTiming(
-          1,
-          {
-            duration: reduceMotion ? 130 : releaseDuration,
-            easing: Easing.linear,
-            reduceMotion: ReduceMotion.System,
-          },
-          (finished) => {
-            if (finished) scheduleOnRN(onFinish);
-          },
+        reduceMotion
+          ? 1
+          : withTiming(1, {
+              duration: releaseDuration,
+              easing: Easing.linear,
+              reduceMotion: ReduceMotion.System,
+            }),
+      );
+      dissolve.set(
+        withDelay(
+          reduceMotion ? 0 : releaseDuration + openHold,
+          withTiming(
+            1,
+            {
+              duration: reduceMotion ? 130 : fadeDuration,
+              easing: Easing.out(Easing.cubic),
+              reduceMotion: ReduceMotion.System,
+            },
+            (finished) => {
+              if (finished) scheduleOnRN(onFinish);
+            },
+          ),
         ),
       );
     }
@@ -92,38 +101,30 @@ export function LaunchUnlock({
     return () => {
       listener.remove();
       cancelAnimation(progress);
+      cancelAnimation(dissolve);
     };
-  }, [onFinish, player, progress, ready, reduceMotion]);
+  }, [dissolve, onFinish, player, progress, ready, reduceMotion]);
 
   return (
-    <View
+    <Animated.View
       pointerEvents="auto"
       accessibilityElementsHidden
       importantForAccessibility="no-hide-descendants"
-      style={[StyleSheet.absoluteFill, styles.surface]}
+      style={[StyleSheet.absoluteFill, styles.surface, overlay]}
     >
       <StatusBar style="light" />
-      <Animated.View
-        pointerEvents="none"
-        style={[
-          StyleSheet.absoluteFill,
-          { backgroundColor: brand.launcherTeal },
-          veil,
-        ]}
+      <PalmLockMark
+        progress={progress}
+        releaseAt={latch}
+        onPainted={onPainted}
       />
-      <Animated.View style={mark}>
-        <PalmLockMark
-          progress={progress}
-          releaseAt={latch}
-          onPainted={onPainted}
-        />
-      </Animated.View>
-    </View>
+    </Animated.View>
   );
 }
 
 const styles = StyleSheet.create({
   surface: {
+    backgroundColor: brand.launcherTeal,
     alignItems: "center",
     justifyContent: "center",
     zIndex: 10,

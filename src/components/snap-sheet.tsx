@@ -51,6 +51,7 @@ export function SnapSheet({
   dragFromContent = true,
   label,
   onChange,
+  onDismiss,
   handleColor,
   scrollKey,
   scrollRef,
@@ -73,6 +74,7 @@ export function SnapSheet({
   dragFromContent?: boolean;
   label: string;
   onChange?: (index: number) => void;
+  onDismiss?: () => void;
   handleColor?: string;
   scrollKey?: string;
   scrollRef?: Ref<ComponentRef<typeof Animated.ScrollView>>;
@@ -168,11 +170,37 @@ export function SnapSheet({
         return;
       moved.set(true);
       position.set(
-        Math.max(minimum, Math.min(maximum, start.get() + event.translationY)),
+        Math.max(
+          minimum,
+          Math.min(
+            onDismiss ? height : maximum,
+            start.get() + event.translationY,
+          ),
+        ),
       );
     })
     .onEnd((event) => {
       if (!moved.get()) return;
+      if (
+        onDismiss &&
+        (event.translationY > 72 ||
+          (event.translationY > 26 && event.velocityY > 620))
+      ) {
+        position.set(
+          withTiming(
+            height,
+            {
+              duration: 220,
+              easing: Easing.out(Easing.cubic),
+              reduceMotion: ReduceMotion.System,
+            },
+            (finished) => {
+              if (finished) scheduleOnRN(onDismiss);
+            },
+          ),
+        );
+        return;
+      }
       const next = nearestSheetStop(position.get(), event.velocityY, stops);
       position.set(
         withSpring(stops[next], { ...spring, velocity: event.velocityY }),

@@ -1,4 +1,5 @@
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useRef, useState, type ComponentRef } from "react";
+import { useInputReveal } from "@/lib/use-input-reveal";
 import {
   Modal,
   KeyboardAvoidingView,
@@ -240,6 +241,8 @@ export function DestinationReviewFeed({
   const hiddenKey = ["account", owner, "review-hidden"] as const;
   const [editor, setEditor] = useState<Review | "new">();
   const [report, setReport] = useState<Review>();
+  const reportForm = useRef<ComponentRef<typeof ScrollView>>(null);
+  const keyboard = useInputReveal(reportForm);
   const [reason, setReason] = useState("");
   const [showHidden, setShowHidden] = useState(false);
   const [notice, setNotice] = useState("");
@@ -633,12 +636,15 @@ export function DestinationReviewFeed({
             behavior={Platform.OS === "ios" ? "padding" : "height"}
           >
             <ScrollView
+              ref={reportForm}
+              {...keyboard.scrollProps}
               keyboardDismissMode="on-drag"
               keyboardShouldPersistTaps="handled"
               contentContainerStyle={{
                 padding: spacing.page,
                 paddingTop: Math.max(top, spacing.page),
-                paddingBottom: Math.max(bottom, spacing.page),
+                paddingBottom:
+                  Math.max(bottom, spacing.page) + keyboard.keyboardOverlap,
                 gap: spacing.md,
               }}
             >

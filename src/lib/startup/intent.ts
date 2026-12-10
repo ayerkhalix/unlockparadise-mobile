@@ -1,3 +1,5 @@
+import { config } from "../api/config";
+
 export type WelcomeState =
   "unseen" | "in-progress" | "completed" | "skipped" | "deferred-by-link";
 export const welcomeSlides = [0, 1, 2, 3, 4, 5, 6] as const;
@@ -56,15 +58,18 @@ export function classifyLink(value: string): LaunchIntent {
     const url = new URL(value, "https://unlockparadise.ph");
     if (url.username || url.password) return fallback;
     const native = url.protocol === "unlockparadise:";
+    const configuredDestination =
+      url.origin === config.apiBaseUrl && url.pathname.startsWith("/place/");
     if (
       !native &&
       !(
         url.protocol === "https:" &&
-        [
-          "unlockparadise.ph",
-          "www.unlockparadise.ph",
-          "unlockparadise-staging.vercel.app",
-        ].includes(url.hostname)
+        (configuredDestination ||
+          [
+            "https://unlockparadise.ph",
+            "https://www.unlockparadise.ph",
+            "https://unlockparadise-staging.vercel.app",
+          ].includes(url.origin))
       )
     )
       return fallback;

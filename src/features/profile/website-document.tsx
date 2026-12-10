@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
+import { useInputReveal } from "@/lib/use-input-reveal";
 import {
   Keyboard,
   KeyboardAvoidingView,
@@ -86,6 +87,8 @@ export function WebsiteDocument({
 }) {
   const { colors, typography } = useAppTheme();
   const page = useWebsitePage(path);
+  const document = useRef<ComponentRef<typeof ScrollView>>(null);
+  const keyboard = useInputReveal(document);
   function renderCopy(copy: Copy) {
     return copy.map(({ text, href, strong }, index) => {
       const url = href && contentLink(href);
@@ -126,6 +129,8 @@ export function WebsiteDocument({
 
   return (
     <ScrollView
+      ref={document}
+      {...keyboard.scrollProps}
       key={path}
       style={{ flex: 1 }}
       keyboardDismissMode="on-drag"
@@ -136,7 +141,7 @@ export function WebsiteDocument({
         alignSelf: "center",
         paddingHorizontal: spacing.page,
         paddingTop: spacing.lg,
-        paddingBottom: spacing.xl,
+        paddingBottom: spacing.xl + keyboard.keyboardOverlap,
         gap: spacing.md,
       }}
     >

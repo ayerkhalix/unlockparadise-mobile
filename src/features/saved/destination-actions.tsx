@@ -1,5 +1,5 @@
 import { Text, View } from "react-native";
-import { useState, type ReactNode } from "react";
+import { useEffect, useState, type ReactNode } from "react";
 import { Action } from "@/components/action";
 import { spacing, useAppTheme } from "@/theme";
 import { useCollection, useCollectionAction } from "./collection-queries";
@@ -8,11 +8,13 @@ export function DestinationCollectionActions({
   id,
   compact = false,
   inline = false,
+  animate = true,
   children,
 }: {
   id: string;
   compact?: boolean;
   inline?: boolean;
+  animate?: boolean;
   children?: ReactNode;
 }) {
   const { colors, typography } = useAppTheme();
@@ -24,6 +26,14 @@ export function DestinationCollectionActions({
     bucket.data?.data.some((entry) => entry.place_id === id),
   );
   const busy = action.busy === id;
+  useEffect(() => {
+    if (!undo) return;
+    const timer = setTimeout(() => {
+      setUndo(false);
+      setNotice("");
+    }, 5000);
+    return () => clearTimeout(timer);
+  }, [undo]);
   return (
     <View style={{ gap: spacing.sm }}>
       <View
@@ -48,7 +58,7 @@ export function DestinationCollectionActions({
               await action.change(
                 id,
                 [saved ? "unsave" : "save"],
-                event.nativeEvent,
+                animate ? event.nativeEvent : undefined,
               )
             ) {
               setNotice(

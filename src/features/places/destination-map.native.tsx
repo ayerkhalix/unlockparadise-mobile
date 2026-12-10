@@ -1,6 +1,5 @@
 import { useRef, useState, type ComponentRef } from "react";
 import { StyleSheet, View, useWindowDimensions } from "react-native";
-import { Action } from "@/components/action";
 import { RoundAction } from "@/components/round-action";
 import { StatusPanel } from "@/components/status-panel";
 import { hasMapToken, NativeMap } from "@/features/map/native-mapbox";
@@ -22,7 +21,6 @@ const guideGestures = {
 export function DestinationMap({
   destination,
   accessPoints,
-  onOpenMaps,
 }: DestinationMapProps) {
   const camera =
     useRef<ComponentRef<typeof import("@rnmapbox/maps").Camera>>(null);
@@ -35,9 +33,7 @@ export function DestinationMap({
   const [readyAttempt, setReadyAttempt] = useState<number>();
   const ready = readyAttempt === attempt;
   if (!NativeMap || !hasMapToken)
-    return (
-      <Action label="Open in Maps" trailingIcon="pin" onPress={onOpenMaps} />
-    );
+    return <StatusPanel inset={false} title="Map unavailable" />;
   if (failed)
     return (
       <View style={{ gap: spacing.sm }}>
@@ -49,7 +45,6 @@ export function DestinationMap({
             setAttempt((value) => value + 1);
           }}
         />
-        <Action label="Open in Maps" trailingIcon="pin" onPress={onOpenMaps} />
       </View>
     );
   const points = [
@@ -199,25 +194,15 @@ export function DestinationMap({
             style={controlStyle}
             onPress={() => zoomBy(-1)}
           />
+          <RoundAction
+            icon="location"
+            label="Center map"
+            disabled={!ready}
+            color={colors.text}
+            style={controlStyle}
+            onPress={() => fitPins(animationDuration)}
+          />
         </View>
-      </View>
-      <View
-        style={{ flexDirection: "row", alignItems: "center", gap: spacing.sm }}
-      >
-        <Action
-          compact
-          variant="secondary"
-          label="Center map"
-          displayLabel="Center"
-          disabled={!ready}
-          onPress={() => fitPins(animationDuration)}
-        />
-        <Action
-          label="Open in Maps"
-          trailingIcon="pin"
-          style={{ flex: 1 }}
-          onPress={onOpenMaps}
-        />
       </View>
     </View>
   );

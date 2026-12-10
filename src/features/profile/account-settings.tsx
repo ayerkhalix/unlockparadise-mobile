@@ -1,4 +1,5 @@
-import { useState } from "react";
+import { useRef, useState, type ComponentRef } from "react";
+import { useInputReveal } from "@/lib/use-input-reveal";
 import {
   Keyboard,
   ScrollView,
@@ -27,6 +28,8 @@ import { useTravelerWrite } from "./traveler-editor";
 
 function AccountSettingsForm({ currentName }: { currentName: string }) {
   const { colors, scheme, typography } = useAppTheme();
+  const form = useRef<ComponentRef<typeof ScrollView>>(null);
+  const keyboard = useInputReveal(form);
   const [name, setName] = useState(currentName);
   const [photo, setPhoto] = useState<ImagePickerAsset>();
   const [notice, setNotice] = useState("");
@@ -88,8 +91,15 @@ function AccountSettingsForm({ currentName }: { currentName: string }) {
   }
   return (
     <ScrollView
+      ref={form}
+      {...keyboard.scrollProps}
+      automaticallyAdjustKeyboardInsets
       keyboardShouldPersistTaps="handled"
-      contentContainerStyle={{ padding: spacing.page, gap: spacing.lg }}
+      contentContainerStyle={{
+        padding: spacing.page,
+        paddingBottom: spacing.page + keyboard.keyboardOverlap,
+        gap: spacing.lg,
+      }}
     >
       <View
         style={{

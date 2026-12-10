@@ -19,6 +19,12 @@ The local Windows Android beta uses Gradle's `:app:assembleRelease` with `script
 
 Run `npm ci`, `npx expo customize tsconfig.json`, `npm run typecheck`, `npm run lint`, `npm run format:check`, `npm test`, `npm run check:release`, and `npm run check:bundle` locally or through the Mobile checks workflow. With local staging configuration, run `npm run verify:backend`, `npm run verify:discovery`, and `npm run verify:identity`. The hosted checks read data. Account journey tests use existing authorized demo accounts and remove their temporary records.
 
+## Opening shared destination links
+
+The app handles HTTPS `/place/` links on the configured API host. The same links render the website destination when opened in a browser. The website must serve its `/.well-known/assetlinks.json` and `/.well-known/apple-app-site-association` responses directly over HTTPS.
+
+The staging website includes the sideloaded Android beta signing certificate. For a Play build, set `ANDROID_APP_LINK_SHA256_FINGERPRINTS` on the website to the app signing certificate fingerprint from Play Console. Set the same `IOS_APP_LINK_TEAM_ID` on the website and in the iOS build environment before signing with an Associated Domains-capable team. Leave it empty for Xcode Personal Team builds.
+
 ## Device evidence
 
 Record the commit, build profile, backend, model, OS, refresh rate, power and thermal state, appearance, text size, and assistive technology with each run. Use a preview or production build on a physical iPhone and Android phone for performance measurements. Record simulator and emulator runs separately.
