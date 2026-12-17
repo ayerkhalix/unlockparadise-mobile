@@ -45,7 +45,7 @@ import {
   useMapSurfaceReady,
 } from "@/lib/startup/map-surface";
 import { brand, loadingMotion, radius, spacing, useAppTheme } from "@/theme";
-import { categoriesForArea } from "@/lib/api/contracts";
+import { publishedCategoriesForArea } from "@/lib/api/contracts";
 import { useOnlineTask } from "@/lib/query/online-task";
 import { useAccount } from "@/lib/query/provider";
 import {
@@ -61,11 +61,7 @@ import {
 } from "./category-grid";
 import { prepareCategoryPhotos } from "./category-preparation";
 import { MapCanvas } from "./map-canvas";
-import {
-  discoveryAreaLabels,
-  mapAttributionClearance,
-  type MapProblem,
-} from "./map-canvas.types";
+import { mapAttributionClearance, type MapProblem } from "./map-canvas.types";
 
 const revealControls = FadeIn.duration(loadingMotion.contentFade).reduceMotion(
   ReduceMotion.System,
@@ -114,13 +110,7 @@ export function MapFoundation() {
   const [locationMessage, setLocationMessage] = useState("");
   const locationRequest = useRef(0);
   const releaseLocation = useRef<(() => void) | null>(null);
-  const areas = useMemo(
-    () =>
-      (catalog.data?.areas ?? []).filter(({ slug }) =>
-        Object.hasOwn(discoveryAreaLabels, slug),
-      ),
-    [catalog.data?.areas],
-  );
+  const areas = catalog.data?.areas ?? [];
   const finishMap = useCallback(() => {
     rendererReady.current = true;
     setMapReady(true);
@@ -140,11 +130,8 @@ export function MapFoundation() {
   );
   const availability = catalog.data?.availability[area];
   const categories = useMemo(
-    () =>
-      categoriesForArea(catalog.data, area).filter(
-        ({ slug }) => (availability?.[slug] ?? 0) > 0,
-      ),
-    [area, availability, catalog.data],
+    () => publishedCategoriesForArea(catalog.data, area),
+    [area, catalog.data],
   );
   const category = categories.find(({ slug }) => slug === chosenCategory)?.slug;
   const sheetTop = toolbarHeight + spacing.md;
@@ -172,9 +159,11 @@ export function MapFoundation() {
     standardGrid.paddingBottom +
     rows * standardGrid.rowHeight +
     Math.max(0, rows - 1) * standardGrid.gap;
-  const preferredSheetHeight = compactCategories
-    ? Math.min(standardSheetHeight, headerHeight + shortGridHeight)
-    : standardSheetHeight;
+  const preferredSheetHeight = !categories.length
+    ? Math.min(standardSheetHeight, headerHeight + 96 + 74 * fontScale)
+    : compactCategories
+      ? Math.min(standardSheetHeight, headerHeight + shortGridHeight)
+      : standardSheetHeight;
   const stops = sheetStops(height, sheetTop, collapsed, preferredSheetHeight);
   const initialSheetIndex = stops[0] === stops[1] ? 0 : 1;
   // The handle and title occupy 36 and 48 points in the first sheet detent.
@@ -263,6 +252,14 @@ export function MapFoundation() {
     setCategory("");
     setFiltersOpen(false);
   }, []);
+
+  // A foreground refresh may remove a previously selected pin.
+  if (area && catalog.data && !selected) {
+    setArea("");
+    setRevealedArea("");
+    setCategory("");
+    setFiltersOpen(false);
+  }
 
   useEffect(() => {
     if (!focused || !area || Platform.OS !== "android") return;
@@ -354,7 +351,7 @@ export function MapFoundation() {
       <MapCanvas
         mapAttempt={mapAttempt}
         areas={areas}
-        selectedArea={area}
+        selectedArea={selected?.slug ?? ""}
         onSelectArea={chooseArea}
         onAreaReveal={setRevealedArea}
         onUnavailable={setMapProblem}
@@ -615,7 +612,26 @@ export function MapFoundation() {
                 discovery
               />
             ) : (
-              <StatusPanel title="No destinations in this area yet" />
+              <View
+                style={{
+                  paddingHorizontal: spacing.page,
+                  paddingVertical: spacing.md,
+                  gap: spacing.lg,
+                }}
+              >
+                <Text
+                  accessibilityLiveRegion="polite"
+                  style={{
+                    ...typography.body,
+                    color: colors.muted,
+                    textAlign: "center",
+                  }}
+                >
+                  We’re still exploring this area. New destinations will be
+                  added soon.
+                </Text>
+                <Action label="Explore other areas" onPress={closeArea} />
+              </View>
             )}
           </SnapSheet>
         </View>

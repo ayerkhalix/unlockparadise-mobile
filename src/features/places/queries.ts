@@ -59,6 +59,8 @@ export function mapCatalogRetryInterval(error: unknown) {
 export function mapCatalogOptions() {
   return queryOptions({
     queryKey: mapCatalogQueryKey,
+    refetchOnWindowFocus: "always",
+    refetchOnReconnect: "always",
     queryFn: async ({ signal }) => {
       const catalog = await api.get("/api/v1/maps/", mapMetadataSchema, {
         signal,

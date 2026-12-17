@@ -9,7 +9,7 @@ type MapPadding = { top: number; bottom: number; left: number; right: number };
 
 export const coastBounds = [114, 5, 124, 15.5] as const;
 
-// Calibrated to the Android reference using the four public area pins.
+// Preserve the original Palawan composition for the central area catalog.
 const openingViewport = { width: 440, height: 832.134 };
 const openingZoom = 6.7241;
 const zeroPadding: MapPadding = { top: 0, bottom: 0, left: 0, right: 0 };
@@ -51,12 +51,49 @@ export function parseMapCamera(raw?: string | null): MapCamera | null {
   }
 }
 
-export function overviewCamera(view: MapViewport): MapCamera {
+export function overviewCamera(
+  view: MapViewport,
+  areas?: readonly { coords: [number, number] }[],
+): MapCamera {
   const scale = Math.min(
     1,
     Math.max(1, view.width) / openingViewport.width,
     Math.max(1, view.height) / openingViewport.height,
   );
+  // Leave room for the header over Busuanga and the attribution below Balabac.
+  // Use the full island view while the catalog is still loading.
+  if (
+    areas &&
+    (!areas.length ||
+      areas.some(
+        ({ coords: [x, y] }) =>
+          x < 117.75 || x > 119.65 || y < 8.35 || y > 11.5,
+      ))
+  ) {
+    const camera: MapCamera = {
+      center: [118.64, 10.21],
+      zoom: 6.52 + Math.log2(scale),
+      pitch: 0,
+      bearing: 14.5,
+    };
+    const project = mapProjection(camera, view);
+    let fit = 1;
+    for (const { coords } of areas) {
+      const [x, y] = project(...coords);
+      const paddingX = Math.min(40, view.width * 0.12);
+      const paddingY =
+        y < view.height / 2
+          ? Math.min(126, view.height * 0.19)
+          : Math.min(59, view.height * 0.1);
+      fit = Math.min(
+        fit,
+        (view.width / 2 - paddingX) / Math.abs(x - view.width / 2),
+        (view.height / 2 - paddingY) / Math.abs(y - view.height / 2),
+      );
+    }
+    camera.zoom += Math.log2(fit);
+    return camera;
+  }
   return {
     center: [118.6541, 10.1451],
     zoom: openingZoom + Math.log2(scale),

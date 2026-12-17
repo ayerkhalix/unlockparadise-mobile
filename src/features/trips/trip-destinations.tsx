@@ -16,7 +16,7 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { StatusPanel } from "@/components/status-panel";
 import { CategoryCards, CategoryDock } from "@/features/map/discovery-controls";
-import { categoriesForArea } from "@/lib/api/contracts";
+import { publishedCategoriesForArea } from "@/lib/api/contracts";
 import { useMapCatalog } from "@/features/places/queries";
 import { assetIcon, transportIcon } from "@/features/places/travel-icons";
 import {
@@ -161,15 +161,7 @@ function Catalog({
   }, [term]);
   const map = useMapCatalog(explore);
   const area = trip.area_id ?? trip.areas?.id;
-  const categories = categoriesForArea(map.data, trip.areas?.slug);
-  const available = trip.areas?.slug
-    ? map.data?.availability[trip.areas.slug]
-    : undefined;
-  const unavailable = new Set(
-    categories
-      .filter(({ slug }) => available && !available[slug])
-      .map(({ slug }) => slug),
-  );
+  const categories = publishedCategoriesForArea(map.data, trip.areas?.slug);
   const current = explore ? Boolean(category) : !!term && search === term;
   const catalog = useQuery({
     queryKey: [
@@ -265,7 +257,6 @@ function Catalog({
               categories={categories}
               coverArea={trip.areas?.slug ?? ""}
               onSelect={selectCategory}
-              unavailable={unavailable}
               viewportHeight={gridHeight}
               discovery
             />
@@ -370,9 +361,7 @@ function Catalog({
                 <CategoryDock
                   filters
                   compact
-                  categories={categories.filter(
-                    ({ slug }) => !unavailable.has(slug),
-                  )}
+                  categories={categories}
                   selected={category}
                   onSelect={selectCategory}
                 />

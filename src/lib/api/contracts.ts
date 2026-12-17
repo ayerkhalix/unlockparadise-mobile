@@ -10,6 +10,7 @@ export const mapMetadataSchema = z.object({
         z.number().finite().min(-90).max(90),
       ]),
       desc: z.string().nullable().optional(),
+      zoom: z.number().min(7).max(17).optional(),
     }),
   ),
   categories: z.array(
@@ -46,6 +47,13 @@ export const mapMetadataSchema = z.object({
     .optional(),
 });
 export type MapMetadata = z.infer<typeof mapMetadataSchema>;
+
+export function publishedCategoriesForArea(data?: MapMetadata, area?: string) {
+  const categories = categoriesForArea(data, area);
+  if (!area) return categories;
+  const counts = data?.availability[area];
+  return categories.filter(({ slug }) => (counts?.[slug] ?? 0) > 0);
+}
 
 export function categoriesForArea(data?: MapMetadata, area?: string) {
   const display = data?.areaCategoryDisplay;

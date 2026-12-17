@@ -14,8 +14,7 @@ import { Icon } from "@/components/icon";
 import { RoundAction } from "@/components/round-action";
 import { StatusPanel } from "@/components/status-panel";
 import { CategoryCards, CategoryDock } from "@/features/map/discovery-controls";
-import { categoriesForArea } from "@/lib/api/contracts";
-import { discoveryAreaLabels } from "@/features/map/map-canvas.types";
+import { publishedCategoriesForArea } from "@/lib/api/contracts";
 import {
   defaultDiscoveryFilters,
   discoveryFilterCount,
@@ -35,11 +34,7 @@ export function DestinationsScreen() {
   return (
     <BrowseFeed
       key={push ?? "browse"}
-      initialArea={
-        push && area && Object.hasOwn(discoveryAreaLabels, area)
-          ? area
-          : undefined
-      }
+      initialArea={push && typeof area === "string" ? area : undefined}
       initialCategory={push ? category : undefined}
     />
   );
@@ -74,26 +69,25 @@ function BrowseFeed({
     const timer = setTimeout(() => setSearch(searchTerm), 150);
     return () => clearTimeout(timer);
   }, [searchTerm]);
-  const areas = (catalog.data?.areas ?? []).filter(({ slug }) =>
-    Object.hasOwn(discoveryAreaLabels, slug),
-  );
+  const areas = catalog.data?.areas ?? [];
   const selectedArea = areas.find(({ slug }) => slug === area);
   const areaLabel =
     selectedArea?.name ?? (area === "" ? "All Palawan" : "Choose area");
   const availability = selectedArea
     ? catalog.data?.availability[selectedArea.slug]
     : undefined;
-  const visibleCategories = categoriesForArea(catalog.data, selectedArea?.slug);
-  const categories = visibleCategories.filter(
-    ({ slug }) => !selectedArea || (availability?.[slug] ?? 0) > 0,
+  const categories = publishedCategoriesForArea(
+    catalog.data,
+    selectedArea?.slug,
   );
   const category =
-    !catalog.data ||
-    visibleCategories.some(({ slug }) => slug === selectedCategory)
+    !catalog.data || categories.some(({ slug }) => slug === selectedCategory)
       ? selectedCategory
       : "";
   const activeFilters = discoveryFilterCount(filters);
-  const showCategories = !category && !activeSearch && !activeFilters;
+  const showCategories =
+    (selectedArea && !categories.length) ||
+    (!category && !activeSearch && !activeFilters);
   function selectCategory(slug: string) {
     if (slug !== category) resetHeader?.();
     setFilters((current) => discoveryFiltersForCategory(current, slug));
@@ -228,9 +222,9 @@ function BrowseFeed({
           />
         )}
       </View>
-      {!!visibleCategories.length && (
+      {!!categories.length && (
         <CategoryDock
-          categories={visibleCategories}
+          categories={categories}
           selected={category}
           onSelect={selectCategory}
           compact
@@ -277,14 +271,16 @@ function BrowseFeed({
                 title={
                   catalog.isPending
                     ? "Loading categories"
-                    : catalog.isError
+                    : !catalog.data && catalog.isError
                       ? "Categories unavailable"
-                      : "No destinations in this area yet"
+                      : "We’re still exploring this area. New destinations will be added soon."
                 }
                 loading={catalog.isPending && !catalog.isPaused}
                 skeleton="categories"
                 onRetry={
-                  catalog.isError ? () => void catalog.refetch() : undefined
+                  !catalog.data && catalog.isError
+                    ? () => void catalog.refetch()
+                    : undefined
                 }
               />
             )
@@ -318,10 +314,12 @@ function BrowseFeed({
               onPress: () => {
                 if (slug === area) return;
                 setArea(slug);
+                resetHeader?.();
                 if (
                   slug &&
-                  category &&
-                  !catalog.data?.availability[slug]?.[category]
+                  !publishedCategoriesForArea(catalog.data, slug).some(
+                    (item) => item.slug === category,
+                  )
                 ) {
                   selectCategory("");
                 }

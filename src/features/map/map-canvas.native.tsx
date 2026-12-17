@@ -12,14 +12,13 @@ import { Pressable, Text, View, type LayoutRectangle } from "react-native";
 import type { MapState } from "@rnmapbox/maps";
 import { useAccessibilityPreferences } from "@/lib/accessibility-preferences";
 import { LaunchInProgress } from "@/lib/startup/map-surface";
-import { discoveryAreaLabels, type MapCanvasProps } from "./map-canvas.types";
+import type { MapCanvasProps } from "./map-canvas.types";
 import { brand, loadingMotion, palette, spacing } from "@/theme";
 import { bearingChange, overviewCamera, type MapCamera } from "./map-camera";
 import { MapTabCompass, NorthResetHint } from "./map-tab-compass";
 import { PalawanMapPlaceholder } from "./palawan-map-placeholder";
 import { hasMapToken, NativeMap } from "./native-mapbox";
 
-const areaZoom = 13;
 // The staging mobile map opens the sheet before the area flight lands.
 const flightDuration = 1500;
 const sheetRevealDelay = 800;
@@ -71,6 +70,7 @@ export function MapCanvas({
   const [showNorthHint, setShowNorthHint] = useState(false);
   const selected = areas.find((area) => area.slug === selectedArea);
   const longitude = selected?.coords[0];
+  const areaZoom = selected?.zoom ?? 13;
   const latitude = selected?.coords[1];
   const updateBearing = useCallback(
     (heading: number) => {
@@ -111,7 +111,7 @@ export function MapCanvas({
     });
   }, [compass, launching, ready, reduceMotion, visible]);
   if (!initial && viewport?.width && viewport.height && visible) {
-    setInitial(overviewCamera(viewport));
+    setInitial(overviewCamera(viewport, areas));
   }
 
   // Preparing and rasterizing the coastline competes with the satellite
@@ -207,6 +207,7 @@ export function MapCanvas({
   }, [
     latitude,
     longitude,
+    areaZoom,
     onAreaReveal,
     ready,
     reduceMotion,
@@ -236,7 +237,7 @@ export function MapCanvas({
         geometry: { type: "Point", coordinates: area.coords },
         properties: {
           slug: area.slug,
-          name: discoveryAreaLabels[area.slug] ?? area.name,
+          name: area.name,
           selected: area.slug === selectedArea,
           batch: index % 2,
         },
@@ -388,7 +389,19 @@ export function MapCanvas({
                 shape={shape}
                 hitbox={{ width: 48, height: 48 }}
                 onPress={(event) => {
-                  const slug = event.features[0]?.properties?.slug;
+                  // Two neighboring markers can both fall in the 48dp hit box.
+                  const { longitude: x, latitude: y } = event.coordinates;
+                  let nearest = Infinity;
+                  let slug: unknown = event.features[0]?.properties?.slug;
+                  for (const feature of event.features) {
+                    if (feature.geometry.type !== "Point") continue;
+                    const [lng, lat] = feature.geometry.coordinates;
+                    const distance = Math.hypot(x - lng, y - lat);
+                    if (distance < nearest) {
+                      nearest = distance;
+                      slug = feature.properties?.slug;
+                    }
+                  }
                   if (ready && typeof slug === "string") onSelectArea(slug);
                 }}
               >
@@ -396,9 +409,11 @@ export function MapCanvas({
               </ShapeSource>
               {ready &&
                 areas.map((area) => {
-                  const left = area.slug === "puerto-princesa";
-                  const below = area.slug === "ppc-south";
-                  const name = discoveryAreaLabels[area.slug] ?? area.name;
+                  const left =
+                    area.slug === "puerto-princesa" || area.slug === "busuanga";
+                  const below =
+                    area.slug === "ppc-south" || area.slug === "coron";
+                  const name = area.name;
                   return (
                     <MarkerView
                       key={area.slug}

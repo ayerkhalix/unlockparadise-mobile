@@ -3,13 +3,6 @@ import { spacing } from "@/theme";
 
 export const mapAttributionClearance = spacing.lg + spacing.md;
 
-export const discoveryAreaLabels: Record<string, string> = {
-  "ppc-north": "Puerto North",
-  "ppc-south": "Puerto South",
-  "puerto-princesa": "Puerto Princesa City",
-  "el-nido": "El Nido",
-};
-
 export type MapProblem =
   { kind: "tiles" } | { kind: "preview"; message: string };
 
