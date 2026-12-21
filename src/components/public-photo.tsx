@@ -1,15 +1,17 @@
 import { useEffect, useMemo, useState } from "react";
-import { Image } from "expo-image";
+import { Image, type ImageRef } from "expo-image";
 import {
   PixelRatio,
   Platform,
   Pressable,
+  StyleSheet,
   Text,
   View,
   type StyleProp,
   type ViewStyle,
 } from "react-native";
 import { config } from "@/lib/api/config";
+import { createCardPreviews } from "@/lib/media/card-preview";
 import {
   displayPhotoDensity,
   photoRequestWidth,
@@ -30,6 +32,48 @@ import { ParadiseCompass } from "./paradise-compass";
 
 export type PhotoPriority = "low" | "normal" | "high";
 
+const cardPreviews = createCardPreviews();
+
+// Never fetch a second size just to fill the gap before the large image.
+// This lookup only hits Expo's existing cache, even on a cold deep link.
+function CardPreview({
+  frame,
+  fit,
+  x,
+  y,
+}: {
+  frame: string;
+  fit: "cover" | "contain";
+  x: number;
+  y: number;
+}) {
+  const [photo, setPhoto] = useState<ImageRef | null>(null);
+  useEffect(() => {
+    const key = cardPreviews.key(frame);
+    if (!key || Platform.OS === "web") return;
+    let active = true;
+    void Image.readFromCacheAsync(key)
+      .then((ref) => {
+        if (active && ref) setPhoto(ref);
+      })
+      .catch(() => {});
+    return () => {
+      active = false;
+    };
+  }, [frame]);
+  return photo ? (
+    <Image
+      accessible={false}
+      source={photo}
+      style={StyleSheet.absoluteFill}
+      contentFit={fit}
+      contentPosition={{ left: `${x}%`, top: `${y}%` }}
+      cachePolicy="none"
+      transition={0}
+    />
+  ) : null;
+}
+
 type PhotoProps = {
   source?: string;
   label: string;
@@ -45,6 +89,7 @@ type PhotoProps = {
   onDisplay?: () => void;
   onImageSize?: (size: { width: number; height: number }) => void;
   placeholder?: "hero";
+  sharePreview?: boolean;
   fallbackColor?: string;
   fallbackIcon?: IconName;
 };
@@ -213,6 +258,7 @@ function PhotoFrame({
   fallbackColor,
   fallbackIcon,
   placeholder,
+  sharePreview,
   onSourceError,
   onRetry,
   frameKey = uri,
@@ -236,7 +282,17 @@ function PhotoFrame({
   const [displayed, setDisplayed] = useState<{
     key: string | null;
     uri: string;
+    cacheKey?: string;
   }>();
+  useEffect(() => {
+    if (
+      sharePreview &&
+      displayed?.key &&
+      displayed.key === frameKey &&
+      displayed.cacheKey
+    )
+      return cardPreviews.show(displayed.key, displayed.cacheKey);
+  }, [sharePreview, displayed, frameKey]);
   // A refreshed location may arrive after the last photo was painted.
   // Retain it only inside this exact account and media frame.
   const lastPhoto =
@@ -317,6 +373,9 @@ function PhotoFrame({
           <ParadiseCompass size="medium" color={brand.photoPanel} />
         </View>
       )}
+      {heroPending && fullDetail && frameKey && (
+        <CardPreview key={frameKey} frame={frameKey} fit={fit} x={x} y={y} />
+      )}
       {!activeUri && (loading || retrying) ? (
         <View
           accessible
@@ -386,7 +445,13 @@ function PhotoFrame({
             setDisplayed((current) =>
               current?.key === frameKey && current?.uri === activeUri
                 ? current
-                : { key: frameKey, uri: activeUri },
+                : {
+                    key: frameKey,
+                    uri: activeUri,
+                    cacheKey:
+                      imageSource?.cacheKey ??
+                      (cachePolicy === "memory-disk" ? activeUri : undefined),
+                  },
             );
             onDisplay?.();
           }}

@@ -1,10 +1,25 @@
 import test from "node:test";
 import assert from "node:assert/strict";
+import { createCardPreviews } from "../src/lib/media/card-preview";
 import {
   coverWindow,
   createPhotoQueue,
   galleryWindow,
 } from "../src/lib/media/photo-queue";
+
+test("the detail preview only uses the exact account and photo while a source card is mounted", () => {
+  const previews = createCardPreviews();
+  const releaseFeed = previews.show("owner:one", "same-cover");
+  const releaseMap = previews.show("owner:one", "same-cover");
+  assert.equal(previews.key("owner:one"), "same-cover");
+  assert.equal(previews.key("other:one"), undefined);
+  assert.equal(previews.key("owner:two"), undefined);
+  assert.equal(previews.key("one"), undefined);
+  releaseFeed();
+  assert.equal(previews.key("owner:one"), "same-cover");
+  releaseMap();
+  assert.equal(previews.key("owner:one"), undefined);
+});
 
 test("scroll warm-up bounds concurrency, skips abandoned cards, and shares active work", async () => {
   let active = true;

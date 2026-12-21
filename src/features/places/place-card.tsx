@@ -134,11 +134,12 @@ export function PlaceCard({
       })}
     >
       {(index === photoIndex ||
-        (Platform.OS === "ios" && preloadGallery && index === photoIndex + 2) ||
+        (preloadGallery && index === photoIndex + 2) ||
         ((preloadGallery || (!onGalleryIntent && hasDisplayed)) &&
           Math.abs(index - photoIndex) === 1)) && (
         <Photo
           {...photo}
+          sharePreview
           fromNonPremiumGuide={protectedMedia && !place.vip_content}
           label={title}
           width={width}
@@ -208,7 +209,7 @@ export function PlaceCard({
               })}
               initialScrollIndex={photoIndex}
               initialNumToRender={1}
-              windowSize={Platform.OS === "ios" && preloadGallery ? 5 : 3}
+              windowSize={preloadGallery ? 5 : 3}
               maxToRenderPerBatch={2}
               onScrollBeginDrag={onGalleryIntent}
               horizontal
