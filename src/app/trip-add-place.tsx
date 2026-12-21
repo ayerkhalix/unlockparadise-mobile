@@ -249,7 +249,7 @@ function OwnedPicker({
       }),
   });
   const guide = place.data?.data;
-  const summary = usePlaceSummary(id);
+  const { data: summary } = usePlaceSummary(id, false);
   const publishedAreas = guide?.place_areas.length
     ? guide.place_areas
     : summary?.place_areas;

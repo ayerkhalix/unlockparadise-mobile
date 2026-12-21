@@ -30,8 +30,10 @@ export function useTraveler(enabled = true) {
 export function useTravelerDiscoveryPrompt(ready: boolean) {
   const { identity, verifiedOwner } = useAccount();
   const traveler = useTraveler(ready);
-  const prompted = useRef<string | undefined>(undefined);
   const owner = identity?.id;
+  const [prompt, setPrompt] = useState({ owner, shown: false });
+  if (prompt.owner !== owner) setPrompt({ owner, shown: false });
+  const prompted = prompt.owner === owner && prompt.shown;
   const shouldOpen =
     ready &&
     owner &&
@@ -42,15 +44,21 @@ export function useTravelerDiscoveryPrompt(ready: boolean) {
     traveler.data?.status === "pending";
 
   useEffect(() => {
-    if (!owner) {
-      prompted.current = undefined;
-      return;
-    }
-    if (shouldOpen && prompted.current !== owner) {
-      prompted.current = owner;
+    if (!shouldOpen || prompted) return;
+    const frame = requestAnimationFrame(() => {
+      setPrompt({ owner, shown: true });
       router.push("/traveler-discovery");
-    }
-  }, [owner, shouldOpen]);
+    });
+    return () => cancelAnimationFrame(frame);
+  }, [owner, prompted, shouldOpen]);
+
+  return Boolean(
+    ready &&
+    verifiedOwner &&
+    !prompted &&
+    !traveler.isPaused &&
+    (traveler.isPending || traveler.isFetching || shouldOpen),
+  );
 }
 
 export function useProfilePhoto(enabled = true) {

@@ -18,7 +18,8 @@ export function GalleryScreen() {
       ? params.id
       : "";
   const { verifiedOwner, premium } = useAccount();
-  const summary = usePlaceSummary(id);
+  const summaryQuery = usePlaceSummary(id);
+  const summary = summaryQuery.data;
   const detail = usePlaceDetail(id, Boolean(summary?.vip_content));
   const guide =
     verifiedOwner && !detail.isError ? detail.data?.data : undefined;
@@ -36,6 +37,7 @@ export function GalleryScreen() {
         : place
           ? publicPhotos(place)
           : [];
+  const loading = detail.isFetching || summaryQuery.isFetching;
   const [page, setPage] = useState(() =>
     typeof params.photo === "string" && /^\d{1,4}$/.test(params.photo)
       ? Number(params.photo)
@@ -58,8 +60,8 @@ export function GalleryScreen() {
           title={place?.title ?? "Destination"}
           index={index}
           onPage={setPage}
-          protectedMedia={protectedMedia}
-          fromNonPremiumGuide={guide?.vip_content === false}
+          protectedMedia={protectedMedia || summaryQuery.memberMedia}
+          fromNonPremiumGuide={place?.vip_content === false}
           onClose={close}
         />
       ) : (
@@ -82,9 +84,15 @@ export function GalleryScreen() {
             onPress={close}
           />
           <StatusPanel
-            title={detail.isFetching ? "Loading photos…" : "Photos unavailable"}
-            loading={detail.isFetching}
-            onRetry={detail.isError ? () => void detail.refetch() : undefined}
+            title={loading ? "Loading photos…" : "Photos unavailable"}
+            loading={loading}
+            onRetry={
+              summaryQuery.isError
+                ? () => void summaryQuery.refetch()
+                : detail.isError
+                  ? () => void detail.refetch()
+                  : undefined
+            }
           />
         </View>
       )}

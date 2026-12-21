@@ -9,7 +9,6 @@ import {
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { Action } from "@/components/action";
 import { BrandWordmark } from "@/components/brand-wordmark";
-import { EditorialTitle } from "@/components/editorial-title";
 import { nativeGoogleEnabled } from "@/lib/auth/actions";
 import { palette, radius, spacing } from "@/theme";
 import { SignInProviders } from "./sign-in-providers";
@@ -76,16 +75,6 @@ export function SignInEntry({
               />
             </View>
             <BrandWordmark width={frame} color={palette.dark.text} prominent />
-            {inProfile && (
-              <EditorialTitle
-                size="display"
-                accessibilityRole="header"
-                color={palette.dark.text}
-                style={{ marginTop: spacing.sm, textAlign: "center" }}
-              >
-                Your Palawan story
-              </EditorialTitle>
-            )}
           </View>
           <View style={{ width: Math.min(frame, 352), gap: spacing.sm }}>
             <Action

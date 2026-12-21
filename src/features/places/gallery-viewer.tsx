@@ -75,6 +75,8 @@ export function GalleryViewer({
     width * 1.5,
     true,
     protectedMedia && !prepared,
+    undefined,
+    index,
   );
   const delivery = prepared ?? galleryMedia;
   const loaded = useRef(new Set<string>());
@@ -420,6 +422,7 @@ export function GalleryViewer({
             style={[StyleSheet.absoluteFill, lane]}
           >
             {photos.map(({ source }, page) => {
+              if (Math.abs(page - index) > 1) return null;
               return (
                 <Animated.View
                   key={source}

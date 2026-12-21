@@ -61,7 +61,7 @@ export function PhaseScreen({
       )}
       <Text style={{ ...typography.body, color: colors.muted }}>
         {restoring
-          ? "Checking your session…"
+          ? description
           : !identity
             ? "Sign in to check your Explorer+ access."
             : !verifiedOwner

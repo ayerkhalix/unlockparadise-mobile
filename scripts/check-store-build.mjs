@@ -1,4 +1,6 @@
 const staging = "https://unlockparadise-staging.vercel.app";
+const stagingSupabase = "https://namkxlsdjnopixhzrvyl.supabase.co";
+const profile = process.env.EAS_BUILD_PROFILE;
 
 function secureOrigin(value) {
   try {
@@ -31,15 +33,31 @@ function isPublicSupabaseKey(value) {
   }
 }
 
-if (process.env.EAS_BUILD_PROFILE === "production") {
+if (profile === "production" || profile === "testflight") {
   const api = secureOrigin(process.env.EXPO_PUBLIC_API_BASE_URL);
   const supabase = secureOrigin(process.env.EXPO_PUBLIC_SUPABASE_URL);
   const supabaseKey = process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY ?? "";
   const mapToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "";
   const missing = [];
-  if (!api || api === staging)
-    missing.push("EXPO_PUBLIC_API_BASE_URL needs the production HTTPS origin");
-  if (!supabase) missing.push("EXPO_PUBLIC_SUPABASE_URL needs an HTTPS origin");
+  if (profile === "production") {
+    if (!api || api === staging)
+      missing.push(
+        "EXPO_PUBLIC_API_BASE_URL needs the production HTTPS origin",
+      );
+    if (!supabase)
+      missing.push("EXPO_PUBLIC_SUPABASE_URL needs an HTTPS origin");
+  } else {
+    if (process.env.EAS_BUILD_PLATFORM === "android")
+      missing.push("The testflight profile builds iOS only");
+    if (api !== staging)
+      missing.push(
+        "EXPO_PUBLIC_API_BASE_URL needs the Unlock Paradise staging origin",
+      );
+    if (supabase !== stagingSupabase)
+      missing.push(
+        "EXPO_PUBLIC_SUPABASE_URL needs the Unlock Paradise staging project",
+      );
+  }
   if (!isPublicSupabaseKey(supabaseKey))
     missing.push(
       "EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY needs a publishable or legacy anon key",

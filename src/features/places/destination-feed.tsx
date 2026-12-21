@@ -20,6 +20,7 @@ import type { DiscoveryFilters } from "@/lib/api/discovery-filters";
 import { useAccount } from "@/lib/query/provider";
 import { spacing, useAppTheme } from "@/theme";
 import { PlaceCard } from "./place-card";
+import { memberCovers } from "./gallery-media";
 import { rememberPlaceSummary, useTravelTimePlaces } from "./queries";
 import { Action } from "@/components/action";
 
@@ -146,6 +147,7 @@ export function DestinationFeed({
             place={item}
             width={cardWidth}
             accountMedia={!!owner}
+            coverBatch={owner ? memberCovers(rows, index) : undefined}
             compact={compact}
             prioritizeCover={index === 0}
             preloadGallery={focused && activeGallery === item.id}

@@ -428,7 +428,12 @@ export function SavedScreen({ kind = "bucketlist" }: { kind?: Collection }) {
             </View>
           )}
           {restoring || (identity && !verifiedOwner && checking) ? (
-            <StatusPanel inset={false} title="Checking account" loading />
+            <StatusPanel
+              inset={false}
+              title="Loading saved places"
+              loading
+              skeleton="collection"
+            />
           ) : identity && !verifiedOwner ? (
             <>
               <StatusPanel inset={false} title="Check your account" />

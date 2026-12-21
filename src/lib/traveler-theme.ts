@@ -28,7 +28,7 @@ const cafe = {
 };
 
 const palawan = {
-  name: "Your Palawan story",
+  name: "Explore Palawan",
   empty: "Keep the places that call to you.",
 };
 

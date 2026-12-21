@@ -8,7 +8,8 @@ import { Action } from "@/components/action";
 import { EditorialTitle } from "@/components/editorial-title";
 import { membershipsSchema } from "@/lib/api/account";
 import { signOutCurrentDevice } from "@/lib/auth/actions";
-import { api, useAccount } from "@/lib/query/provider";
+import { api, useAccount, useVerificationTime } from "@/lib/query/provider";
+import { SkeletonPlaceholder } from "@/components/skeleton-placeholder";
 import { radius, spacing, useAppTheme } from "@/theme";
 import { passDuration } from "./membership-catalog";
 import { getMembershipStatus } from "./membership-status";
@@ -28,13 +29,13 @@ export function AccountPanel({
     identity,
     restoring,
     profile,
-    verifiedAt,
     verifiedOwner: owner,
     premium,
     checking,
     reconnecting,
     retry,
   } = useAccount();
+  const verifiedAt = useVerificationTime();
   const focused = useIsFocused();
   const [message, setMessage] = useState("");
   const pending = useRef(false);
@@ -51,7 +52,7 @@ export function AccountPanel({
   });
   const { state, plan } = getMembershipStatus(
     premium,
-    memberships.isError || memberships.isPaused ? undefined : memberships.data,
+    memberships.data,
     Math.max(verifiedAt, memberships.dataUpdatedAt),
   );
   const paidThrough = plan?.paid_through ? new Date(plan.paid_through) : null;
@@ -64,7 +65,9 @@ export function AccountPanel({
     free: "Explorer · Free",
     expired: "Explorer+ pass expired",
     unknown: waiting
-      ? "Checking membership…"
+      ? premium
+        ? "Explorer+"
+        : "Explorer"
       : "Membership details couldn’t be verified.",
   }[state];
 
@@ -185,15 +188,17 @@ export function AccountPanel({
             </>
           ) : (
             <>
-              <Text style={{ ...typography.body, color: colors.muted }}>
-                {profile
-                  ? "Review the terms and privacy policy to finish setting up your account."
-                  : reconnecting
-                    ? "Reconnecting to your account…"
-                    : checking
-                      ? "Checking your account…"
+              {checking ? (
+                <SkeletonPlaceholder layout="details" label="Loading profile" />
+              ) : (
+                <Text style={{ ...typography.body, color: colors.muted }}>
+                  {profile
+                    ? "Review the terms and privacy policy to finish setting up your account."
+                    : reconnecting
+                      ? "Reconnect to load your profile."
                       : "Account access couldn’t be verified."}
-              </Text>
+                </Text>
+              )}
               {profile && (
                 <>
                   <WebsiteAction
@@ -211,12 +216,14 @@ export function AccountPanel({
                   />
                 </>
               )}
-              <Action
-                label="Check account access"
-                variant="quiet"
-                busy={checking}
-                onPress={() => void retry()}
-              />
+              {!checking && !profile && (
+                <Action
+                  label="Retry"
+                  variant="quiet"
+                  busy={checking}
+                  onPress={() => void retry()}
+                />
+              )}
             </>
           )}
           {!membershipOnly && (
@@ -229,9 +236,7 @@ export function AccountPanel({
           )}
         </>
       ) : restoring ? (
-        <Text style={{ ...typography.body, color: colors.muted }}>
-          Checking your session…
-        </Text>
+        <SkeletonPlaceholder layout="profile" label="Loading profile" />
       ) : (
         <>
           <Text style={{ ...typography.body, color: colors.muted }}>

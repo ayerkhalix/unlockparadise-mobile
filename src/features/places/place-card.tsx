@@ -1,4 +1,4 @@
-import { useCallback, useRef, useState, type ReactNode } from "react";
+import { useCallback, useMemo, useRef, useState, type ReactNode } from "react";
 import {
   FlatList,
   Platform,
@@ -32,6 +32,7 @@ export function PlaceCard({
   onPress,
   actions,
   accountMedia = false,
+  coverBatch,
   restricted = false,
   compact = false,
   prioritizeCover = false,
@@ -44,6 +45,7 @@ export function PlaceCard({
   onPress: () => void;
   actions?: ReactNode;
   accountMedia?: boolean;
+  coverBatch?: readonly { source: string }[];
   restricted?: boolean;
   compact?: boolean;
   prioritizeCover?: boolean;
@@ -58,22 +60,32 @@ export function PlaceCard({
   const title = restricted
     ? "Explorer+"
     : guideText(place.title) || place.title;
-  const authorizedPhotos =
-    accountMedia && place.vip_content && Platform.OS !== "web"
-      ? mediaPhotos(place)
-      : [];
-  const photos = authorizedPhotos.length
-    ? authorizedPhotos
-    : publicPhotos(place);
-  const Photo = authorizedPhotos.length ? ProtectedPhoto : PublicPhoto;
-  const preparePrivateGallery = preloadGallery && authorizedPhotos.length > 0;
+  const { photos, protectedMedia } = useMemo(() => {
+    const authorized =
+      accountMedia && Platform.OS !== "web" ? mediaPhotos(place) : [];
+    return {
+      photos: authorized.length ? authorized : publicPhotos(place),
+      protectedMedia: authorized.length > 0,
+    };
+  }, [accountMedia, place]);
+  const Photo = protectedMedia ? ProtectedPhoto : PublicPhoto;
+  const photoIndex = Math.min(page, Math.max(0, photos.length - 1));
+  const useCovers = !preloadGallery && photoIndex === 0 && !!coverBatch;
   usePublicGalleryPreload(
     photos,
     width,
-    preloadGallery && !restricted && !authorizedPhotos.length,
+    preloadGallery && !restricted && !protectedMedia,
+    false,
+    photoIndex,
   );
-  const prepared = useGalleryMedia(photos, width, false, preparePrivateGallery);
-  const photoIndex = Math.min(page, Math.max(0, photos.length - 1));
+  const prepared = useGalleryMedia(
+    useCovers ? coverBatch : photos,
+    width,
+    false,
+    protectedMedia && (useCovers || preloadGallery || photoIndex > 0),
+    undefined,
+    photoIndex,
+  );
   const firstSource = photos[0]?.source;
   const hasDisplayed = firstSource != null && displayedCover === firstSource;
   const gallery = useRef<FlatList<(typeof photos)[number]>>(null);
@@ -112,27 +124,48 @@ export function PlaceCard({
         backgroundColor: colors.raised,
       })}
     >
-      {(preparePrivateGallery ||
-        index === photoIndex ||
-        (hasDisplayed && Math.abs(index - photoIndex) === 1)) && (
-        <Photo
-          {...photo}
-          label={title}
-          width={width}
-          preparing={prepared.pending}
-          preparedLocation={
-            prepared.locations?.[galleryPhotoId(photo?.source) ?? ""]
-          }
-          aspectRatio={aspectRatio}
-          priority={
-            index === photoIndex ? (prioritizeCover ? "high" : "normal") : "low"
-          }
-          onDisplay={
-            index === photoIndex && !hasDisplayed
-              ? () => setDisplayedCover(firstSource)
-              : undefined
-          }
-        />
+      {!photo ? (
+        <View
+          accessible
+          accessibilityLabel="No photos added"
+          style={{
+            flex: 1,
+            alignItems: "center",
+            justifyContent: "center",
+            backgroundColor: brand.mapWater,
+          }}
+        >
+          <Icon name="photos" color={brand.photoPanel} size={40} />
+        </View>
+      ) : (
+        (index === photoIndex ||
+          ((preloadGallery ||
+            ((prioritizeCover || !onGalleryIntent) && hasDisplayed)) &&
+            Math.abs(index - photoIndex) === 1)) && (
+          <Photo
+            {...photo}
+            fromNonPremiumGuide={protectedMedia && !place.vip_content}
+            label={title}
+            width={width}
+            preparing={prepared.pending && (!useCovers || index === 0)}
+            preparedLocation={
+              prepared.locations?.[galleryPhotoId(photo?.source) ?? ""]
+            }
+            aspectRatio={aspectRatio}
+            priority={
+              index === photoIndex
+                ? prioritizeCover
+                  ? "high"
+                  : "normal"
+                : "low"
+            }
+            onDisplay={
+              index === photoIndex && !hasDisplayed
+                ? () => setDisplayedCover(firstSource)
+                : undefined
+            }
+          />
+        )
       )}
     </Pressable>
   );
@@ -176,8 +209,8 @@ export function PlaceCard({
             })}
             initialScrollIndex={photoIndex}
             initialNumToRender={1}
-            windowSize={preparePrivateGallery ? photos.length * 2 + 1 : 3}
-            maxToRenderPerBatch={preparePrivateGallery ? photos.length : 2}
+            windowSize={3}
+            maxToRenderPerBatch={2}
             onScrollBeginDrag={onGalleryIntent}
             horizontal
             pagingEnabled

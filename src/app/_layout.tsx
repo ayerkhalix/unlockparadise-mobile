@@ -16,6 +16,10 @@ import { AppThemeProvider, loadingMotion, radius, useAppTheme } from "@/theme";
 import { FeatureHelp } from "@/components/feature-help";
 import { AppDialogProvider } from "@/components/app-dialog";
 import { BucketlistFlightProvider } from "@/features/saved/bucketlist-flight";
+import {
+  AccountWelcomeDialog,
+  useAccountWelcome,
+} from "@/features/profile/account-welcome";
 import { useTravelerDiscoveryPrompt } from "@/features/profile/profile-queries";
 import { DataProvider } from "@/lib/query/provider";
 import { StartupGate } from "@/lib/startup/gate";
@@ -93,7 +97,10 @@ function Navigation() {
     !needsWelcome &&
     !replay &&
     !pendingRoute;
-  useTravelerDiscoveryPrompt(tabsReady);
+  const accountWelcome = useAccountWelcome(tabsReady, path);
+  const quizWaiting = useTravelerDiscoveryPrompt(
+    tabsReady && !accountWelcome.blocksPrompts,
+  );
   useEffect(() => {
     if (
       !pendingRoute ||
@@ -148,7 +155,21 @@ function Navigation() {
           >
             <StatusBar style={scheme === "dark" ? "light" : "dark"} />
             {launchFinished && !needsWelcome && (
-              <PushIntegration promptReady={tabsReady} />
+              <PushIntegration
+                promptReady={
+                  tabsReady &&
+                  path === "/" &&
+                  !accountWelcome.blocksPrompts &&
+                  !quizWaiting
+                }
+              />
+            )}
+            {accountWelcome.dialog && (
+              <AccountWelcomeDialog
+                key={accountWelcome.dialog}
+                kind={accountWelcome.dialog}
+                onClose={accountWelcome.dismiss}
+              />
             )}
             {tabsReady && (
               <TabPreparation browsing={path === "/destinations"} />

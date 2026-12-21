@@ -17,6 +17,14 @@
       "environment": "preview",
       "android": { "buildType": "apk" }
     },
+    "testflight": {
+      "node": "24.11.1",
+      "distribution": "store",
+      "environment": "preview",
+      "channel": "testflight",
+      "env": { "UNLOCK_PARADISE_TESTFLIGHT_UPDATES": "1" },
+      "ios": { "autoIncrement": "buildNumber" }
+    },
     "production": {
       "node": "24.11.1",
       "distribution": "store",
@@ -24,5 +32,8 @@
       "autoIncrement": true,
       "android": { "buildType": "app-bundle" }
     }
+  },
+  "submit": {
+    "testflight": { "ios": { "ascAppId": "6845878996" } }
   }
 }

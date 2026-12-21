@@ -1,8 +1,9 @@
-import { useEffect, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { Image } from "expo-image";
 import {
   PixelRatio,
   Platform,
+  Pressable,
   Text,
   View,
   type StyleProp,
@@ -15,7 +16,10 @@ import {
   preparedWidth,
   publicImageUrl,
 } from "@/lib/media/public-image";
-import { protectedImageLocation } from "@/lib/media/protected-image";
+import {
+  isPublicDestinationFile,
+  protectedImageLocation,
+} from "@/lib/media/protected-image";
 import { api, useAccount } from "@/lib/query/provider";
 import { focusManager, onlineManager, useQuery } from "@tanstack/react-query";
 import { brand, loadingMotion, spacing, useAppTheme } from "@/theme";
@@ -123,7 +127,7 @@ export function ProtectedPhoto({
       !prepared,
     queryFn: async ({ signal }) => {
       if (!owner || !id) return null;
-      return protectedImageLocation(
+      const location = protectedImageLocation(
         await api.getMediaLocation(
           id,
           step === 2 ? undefined : size,
@@ -132,6 +136,11 @@ export function ProtectedPhoto({
         ),
         config.supabaseUrl,
       );
+      // A missing private redirect is not a successful cache entry. Let
+      // React Query retry it and recover automatically after reconnection.
+      if (!location && !fromNonPremiumGuide)
+        throw new Error("No signed photo location returned.");
+      return location;
     },
     // The server signs these URLs for 60 seconds. Reuse briefly inside the
     // existing account scope (cleared on sign-out or entitlement loss).
@@ -149,15 +158,22 @@ export function ProtectedPhoto({
           step === 2,
         )
       : null;
+  const uri = eligible
+    ? (prepared ?? query.data ?? publicFallback ?? null)
+    : null;
   return (
     <PhotoFrame
       {...props}
-      uri={eligible ? (prepared ?? query.data ?? publicFallback ?? null) : null}
-      cachePolicy="none"
+      uri={uri}
+      cachePolicy={
+        uri && isPublicDestinationFile(uri, config.supabaseUrl)
+          ? "memory-disk"
+          : "memory"
+      }
       aspectRatio={aspectRatio}
       fit={fit}
       fullDetail={fullDetail}
-      frameKey={owner && id ? owner + ":" + id : undefined}
+      frameKey={eligible && owner && id ? owner + ":" + id : undefined}
       loading={
         eligible &&
         (query.isFetching ||
@@ -166,6 +182,14 @@ export function ProtectedPhoto({
       }
       onSourceError={
         step < 2 ? () => setRecovery({ source, step: step + 1 }) : undefined
+      }
+      onRetry={
+        eligible && id
+          ? () => {
+              if (step === 0 && prepared) setRecovery({ source, step: 1 });
+              else void query.refetch();
+            }
+          : undefined
       }
     />
   );
@@ -189,12 +213,14 @@ function PhotoFrame({
   fallbackIcon,
   placeholder,
   onSourceError,
+  onRetry,
   frameKey = uri,
 }: Omit<PhotoProps, "source" | "width" | "sourceAspectRatio"> & {
   uri: string | null;
   cachePolicy: "none" | "memory" | "memory-disk";
   loading?: boolean;
   onSourceError?: () => void;
+  onRetry?: () => void;
   frameKey?: string | null;
 }) {
   const { colors, typography } = useAppTheme();
@@ -210,9 +236,20 @@ function PhotoFrame({
     key: string | null;
     uri: string;
   }>();
-  const lastPhoto = displayed?.key === frameKey ? displayed?.uri : undefined;
+  // A refreshed location may arrive after the last photo was painted.
+  // Retain it only inside this exact account and media frame.
+  const lastPhoto =
+    frameKey && displayed?.key === frameKey ? displayed.uri : undefined;
   const activeUri =
-    uri && !failed ? uri : uri || loading ? lastPhoto : undefined;
+    uri && !failed
+      ? uri
+      : (loading || uri || onRetry) && lastPhoto !== uri
+        ? lastPhoto
+        : undefined;
+  const imageSource = useMemo(
+    () => (activeUri ? { uri: activeUri } : undefined),
+    [activeUri],
+  );
   useEffect(() => {
     if (!failure?.hidden || failure.uri !== uri) return;
     const { count } = failure;
@@ -283,28 +320,41 @@ function PhotoFrame({
           style={{ width: "100%", height: "100%" }}
         />
       ) : !activeUri ? (
-        fallbackIcon ? (
-          <Icon
-            name={fallbackIcon}
-            color={fallbackColor ?? colors.muted}
-            size={18}
-          />
-        ) : (
-          <Text
-            style={{
-              ...typography.caption,
-              color:
-                fallbackColor ??
-                (placeholder === "hero" ? brand.photoPanel : colors.muted),
-              padding: spacing.md,
+        !fallbackIcon && label && (onRetry || failed) ? (
+          <Pressable
+            accessibilityRole="button"
+            accessibilityLabel="Retry photo"
+            onPress={(event) => {
+              event.stopPropagation();
+              setFailure(undefined);
+              onRetry?.();
             }}
+            style={{ padding: spacing.md, alignItems: "center" }}
           >
-            Photo unavailable
-          </Text>
+            <Icon
+              name="photos"
+              color={fallbackColor ?? colors.muted}
+              size={26}
+            />
+            <Text
+              style={{
+                ...typography.captionStrong,
+                color: fallbackColor ?? colors.muted,
+              }}
+            >
+              Retry photo
+            </Text>
+          </Pressable>
+        ) : (
+          <Icon
+            name={fallbackIcon ?? "photos"}
+            color={fallbackColor ?? colors.muted}
+            size={fallbackIcon ? 18 : 40}
+          />
         )
       ) : (
         <Image
-          source={{ uri: activeUri }}
+          source={imageSource}
           style={{ width: "100%", height: "100%" }}
           accessibilityLabel={label}
           contentFit={fit}
@@ -324,7 +374,11 @@ function PhotoFrame({
             onSourceError?.();
           }}
           onDisplay={() => {
-            setDisplayed({ key: frameKey, uri: activeUri });
+            setDisplayed((current) =>
+              current?.key === frameKey && current?.uri === activeUri
+                ? current
+                : { key: frameKey, uri: activeUri },
+            );
             onDisplay?.();
           }}
           onLoad={onImageSize ? ({ source }) => onImageSize(source) : undefined}

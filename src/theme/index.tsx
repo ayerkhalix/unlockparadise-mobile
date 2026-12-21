@@ -165,6 +165,18 @@ export function AppThemeProvider({
   );
 }
 
+export function AppThemeSurface({
+  scheme,
+  children,
+}: PropsWithChildren<{ scheme: "light" | "dark" }>) {
+  const theme = useAppTheme();
+  return (
+    <ThemeContext value={{ ...theme, scheme, colors: palette[scheme] }}>
+      {children}
+    </ThemeContext>
+  );
+}
+
 export function useAppTheme() {
   const theme = use(ThemeContext);
   if (!theme) throw new Error("AppThemeProvider is required.");

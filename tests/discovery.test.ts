@@ -294,6 +294,24 @@ test("member catalog card fields survive decoding and stay out of public summari
   assert.equal(place.travel_minutes, 25);
   assert.deepEqual(place.accessibility, ["Boat"]);
   assert.match(publicPhotos(place)[0].source, /^\/api\/previews\//);
+  const [empty, galleryOnly, failed] = memberPlacesSchema.parse({
+    data: [
+      { ...place, preview_id: undefined, place_media: [] },
+      {
+        ...place,
+        preview_id: undefined,
+        place_media: [{ ...photo, kind: "gallery" }],
+      },
+      {
+        ...place,
+        preview_id: undefined,
+        place_media: [{ ...photo, media: null }],
+      },
+    ],
+  }).data;
+  for (const missingCover of [empty, galleryOnly, failed]) {
+    assert.deepEqual(publicPhotos(missingCover), []);
+  }
   const anonymous = publicPlaceSchema.parse(place);
   assert.equal(anonymous.title, "Explorer+ destination");
   assert.equal(anonymous.travel_minutes, null);

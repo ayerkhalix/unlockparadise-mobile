@@ -37,6 +37,7 @@ import { sheetStops } from "@/components/sheet-geometry";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { PhotoShade } from "@/components/photo-shade";
+import { Icon } from "@/components/icon";
 import {
   brand,
   guideSurface,
@@ -204,12 +205,14 @@ export function DestinationExperience({
     true,
     accountMedia && !locked,
     width * 1.5,
+    fullscreen ? galleryIndex : visiblePhoto,
   );
   usePublicGalleryPreload(
     photos,
     previewImageWidth,
-    canOpenGallery && !accountMedia,
+    focused && paintedHero && canOpenGallery && !accountMedia,
     true,
+    fullscreen ? galleryIndex : visiblePhoto,
   );
   const showingGallery = canOpenGallery && fullscreen;
   useEffect(() => {
@@ -404,9 +407,9 @@ export function DestinationExperience({
               horizontal
               pagingEnabled
               directionalLockEnabled
-              initialNumToRender={2}
+              initialNumToRender={1}
               maxToRenderPerBatch={2}
-              windowSize={5}
+              windowSize={3}
               removeClippedSubviews={false}
               initialScrollIndex={visiblePhoto || undefined}
               getItemLayout={(_, index) => ({
@@ -430,39 +433,42 @@ export function DestinationExperience({
                   }
                   style={{ width, height: heroHeight }}
                 >
-                  <Photo
-                    {...item}
-                    fromNonPremiumGuide={fromNonPremiumGuide}
-                    label={item.alt || title}
-                    width={previewImageWidth}
-                    aspectRatio={width / Math.max(1, heroHeight)}
-                    fullDetail
-                    priority={index === visiblePhoto ? "high" : "normal"}
-                    placeholder="hero"
-                    onDisplay={
-                      index === visiblePhoto && !paintedHero
-                        ? () => setPaintedHero(true)
-                        : undefined
-                    }
-                    preparing={prepared.pending}
-                    preparedLocation={
-                      prepared.locations?.[galleryPhotoId(item.source) ?? ""]
-                    }
-                  />
+                  {Math.abs(index - visiblePhoto) <= 1 && (
+                    <Photo
+                      {...item}
+                      fromNonPremiumGuide={fromNonPremiumGuide}
+                      label={item.alt || title}
+                      width={previewImageWidth}
+                      aspectRatio={width / Math.max(1, heroHeight)}
+                      fullDetail
+                      priority={index === visiblePhoto ? "high" : "normal"}
+                      placeholder="hero"
+                      onDisplay={
+                        index === visiblePhoto && !paintedHero
+                          ? () => setPaintedHero(true)
+                          : undefined
+                      }
+                      preparing={prepared.pending}
+                      preparedLocation={
+                        prepared.locations?.[galleryPhotoId(item.source) ?? ""]
+                      }
+                    />
+                  )}
                 </Pressable>
               )}
             />
           ) : (
-            <Text
+            <View
+              accessible
+              accessibilityLabel="No cover photo"
               style={{
-                ...typography.body,
-                color: "#ffffff",
-                padding: spacing.page,
-                paddingTop: height * 0.25,
+                flex: 1,
+                alignItems: "center",
+                justifyContent: "center",
               }}
             >
-              Photo unavailable
-            </Text>
+              <Icon name="photos" color={brand.photoPanel} size={40} />
+            </View>
           )}
           <PhotoShade />
           {heroActions}
@@ -588,16 +594,8 @@ export function DestinationExperience({
           </View>
         )}
       </View>
-      {canOpenGallery && focused && (paintedHero || showingGallery) && (
-        <View
-          style={[StyleSheet.absoluteFill, { opacity: showingGallery ? 1 : 0 }]}
-          pointerEvents={showingGallery ? "auto" : "none"}
-          accessibilityViewIsModal={showingGallery}
-          accessibilityElementsHidden={!showingGallery}
-          importantForAccessibility={
-            showingGallery ? "auto" : "no-hide-descendants"
-          }
-        >
+      {focused && showingGallery && (
+        <View style={StyleSheet.absoluteFill} accessibilityViewIsModal>
           <GalleryViewer
             key={id + (accountMedia ? "-account" : "-public")}
             photos={photos}

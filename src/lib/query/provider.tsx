@@ -3,6 +3,7 @@ import {
   createContext,
   use,
   useEffect,
+  useMemo,
   useState,
   useSyncExternalStore,
   type PropsWithChildren,
@@ -17,6 +18,7 @@ import {
 } from "@tanstack/react-query";
 import * as Network from "expo-network";
 import { fetch } from "expo/fetch";
+import { Image } from "expo-image";
 import { createApiClient, ApiError } from "@/lib/api/client";
 import { config } from "@/lib/api/config";
 import {
@@ -45,6 +47,7 @@ export const api = createApiClient({
 type Identity = {
   id: string;
   email?: string;
+  registeredAt?: string;
   emailOnly: boolean;
   cultureTitle?: CultureTitle;
 };
@@ -111,31 +114,54 @@ function useAccountState(identity: Identity | null, restoring: boolean) {
   const setupComplete =
     profile && (profile.data.terms_accepted_at || identity?.emailOnly);
   const verifiedOwner = setupComplete ? owner : undefined;
-  return {
-    identity,
-    restoring,
-    profile,
-    verifiedAt: query.dataUpdatedAt,
-    verifiedOwner,
-    premium: Boolean(verifiedOwner && profile?.access.premium),
-    clearPremiumCache: Boolean(
-      denied || (query.isSuccess && confirmed && !confirmed.access.premium),
-    ),
-    denied,
-    checking: query.isFetching,
-    reconnecting: Boolean(
-      owner &&
-      (query.isPaused ||
-        !online ||
-        (query.isError && isTemporaryReadFailure(query.error))),
-    ),
-    retry: query.refetch,
-  };
+  // Background validation should not repaint every map, card and gallery.
+  const checking = Boolean(owner && !profile && query.isFetching);
+  const reconnecting = Boolean(
+    owner &&
+    !profile &&
+    (query.isPaused ||
+      !online ||
+      (query.isError && isTemporaryReadFailure(query.error))),
+  );
+  const clearPremiumCache = Boolean(
+    denied || (query.isSuccess && confirmed && !confirmed.access.premium),
+  );
+  const retry = query.refetch;
+  const account = useMemo(
+    () => ({
+      identity,
+      restoring,
+      profile,
+      verifiedOwner,
+      premium: Boolean(verifiedOwner && profile?.access.premium),
+      clearPremiumCache,
+      denied,
+      checking,
+      reconnecting,
+      retry,
+    }),
+    [
+      identity,
+      restoring,
+      profile,
+      verifiedOwner,
+      clearPremiumCache,
+      denied,
+      checking,
+      reconnecting,
+      retry,
+    ],
+  );
+  return { account, verifiedAt: query.dataUpdatedAt };
 }
 
-const AccountContext = createContext<ReturnType<typeof useAccountState> | null>(
-  null,
-);
+const VerificationTime = createContext(0);
+export function useVerificationTime() {
+  return use(VerificationTime);
+}
+const AccountContext = createContext<
+  ReturnType<typeof useAccountState>["account"] | null
+>(null);
 
 export function useAccount() {
   const state = use(AccountContext);
@@ -153,8 +179,16 @@ function AccountProvider({
   restoring: boolean;
   client: QueryClient;
 }>) {
-  const account = useAccountState(identity, restoring);
+  const { account, verifiedAt } = useAccountState(identity, restoring);
   const owner = identity?.id;
+  useEffect(() => {
+    // Private images only live in memory. Drop decoded images as soon as
+    // the account changes or a verified membership ends.
+    if (!owner || !account.verifiedOwner) return;
+    return () => {
+      if (Platform.OS !== "web") void Image.clearMemoryCache().catch(() => {});
+    };
+  }, [account.premium, account.verifiedOwner, owner]);
   useEffect(() => {
     if (!owner || !account.clearPremiumCache) return;
     const scope = {
@@ -174,7 +208,11 @@ function AccountProvider({
     void client.cancelQueries(scope);
     client.removeQueries(scope);
   }, [account.clearPremiumCache, account.denied, client, owner]);
-  return <AccountContext value={account}>{children}</AccountContext>;
+  return (
+    <AccountContext value={account}>
+      <VerificationTime value={verifiedAt}>{children}</VerificationTime>
+    </AccountContext>
+  );
 }
 
 export function DataProvider({
@@ -203,6 +241,7 @@ export function DataProvider({
     let refreshRunning: boolean | undefined;
     let disposed = false;
     let networkRevision = 0;
+    let offlineTimer: ReturnType<typeof setTimeout> | undefined;
     function syncRefresh() {
       const next =
         AppState.currentState === "active" && onlineManager.isOnline();
@@ -219,26 +258,31 @@ export function DataProvider({
 
     function setOnline(state: Network.NetworkState) {
       if (disposed) return;
-      applyOnline(
-        state.isConnected !== false && state.isInternetReachable !== false,
-      );
-      if (
-        !state.isConnected ||
-        state.isInternetReachable !== false ||
-        AppState.currentState !== "active"
-      )
-        return;
-
-      // Network validation can lag behind a Wi-Fi or mobile network switch.
-      // A successful request to the configured backend is stronger evidence.
+      clearTimeout(offlineTimer);
       const revision = networkRevision;
+      if (state.isConnected === false) {
+        // Wait out Wi-Fi to cellular handoffs before pausing active reads.
+        offlineTimer = setTimeout(() => {
+          if (revision === networkRevision) applyOnline(false);
+        }, 1500);
+        return;
+      }
+      if (state.isInternetReachable !== false) {
+        applyOnline(true);
+        return;
+      }
+      if (AppState.currentState !== "active") return;
+      // A connectivity hint can be stale. Keep requests alive until a
+      // foreground health check actually fails on the same connection.
       void fetch(new URL("/api/health/", config.apiBaseUrl).toString(), {
         signal: AbortSignal.timeout(3000),
       })
         .then((response) => {
-          if (response.ok && revision === networkRevision) applyOnline(true);
+          if (revision === networkRevision) applyOnline(response.ok);
         })
-        .catch(() => {});
+        .catch(() => {
+          if (revision === networkRevision) applyOnline(false);
+        });
     }
     function readNetwork() {
       const revision = ++networkRevision;
@@ -274,6 +318,7 @@ export function DataProvider({
           ? {
               id: current,
               email: user?.email,
+              registeredAt: user?.created_at,
               cultureTitle: readCultureTitle(user?.user_metadata.culture_title),
               emailOnly:
                 user?.app_metadata.provider === "email" &&
@@ -289,6 +334,7 @@ export function DataProvider({
       disposed = true;
       app.remove();
       network.remove();
+      clearTimeout(offlineTimer);
       clearInterval(recovery);
       auth?.data.subscription.unsubscribe();
       supabase?.auth.stopAutoRefresh();

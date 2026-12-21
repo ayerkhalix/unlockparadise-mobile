@@ -1,60 +1,39 @@
 import { useContext, useEffect, useRef, useState } from "react";
-import { AppState, Switch, Text, View } from "react-native";
+import { AppState, Text } from "react-native";
 import { Action } from "@/components/action";
 import { BrandedWindow, WindowDismiss } from "@/components/branded-window";
-import { spacing, useAppTheme } from "@/theme";
+import { AppThemeSurface, spacing, useAppTheme } from "@/theme";
 import {
   canOfferNotificationPermission,
   finishNotificationSetup,
 } from "./device-push";
 
-function PermissionChoices({
-  onAllow,
-}: {
-  onAllow: (offers: boolean) => void;
-}) {
+function PermissionChoices({ onAllow }: { onAllow: () => void }) {
   const { colors, typography } = useAppTheme();
-  const [offers, setOffers] = useState(true);
   const dismiss = useContext(WindowDismiss);
   return (
     <>
-      <Text style={{ ...typography.body, color: colors.muted }}>
-        Get trip reminders and choose whether to receive occasional Palawan
-        offers.
-      </Text>
-      <View
+      <Text
         style={{
-          flexDirection: "row",
-          gap: spacing.md,
-          alignItems: "center",
-          paddingVertical: spacing.sm,
+          ...typography.body,
+          color: colors.muted,
+          paddingHorizontal: spacing.xs,
+          marginTop: spacing.xs,
+          marginBottom: spacing.page,
         }}
       >
-        <View style={{ flex: 1 }}>
-          <Text style={{ ...typography.labelStrong, color: colors.text }}>
-            Palawan offers
-          </Text>
-          <Text style={{ ...typography.caption, color: colors.muted }}>
-            Up to three a week
-          </Text>
-        </View>
-        <Switch
-          accessibilityLabel="Palawan offers"
-          value={offers}
-          onValueChange={setOffers}
-          trackColor={{ false: colors.line, true: colors.accent }}
-        />
-      </View>
+        Be notified on hidden gem discoveries and planned itineraries.
+      </Text>
       <Action
-        label={offers ? "Allow alerts and offers" : "Allow alerts"}
+        label="Enable notifications"
         nativeTouch
         onPress={() => {
-          onAllow(offers);
+          onAllow();
           dismiss();
         }}
       />
       <Action
-        label="Not now"
+        label="Maybe later"
         variant="quiet"
         nativeTouch
         onPress={() => dismiss()}
@@ -72,7 +51,7 @@ export function NotificationPermissionPrompt({
 }) {
   const [shown, setShown] = useState(false);
   const decided = useRef(false);
-  const chosenOffers = useRef<boolean>(undefined);
+  const enable = useRef(false);
   useEffect(() => {
     if (!ready || decided.current) return;
     let active = true;
@@ -99,27 +78,25 @@ export function NotificationPermissionPrompt({
     };
   }, [ready]);
 
-  function decide(offers?: boolean) {
+  function decide() {
     if (decided.current) return;
     decided.current = true;
     setShown(false);
-    void finishNotificationSetup(offers)
+    void finishNotificationSetup(enable.current ? true : undefined)
       .then(onComplete)
       .catch(() => {});
   }
 
   if (!ready || !shown) return null;
   return (
-    <BrandedWindow
-      title="Get notifications"
-      icon="bell"
-      onClose={() => decide(chosenOffers.current)}
-    >
-      <PermissionChoices
-        onAllow={(offers) => {
-          chosenOffers.current = offers;
-        }}
-      />
-    </BrandedWindow>
+    <AppThemeSurface scheme="light">
+      <BrandedWindow title="Stay in the loop" icon="bell" onClose={decide}>
+        <PermissionChoices
+          onAllow={() => {
+            enable.current = true;
+          }}
+        />
+      </BrandedWindow>
+    </AppThemeSurface>
   );
 }

@@ -1,4 +1,5 @@
 import { z } from "zod";
+import { ApiError, type createApiClient } from "./client";
 
 const coordinate = z.number().finite();
 const media = z.object({
@@ -55,19 +56,69 @@ function restrictPremiumSummary(place: PlaceSummary): PlaceSummary {
   };
 }
 
-export const publicPlaceSchema = summarySchema.transform((place) =>
-  place.vip_content ? restrictPremiumSummary(place) : place,
-);
+function toPublicPlace(place: PlaceSummary): PlaceSummary {
+  return place.vip_content ? restrictPremiumSummary(place) : place;
+}
+
+export const publicPlaceSchema = summarySchema.transform(toPublicPlace);
 export const placesSchema = z.object({ data: z.array(publicPlaceSchema) });
 
-// The verified catalog supplies the title. The preview endpoint checks whether
-// an opaque cover is available for this place.
+const publicPlacePreviewSchema = z.object({
+  // A locked response omits vip_content. Only explicit public records are free.
+  data: summarySchema
+    .extend({ vip_content: z.boolean().default(true) })
+    .transform(toPublicPlace),
+});
+
+export async function readPublicPlaceSummary(
+  api: Pick<
+    ReturnType<typeof createApiClient>,
+    "get" | "getPublicPlacePreview"
+  >,
+  identifier: string,
+  signal?: AbortSignal,
+): Promise<PlaceSummary> {
+  const { data: preview } = await api.getPublicPlacePreview(
+    identifier,
+    publicPlacePreviewSchema,
+    signal,
+  );
+  if (
+    z.uuid().safeParse(identifier).success &&
+    preview.id.toLowerCase() !== identifier.toLowerCase()
+  )
+    throw new ApiError(404, "Destination not found.");
+  if (preview.vip_content) return preview;
+
+  // The anonymous detail route provides the title and ID. Browse owns the photo
+  // and discovery metadata, so match the exact ID even when titles are shared.
+  const limit = 100;
+  for (let offset = 0; offset <= 10000; offset += limit) {
+    const { data } = await api.get(
+      placesPath("", "", preview.title, offset, undefined, limit),
+      placesSchema,
+      { signal },
+    );
+    const match = data.find(({ id }) => id === preview.id);
+    if (match) return match;
+    if (data.length < limit) break;
+  }
+  return preview;
+}
+
+// A premium listing with no linked cover cannot serve an opaque preview.
 const memberPlaceSummarySchema = summarySchema.transform((place) =>
   place.vip_content
     ? {
         ...place,
         slug: place.id,
-        preview_id: place.id,
+        preview_id:
+          place.preview_id === place.id ||
+          place.place_media.some(
+            ({ kind, media }) => kind === "cover" && media?.status === "ready",
+          )
+            ? place.id
+            : undefined,
       }
     : place,
 );

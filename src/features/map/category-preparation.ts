@@ -1,4 +1,4 @@
-import { Image } from "expo-image";
+import { preparePublicPhoto } from "@/lib/media/warm-photos";
 import { PixelRatio } from "react-native";
 import { config } from "@/lib/api/config";
 import {
@@ -13,22 +13,6 @@ import {
   orderedCategories,
   type Categories,
 } from "./category-grid";
-
-const pending = new Map<string, Promise<unknown>>();
-
-async function preparePhoto(url: string, active: () => boolean) {
-  const existing = pending.get(url);
-  if (existing) return existing;
-  const download = async () => {
-    if (await Image.getCachePathAsync(url).catch(() => null)) return;
-    if (active()) await Image.prefetch(url, { cachePolicy: "disk" });
-  };
-  const task = download()
-    .catch(() => {})
-    .finally(() => pending.delete(url));
-  pending.set(url, task);
-  return task;
-}
 
 export async function prepareCategoryPhotos(
   categories: Categories,
@@ -76,7 +60,9 @@ export async function prepareCategoryPhotos(
   const queue = [...urls];
   for (let index = 0; index < queue.length && active(); index += 2) {
     await Promise.all(
-      queue.slice(index, index + 2).map((url) => preparePhoto(url, active)),
+      queue
+        .slice(index, index + 2)
+        .map((url) => preparePublicPhoto(url, active)),
     );
   }
 }

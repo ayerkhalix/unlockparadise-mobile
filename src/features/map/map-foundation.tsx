@@ -60,6 +60,8 @@ import {
   orderedCategories,
 } from "./category-grid";
 import { prepareCategoryPhotos } from "./category-preparation";
+import { preparePlaceCovers } from "@/lib/media/warm-photos";
+import { prepareMemberCovers } from "@/features/places/gallery-media";
 import { MapCanvas } from "./map-canvas";
 import { mapAttributionClearance, type MapProblem } from "./map-canvas.types";
 
@@ -176,9 +178,15 @@ export function MapFoundation() {
       const first = orderedCategories(categories, true)[0];
       const count = first ? availability?.[first.slug] : undefined;
       if (first && count && count <= 100) {
-        void client.prefetchQuery(
-          travelTimePlacesOptions(area, first.slug, count, owner),
-        );
+        const cardWidth = Math.min(width, 600) - 2 * spacing.page;
+        void client
+          .fetchQuery(travelTimePlacesOptions(area, first.slug, count, owner))
+          .then((places) =>
+            owner
+              ? prepareMemberCovers(client, owner, places, cardWidth, active)
+              : preparePlaceCovers(places, cardWidth, active),
+          )
+          .catch(() => {});
       }
       await prepareCategoryPhotos(
         categories,

@@ -9,9 +9,12 @@ The current checkpoint is an internal preview. Public distribution requires the 
 | development           | Mapbox, device debugging, and Metro             | Internal development client                                       |
 | development-simulator | iOS layout and interaction checks               | Development client for an iOS simulator                           |
 | preview               | Installed staging journeys, splash, and startup | Internal build with embedded JavaScript. Android produces an APK. |
+| testflight            | Internal iPhone testing against staging         | iOS store-signed build with the TestFlight update channel         |
 | production            | Store validation with the production services   | Store build. Android produces an app bundle.                      |
 
 Link the owner's existing EAS project before requesting a cloud build. Configure the selected EAS environment with the four public values in [.env.example](../.env.example). Development clients and preview builds use the verified staging origin. Set the production HTTPS origin explicitly for the store profile. The build hook checks that the public Supabase and Mapbox credentials have the expected type. Verify the actual services separately before submitting. [Expo build profiles](https://docs.expo.dev/build/eas-json/) · [Expo build environment variables](https://docs.expo.dev/eas/environment-variables/usage/)
+
+Follow [Windows TestFlight setup](TESTFLIGHT.md) to verify the existing Expo project, prepare Leon’s signing credentials, and distribute the iPhone beta.
 
 Once signing and the chosen environment are configured, use `npx eas-cli@latest build --profile preview --platform android` or the corresponding iOS command. An internal iOS build needs provisioned test devices. The development-simulator profile targets simulator runtime. The preview profile is the target for measuring launch and splash with the JavaScript bundle embedded. [Expo internal distribution](https://docs.expo.dev/build/internal-distribution/)
 

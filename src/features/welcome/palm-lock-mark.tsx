@@ -20,11 +20,13 @@ export function PalmLockMark({
   progress,
   releaseAt = 0,
   size = 256,
+  tintColor,
   onPainted,
 }: {
   progress: SharedValue<number>;
   releaseAt?: number;
   size?: number;
+  tintColor?: string;
   onPainted?: () => void;
 }) {
   const [bodyPainted, setBodyPainted] = useState(false);
@@ -58,6 +60,7 @@ export function PalmLockMark({
           source={shackle}
           style={StyleSheet.absoluteFill}
           contentFit="contain"
+          tintColor={tintColor}
           cachePolicy="memory"
           accessible={false}
         />
@@ -68,6 +71,7 @@ export function PalmLockMark({
         source={body}
         style={StyleSheet.absoluteFill}
         contentFit="contain"
+        tintColor={tintColor}
         cachePolicy="memory"
         accessible={false}
       />

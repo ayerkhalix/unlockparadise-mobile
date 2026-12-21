@@ -32,7 +32,7 @@ export function createApiClient({
   const origin = validateApiOrigin(baseUrl);
   async function request<T>(
     url: URL,
-    options: RequestOptions,
+    options: RequestOptions & { publicPlacePreview?: true },
     decode: (response: Response) => Promise<T>,
     redirect: RequestRedirect = "error",
     mutation?: {
@@ -80,7 +80,11 @@ export function createApiClient({
         if (replacement && replacement !== token)
           response = await send(replacement);
       }
-      if (!response.ok && !(redirect === "manual" && response.status === 307)) {
+      if (
+        !response.ok &&
+        !(redirect === "manual" && response.status === 307) &&
+        !(options.publicPlacePreview && response.status === 403)
+      ) {
         const messages: Record<number, string> = {
           401: "Sign in to continue.",
           403: "This feature needs Explorer+.",
@@ -149,6 +153,19 @@ export function createApiClient({
   }
 
   return {
+    async getPublicPlacePreview<T>(
+      identifier: string,
+      decoder: Decoder<T>,
+      signal?: AbortSignal,
+    ): Promise<T> {
+      if (!/^[a-zA-Z0-9-]{1,120}$/.test(identifier))
+        throw new Error("Invalid destination identifier.");
+      return request(
+        apiUrl(`/api/v1/places/${identifier}/`),
+        { signal, publicPlacePreview: true },
+        json(decoder),
+      );
+    },
     async get<T>(
       path: string,
       decoder: Decoder<T>,

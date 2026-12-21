@@ -129,5 +129,10 @@ export function PushIntegration({ promptReady }: { promptReady: boolean }) {
     verifiedOwner,
   ]);
 
-  return <NotificationPermissionPrompt ready={promptReady} onComplete={sync} />;
+  return (
+    <NotificationPermissionPrompt
+      ready={promptReady && !!verifiedOwner}
+      onComplete={sync}
+    />
+  );
 }

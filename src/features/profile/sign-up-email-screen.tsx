@@ -5,7 +5,7 @@ import {
   type ComponentRef,
   type Ref,
 } from "react";
-import { router, useLocalSearchParams } from "expo-router";
+import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import {
   Keyboard,
   Pressable,
@@ -20,8 +20,14 @@ import { EditorialTitle } from "@/components/editorial-title";
 import { Icon } from "@/components/icon";
 import { RoundAction } from "@/components/round-action";
 import { ApiError } from "@/lib/api/client";
+import { config } from "@/lib/api/config";
 import { nativeGoogleEnabled } from "@/lib/auth/actions";
-import { api } from "@/lib/query/provider";
+import {
+  authStorage,
+  setSessionPersistence,
+  supabase,
+} from "@/lib/auth/supabase";
+import { api, useAccount } from "@/lib/query/provider";
 import { palette, radius, spacing, useAppTheme } from "@/theme";
 import { PhotoAccountForm } from "./photo-account-form";
 import { SignInProviders } from "./sign-in-providers";
@@ -43,6 +49,21 @@ const registration = z
     path: ["confirm_password"],
   });
 const acknowledgement = z.object({ message: z.string().min(1) });
+const pendingSignupKey = "upd.signup.pending";
+const pendingSignup = z.object({
+  email: z.email().max(254),
+  plan: z.string().optional(),
+  sentAt: z.number(),
+});
+const resendDelay = 60_000;
+const resumeWindow = 24 * 60 * 60 * 1000;
+
+function codeFailure(status?: number, code?: string) {
+  if (status === 429) return "Too many attempts. Wait a moment and try again.";
+  if (code === "otp_expired" || status === 400 || status === 403)
+    return "That code is incorrect or has expired. Check it or request a new one.";
+  return "We couldn’t verify the code. Check your connection and try again.";
+}
 
 function RegistrationField({
   label,
@@ -109,21 +130,86 @@ function RegistrationField({
 
 export function SignUpEmailScreen() {
   const { plan } = useLocalSearchParams<{ plan?: string }>();
+  const navigation = useNavigation();
+  const { identity, restoring } = useAccount();
   const { typography } = useAppTheme();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [confirmation, setConfirmation] = useState("");
   const [terms, setTerms] = useState(false);
   const [policy, setPolicy] = useState<WebsiteDocumentPath>();
-  const [busy, setBusy] = useState(false);
+  const [busy, setBusy] = useState<"create" | "verify" | "resend" | null>(null);
+  const [hydrated, setHydrated] = useState(false);
   const [message, setMessage] = useState("");
-  const [confirmationAddress, setConfirmationAddress] = useState<string>();
+  const [challenge, setChallenge] = useState<z.infer<typeof pendingSignup>>();
+  const [code, setCode] = useState("");
+  const [resendReady, setResendReady] = useState(false);
+  const [notice, setNotice] = useState("");
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const confirmationInput = useRef<ComponentRef<typeof TextInput>>(null);
   const pending = useRef<AbortController | null>(null);
-  useEffect(() => () => pending.current?.abort(), []);
+  useEffect(() => {
+    let active = true;
+    void authStorage
+      .getItem(pendingSignupKey)
+      .then((saved) => {
+        if (!active || !saved) return;
+        const result = pendingSignup.safeParse(JSON.parse(saved));
+        if (
+          result.success &&
+          result.data.sentAt > Date.now() - resumeWindow &&
+          result.data.plan === plan
+        ) {
+          setEmail(result.data.email);
+          setChallenge(result.data);
+        }
+      })
+      .catch(() => {})
+      .finally(() => {
+        if (active) setHydrated(true);
+      });
+    return () => {
+      active = false;
+      pending.current?.abort();
+    };
+  }, [plan]);
+
+  const sentAt = challenge?.sentAt;
+  useEffect(() => {
+    if (sentAt === undefined) return;
+    const timer = setTimeout(
+      () => setResendReady(true),
+      Math.max(0, sentAt + resendDelay - Date.now()),
+    );
+    return () => clearTimeout(timer);
+  }, [sentAt]);
+
+  function recordChallenge(next: z.infer<typeof pendingSignup>) {
+    setResendReady(false);
+    setChallenge(next);
+    void authStorage
+      .setItem(pendingSignupKey, JSON.stringify(next))
+      .catch(() => {});
+  }
+
+  function editEmail() {
+    if (pending.current) return;
+    setChallenge(undefined);
+    setCode("");
+    setMessage("");
+    setNotice("");
+    void authStorage.removeItem(pendingSignupKey).catch(() => {});
+  }
+
+  function finish() {
+    if (!navigation.isFocused()) return;
+    if (plan)
+      router.dismissTo({ pathname: "/membership-checkout", params: { plan } });
+    else router.dismissTo("/");
+  }
 
   function goBack() {
+    if (pending.current) return;
     if (router.canGoBack()) router.back();
     else router.replace("/sign-up");
   }
@@ -134,7 +220,8 @@ export function SignUpEmailScreen() {
   }
 
   async function createAccount() {
-    if (pending.current || confirmationAddress) return;
+    if (pending.current || challenge || !hydrated || restoring || identity)
+      return;
     const form = registration.safeParse({
       email: email.trim(),
       password,
@@ -147,7 +234,7 @@ export function SignUpEmailScreen() {
     }
     const request = new AbortController();
     pending.current = request;
-    setBusy(true);
+    setBusy("create");
     setMessage("");
     Keyboard.dismiss();
     try {
@@ -155,10 +242,18 @@ export function SignUpEmailScreen() {
       if (request.signal.aborted) return;
       setPassword("");
       setConfirmation("");
-      setConfirmationAddress(form.data.email);
+      recordChallenge({ email: form.data.email, plan, sentAt: Date.now() });
     } catch (error) {
       if (request.signal.aborted) return;
       const status = error instanceof ApiError ? error.status : 0;
+      if (status === 422) {
+        setPassword("");
+        setConfirmation("");
+        setMessage(
+          "Choose a stronger, unique password. Your password manager can suggest one.",
+        );
+        return;
+      }
       setMessage(
         status === 429
           ? "Too many attempts. Wait a moment and try again."
@@ -170,7 +265,68 @@ export function SignUpEmailScreen() {
       );
     } finally {
       pending.current = null;
-      if (!request.signal.aborted) setBusy(false);
+      if (!request.signal.aborted) setBusy(null);
+    }
+  }
+
+  async function confirmEmail(action: "verify" | "resend") {
+    if (!challenge || !supabase || pending.current || restoring || identity)
+      return;
+    if (action === "verify" && !/^\d{6,10}$/.test(code)) return;
+    if (action === "resend" && !resendReady) return;
+    const request = new AbortController();
+    pending.current = request;
+    setBusy(action);
+    setMessage("");
+    setNotice("");
+    Keyboard.dismiss();
+    try {
+      if (action === "resend") {
+        const { error } = await supabase.auth.resend({
+          type: "signup",
+          email: challenge.email,
+          options: {
+            emailRedirectTo: new URL("/auth/confirm/", config.apiBaseUrl).href,
+          },
+        });
+        if (request.signal.aborted) return;
+        if (error) {
+          setMessage(
+            error.status === 429 || error.code === "over_email_send_rate_limit"
+              ? "Wait a moment before requesting another code."
+              : "We couldn’t send another code. Try again in a moment.",
+          );
+          return;
+        }
+        setCode("");
+        setNotice("We sent a new code. Use the latest email.");
+        recordChallenge({ ...challenge, sentAt: Date.now() });
+        return;
+      }
+      await setSessionPersistence(true);
+      if (request.signal.aborted) return;
+      const { data, error } = await supabase.auth.verifyOtp({
+        email: challenge.email,
+        token: code,
+        type: "email",
+      });
+      if (error || !data.session) {
+        if (!request.signal.aborted)
+          setMessage(codeFailure(error?.status, error?.code));
+        return;
+      }
+      void authStorage.removeItem(pendingSignupKey).catch(() => {});
+      if (!request.signal.aborted) finish();
+    } catch {
+      if (!request.signal.aborted)
+        setMessage(
+          action === "verify"
+            ? codeFailure()
+            : "We couldn’t send another code. Try again in a moment.",
+        );
+    } finally {
+      pending.current = null;
+      if (!request.signal.aborted) setBusy(null);
     }
   }
 
@@ -181,28 +337,71 @@ export function SignUpEmailScreen() {
         accessibilityRole="header"
         color={colors.text}
       >
-        {confirmationAddress
-          ? "Check your email"
+        {challenge
+          ? "Verify your email"
           : plan
             ? "Create your Explorer+ account"
             : "Create your Explorer account"}
       </EditorialTitle>
-      {confirmationAddress ? (
+      {identity ? (
+        <Action label="Continue" tone="photo" onPress={finish} />
+      ) : challenge ? (
         <>
-          <Text
-            selectable
-            accessibilityLiveRegion="polite"
-            style={{ ...typography.body, color: colors.muted }}
-          >
-            Open the confirmation link for{" "}
-            <Text style={{ ...typography.label, color: colors.text }}>
-              {confirmationAddress}
+          <Text selectable style={{ ...typography.body, color: colors.muted }}>
+            Enter the code sent to{" "}
+            <Text style={{ ...typography.bodyStrong, color: colors.text }}>
+              {challenge.email}
             </Text>
-            . Then come back and sign in.
+            .
           </Text>
+          <RegistrationField
+            label="Verification code"
+            value={code}
+            onChangeText={(value) => {
+              setCode(value.replace(/\D/g, "").slice(0, 10));
+              setMessage("");
+            }}
+            autoComplete="one-time-code"
+            keyboardType="number-pad"
+            returnKeyType="done"
+            editable={!busy}
+            onSubmitEditing={() => void confirmEmail("verify")}
+          />
+          {!!notice && (
+            <Text
+              accessibilityLiveRegion="polite"
+              style={{ ...typography.body, color: colors.muted }}
+            >
+              {notice}
+            </Text>
+          )}
+          <Action
+            label="Verify email"
+            tone="photo"
+            disabled={restoring || code.length < 6 || busy === "resend"}
+            busy={busy === "verify"}
+            onPress={() => void confirmEmail("verify")}
+          />
+          <Action
+            label="Resend code"
+            variant="quiet"
+            tone="photo"
+            disabled={restoring || !resendReady || busy === "verify"}
+            busy={busy === "resend"}
+            onPress={() => void confirmEmail("resend")}
+          />
+          <Action
+            label="Change email"
+            variant="quiet"
+            tone="photo"
+            disabled={!!busy}
+            onPress={editEmail}
+          />
           <Action
             label="Go to sign in"
+            variant="quiet"
             tone="photo"
+            disabled={!!busy}
             onPress={() =>
               router.dismissTo({ pathname: "/sign-in-email", params: { plan } })
             }
@@ -236,7 +435,7 @@ export function SignUpEmailScreen() {
             maxLength={200}
             editable={!busy}
             secret
-            hint="Use at least 12 characters."
+            hint="Use at least 12 characters and choose a unique password."
             onSubmitEditing={() => confirmationInput.current?.focus()}
           />
           <RegistrationField
@@ -260,8 +459,8 @@ export function SignUpEmailScreen() {
             <Pressable
               accessibilityRole="checkbox"
               accessibilityLabel="I agree to the Terms of Service and Privacy Policy"
-              accessibilityState={{ checked: terms, disabled: busy }}
-              disabled={busy}
+              accessibilityState={{ checked: terms, disabled: !!busy }}
+              disabled={!!busy}
               onPress={() => setTerms((current) => !current)}
               style={{ minWidth: 44, minHeight: 48, justifyContent: "center" }}
             >
@@ -333,26 +532,18 @@ export function SignUpEmailScreen() {
               </Pressable>
             </View>
           </View>
-          {!!message && (
-            <Text
-              accessibilityRole="alert"
-              style={{ ...typography.body, color: colors.danger }}
-            >
-              {message}
-            </Text>
-          )}
           <Action
             label={
               plan ? "Create Explorer+ account" : "Create Explorer account"
             }
-            disabled={!terms}
+            disabled={!terms || !hydrated || restoring}
             tone="photo"
-            busy={busy}
+            busy={busy === "create"}
             onPress={() => void createAccount()}
           />
           <SignInProviders
             overPhoto
-            disabled={busy || !terms}
+            disabled={!!busy || !terms || !hydrated || restoring}
             onGoogle={
               nativeGoogleEnabled
                 ? () =>
@@ -364,6 +555,14 @@ export function SignUpEmailScreen() {
             }
           />
         </>
+      )}
+      {!!message && (
+        <Text
+          accessibilityRole="alert"
+          style={{ ...typography.body, color: colors.danger }}
+        >
+          {message}
+        </Text>
       )}
       {policy && (
         <WebsiteDocumentModal

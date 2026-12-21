@@ -1,6 +1,5 @@
 import Animated from "react-native-reanimated";
 import { useAccount } from "@/lib/query/provider";
-import { EditorialTitle } from "@/components/editorial-title";
 import { useTabHeader } from "@/components/tab-header";
 import { SkeletonPlaceholder } from "@/components/skeleton-placeholder";
 import { AccountPanel } from "./account-panel";
@@ -28,14 +27,7 @@ export function ProfileFoundation() {
       {restoring || (identity && checking && !reconnecting) ? (
         <SkeletonPlaceholder layout="profile" label="Loading your profile" />
       ) : (
-        identity && (
-          <>
-            <EditorialTitle size="display" accessibilityRole="header">
-              Your Palawan story
-            </EditorialTitle>
-            <AccountPanel key={identity.id} />
-          </>
-        )
+        identity && <AccountPanel key={identity.id} />
       )}
     </Animated.ScrollView>
   );

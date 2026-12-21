@@ -21,7 +21,7 @@ export function TripAccess({ inLibrary = false }: { inLibrary?: boolean }) {
   if (account.reconnecting && !account.verifiedOwner)
     return (
       <StatusPanel
-        title="Reconnecting to your account…"
+        title="Itineraries unavailable"
         message="Reconnect to open your itineraries."
         onRetry={() => void account.retry()}
       />
@@ -30,7 +30,9 @@ export function TripAccess({ inLibrary = false }: { inLibrary?: boolean }) {
     account.restoring ||
     (account.identity && !account.verifiedOwner && account.checking)
   )
-    return <StatusPanel title="Checking account" loading />;
+    return (
+      <StatusPanel title="Loading itineraries" loading skeleton="itineraries" />
+    );
   if (account.identity && !account.verifiedOwner)
     return (
       <View>

@@ -4,6 +4,15 @@ import { existsSync } from "node:fs";
 export default ({ config }: ConfigContext): ExpoConfig => {
   const projectId =
     process.env.EXPO_PUBLIC_EAS_PROJECT_ID || config.extra?.eas?.projectId;
+  const testflightUpdates =
+    process.env.UNLOCK_PARADISE_TESTFLIGHT_UPDATES === "1";
+  if (
+    testflightUpdates &&
+    (!projectId || projectId !== config.extra?.eas?.projectId)
+  )
+    throw new Error(
+      "TestFlight requires the existing Unlock Paradise Expo project.",
+    );
   const site = new URL(
     process.env.EXPO_PUBLIC_API_BASE_URL ||
       "https://unlockparadise-staging.vercel.app",
@@ -25,10 +34,28 @@ export default ({ config }: ConfigContext): ExpoConfig => {
     ...config,
     name: config.name ?? "Unlock Paradise",
     slug: config.slug ?? "unlock-paradise-mobile",
+    ...(testflightUpdates
+      ? {
+          updates: {
+            ...config.updates,
+            enabled: true,
+            url: `https://u.expo.dev/${projectId}`,
+          },
+          runtimeVersion: { policy: "fingerprint" },
+        }
+      : { updates: { ...config.updates, enabled: false } }),
     ios: {
       ...config.ios,
+      ...(testflightUpdates
+        ? {
+            entitlements: {
+              ...config.ios?.entitlements,
+              "aps-environment": "production",
+            },
+          }
+        : {}),
       // Xcode Personal Team builds can still run without this capability.
-      ...(linkHost && appleTeamId
+      ...(linkHost && (testflightUpdates || appleTeamId)
         ? {
             associatedDomains: [
               ...new Set([

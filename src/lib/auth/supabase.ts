@@ -72,8 +72,16 @@ export const supabase =
       })
     : null;
 
+const readSession = async () => supabase?.auth.getSession();
+let inFlightRead: ReturnType<typeof readSession> | undefined;
+
 export async function getAccessToken(owner?: string) {
-  const result = await supabase?.auth.getSession();
+  // Cards mounted in one render share one SecureStore read. Do not hold a
+  // token beyond the pending SDK call or across an account transition.
+  const pending = (inFlightRead ??= readSession());
+  const result = await pending.finally(() => {
+    if (pending === inFlightRead) inFlightRead = undefined;
+  });
   if (isAuthRetryableFetchError(result?.error))
     throw new ApiError(503, "Reconnecting to your account…");
   const session = result?.data.session;
@@ -117,4 +125,5 @@ export async function recoverAccessToken(owner: string, rejected: string) {
 
 export function clearAccessRecovery() {
   recovery = undefined;
+  inFlightRead = undefined;
 }

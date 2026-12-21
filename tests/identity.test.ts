@@ -9,7 +9,37 @@ import {
   stageAuthCallback,
   takeAuthCallback,
 } from "../src/lib/auth/callback";
-import { protectedImageLocation } from "../src/lib/media/protected-image";
+import {
+  isPublicDestinationFile,
+  galleryFreshTime,
+  protectedImageLocation,
+} from "../src/lib/media/protected-image";
+
+test("only verified public destination files may persist across restarts", () => {
+  const origin = "https://project.supabase.co";
+  const file =
+    origin + "/storage/v1/object/public/destination-public/photo.webp";
+  assert.equal(isPublicDestinationFile(file, origin), true);
+  for (const other of [
+    file.replace("project.", "other."),
+    file + "?token=short-lived",
+    file.replace("destination-public", "destination-private"),
+    origin +
+      "/storage/v1/object/sign/destination-private/photo.webp?token=short-lived",
+    origin + "/api/previews/place/",
+    "invalid",
+  ]) {
+    assert.equal(isPublicDestinationFile(other, origin), false);
+  }
+});
+
+test("an open carousel refreshes private links before the 60-second deadline", () => {
+  assert.equal(galleryFreshTime(undefined, 1_000_000), 20_000);
+  assert.equal(galleryFreshTime(1000, 2500), 43_500);
+  assert.equal(galleryFreshTime(1000, 45_999), 1);
+  assert.equal(galleryFreshTime(1000, 46_000), 0);
+  assert.equal(galleryFreshTime(1000, 71_000), 0);
+});
 import { handleSessionCache } from "../src/lib/query/session-cache";
 
 const owner = "2d798c2a-f337-4bbd-8b31-136448200ca7";

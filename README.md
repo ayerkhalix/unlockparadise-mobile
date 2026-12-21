@@ -49,6 +49,7 @@ npx expo start --dev-client --localhost
 `eas.json` includes development, iOS simulator development, preview, and production profiles. Cloud builds require the owner's existing EAS account/project and public environment configuration; none is fabricated or provisioned here. Use `npx eas-cli@latest build --profile development --platform android` after that setup. Apple signing/store registration and production URL association remain external setup steps.
 
 See [release preparation](docs/RELEASE.md) for build environments, device verification, privacy information, and store prerequisites.
+See the [Windows TestFlight setup](docs/TESTFLIGHT.md) for the iOS profile, Leon’s signing steps, and compatible updates.
 
 ## Checks
 

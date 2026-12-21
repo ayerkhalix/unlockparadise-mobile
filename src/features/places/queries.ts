@@ -5,6 +5,7 @@ import {
   useQuery,
 } from "@tanstack/react-query";
 import { Platform } from "react-native";
+import { useCallback } from "react";
 import { api, useAccount } from "@/lib/query/provider";
 import {
   mapCatalogQueryKey,
@@ -26,6 +27,7 @@ import {
   placeDetailSchema,
   accountPlaceDetailSchema,
   publicPlaceSchema,
+  readPublicPlaceSummary,
   type PlaceDetail,
   type PlaceSummary,
   type BrowseOrigin,
@@ -44,9 +46,13 @@ export function rememberPlaceSummary(
   place: PlaceSummary,
   owner?: string,
 ) {
-  client.setQueryData(publicPlaceKey(place.id), publicPlaceSchema.parse(place));
-  if (owner && place.vip_content)
-    client.setQueryData(memberPlaceKey(place.id, owner), place);
+  // Signed-in listings can include member gallery IDs even for free places.
+  if (owner) client.setQueryData(memberPlaceKey(place.id, owner), place);
+  else
+    client.setQueryData(
+      publicPlaceKey(place.id),
+      publicPlaceSchema.parse(place),
+    );
 }
 
 export function mapCatalogRetryInterval(error: unknown) {
@@ -161,31 +167,42 @@ export function useTravelTimePlaces(
   return useQuery({
     ...travelTimePlacesOptions(area, category, expected, owner),
     enabled,
-    select: (places) =>
-      filterDiscoveryPlaces(
-        filters ? applyDiscoveryFilters(places, filters) : places,
-        search,
-      ),
+    select: useCallback(
+      (places: PlaceSummary[]) =>
+        filterDiscoveryPlaces(
+          filters ? applyDiscoveryFilters(places, filters) : places,
+          search,
+        ),
+      [filters, search],
+    ),
   });
 }
 
-export function usePlaceSummary(id: string) {
+export function usePlaceSummary(id: string, fetchIfMissing = true) {
   const { premium, verifiedOwner } = useAccount();
   const owner = premium ? verifiedOwner : undefined;
-  // A browse response owns the summary. A deep link can load a guide directly.
-  const publicSummary = useQuery<PlaceSummary | null>({
-    queryKey: publicPlaceKey(id),
-    queryFn: async () => null,
-    enabled: false,
-    staleTime: Infinity,
-  });
   const memberSummary = useQuery<PlaceSummary | null>({
     queryKey: memberPlaceKey(id, owner),
     queryFn: async () => null,
     enabled: false,
     staleTime: Infinity,
   });
-  return (owner && memberSummary.data) || publicSummary.data;
+  const member = owner ? memberSummary.data : undefined;
+  const publicSummary = useQuery({
+    queryKey: publicPlaceKey(id),
+    queryFn: ({ signal }) => readPublicPlaceSummary(api, id, signal),
+    enabled: Boolean(id) && fetchIfMissing && !member,
+    staleTime: Infinity,
+  });
+  return {
+    data: member || publicSummary.data,
+    memberMedia: Boolean(member),
+    error: publicSummary.error,
+    isError: publicSummary.isError,
+    isFetching: publicSummary.isFetching,
+    isPaused: publicSummary.isPaused,
+    refetch: publicSummary.refetch,
+  };
 }
 
 export function useGuideCatalogEntry(

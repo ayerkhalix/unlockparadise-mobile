@@ -9,8 +9,8 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "supportsTablet": true,
-      "buildNumber": "10",
-      "bundleIdentifier": "ph.unlockparadise.mobile",
+      "buildNumber": "11",
+      "bundleIdentifier": "ph.unlockparadise.ios",
       "infoPlist": {
         "CADisableMinimumFrameDurationOnPhone": true,
         "MGLMapboxMetricsEnabledSettingShownInApp": true
@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "ph.unlockparadise.mobile",
-      "versionCode": 12,
+      "versionCode": 16,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/app-icon-foreground.png",
         "backgroundImage": "./assets/brand/app-icon-background.png",
@@ -49,6 +49,7 @@
       ],
       "expo-secure-store",
       "expo-sqlite",
+      "expo-asset",
       [
         "expo-notifications",
         {
@@ -85,6 +86,11 @@
     "experiments": {
       "typedRoutes": true,
       "reactCompiler": true
+    },
+    "extra": {
+      "eas": {
+        "projectId": "35ec9dc1-fe91-4b03-aed9-3c8c4be3031c"
+      }
     }
   }
 }

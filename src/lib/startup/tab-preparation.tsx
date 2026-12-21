@@ -4,6 +4,7 @@ import { useSafeAreaInsets } from "react-native-safe-area-context";
 import { useQueryClient } from "@tanstack/react-query";
 import { prepareCategoryPhotos } from "@/features/map/category-preparation";
 import { mapCatalogOptions } from "@/features/places/queries";
+import { publishedCategoriesForArea } from "@/lib/api/contracts";
 import { useOnlineTask } from "@/lib/query/online-task";
 import { useAccount } from "@/lib/query/provider";
 import {
@@ -30,7 +31,7 @@ export function TabPreparation({ browsing }: { browsing: boolean }) {
       const catalog = await client.fetchQuery(mapCatalogOptions());
       if (active()) {
         await prepareCategoryPhotos(
-          catalog.categories,
+          publishedCategoriesForArea(catalog),
           { width, fontScale, viewportHeight },
           false,
           active,

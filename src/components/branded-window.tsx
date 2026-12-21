@@ -5,6 +5,8 @@ import {
   StyleSheet,
   View,
   useWindowDimensions,
+  type StyleProp,
+  type ViewStyle,
 } from "react-native";
 import {
   GestureHandlerRootView,
@@ -38,14 +40,21 @@ export function BrandedWindow({
   compact = false,
   children,
   footer,
+  presentation,
 }: {
-  title: string;
+  title?: string;
   icon?: IconName;
   onClose: () => void;
   drawer?: boolean;
   compact?: boolean;
   children: ReactNode;
   footer?: ReactNode;
+  presentation?: {
+    panelStyle: StyleProp<ViewStyle>;
+    background: ReactNode;
+    headerLeading: ReactNode;
+    closeStyle: StyleProp<ViewStyle>;
+  };
 }) {
   const { colors } = useAppTheme();
   const insets = useSafeAreaInsets();
@@ -163,11 +172,18 @@ export function BrandedWindow({
               paddingBottom: insets.bottom + spacing.md,
               paddingRight: insets.right + spacing.md,
             },
+            presentation?.panelStyle,
           ]}
         >
+          {presentation?.background}
           <View
-            style={[styles.header, compact && { marginBottom: spacing.xs }]}
+            style={[
+              styles.header,
+              compact && { marginBottom: spacing.xs },
+              presentation && styles.customHeader,
+            ]}
           >
+            {presentation?.headerLeading}
             {icon && (
               <View
                 style={{
@@ -182,20 +198,23 @@ export function BrandedWindow({
                 <Icon name={icon} color={colors.accent} size={21} />
               </View>
             )}
-            <EditorialTitle
-              size={compact ? "card" : "section"}
-              color={drawer ? palette.dark.text : undefined}
-              accessibilityRole="header"
-              style={{ flex: 1 }}
-            >
-              {title}
-            </EditorialTitle>
+            {title && (
+              <EditorialTitle
+                size={compact ? "card" : "section"}
+                color={drawer ? palette.dark.text : undefined}
+                accessibilityRole="header"
+                style={{ flex: 1 }}
+              >
+                {title}
+              </EditorialTitle>
+            )}
             <RoundAction
               icon="close"
               nativeTouch
               color={drawer ? palette.dark.text : undefined}
               label={drawer ? "Close menu" : "Close dialog"}
               onPress={() => dismiss()}
+              style={presentation?.closeStyle}
             />
           </View>
           <ScrollView
@@ -232,5 +251,10 @@ const styles = StyleSheet.create({
     paddingLeft: spacing.xs,
     gap: spacing.sm,
     marginBottom: spacing.sm,
+  },
+  customHeader: {
+    justifyContent: "space-between",
+    paddingLeft: 0,
+    marginBottom: 0,
   },
 });

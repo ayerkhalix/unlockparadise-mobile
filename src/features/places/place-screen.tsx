@@ -53,7 +53,8 @@ export function PlaceScreen() {
   const insets = useSafeAreaInsets();
   const { identity, restoring, premium, verifiedOwner, checking, retry } =
     useAccount();
-  const summary = usePlaceSummary(id);
+  const summaryQuery = usePlaceSummary(id);
+  const summary = summaryQuery.data;
   const detail = usePlaceDetail(id, Boolean(summary?.vip_content));
   const terminalGuideError =
     detail.error instanceof ApiError &&
@@ -65,12 +66,11 @@ export function PlaceScreen() {
   const locked = Boolean(place?.vip_content && !guide);
   const display = guide?.display?.visible;
   const guidePhotos = guide ? mediaPhotos(guide) : [];
-  const accountGallery = guidePhotos.length > 0;
-  const gallery = accountGallery
-    ? guidePhotos
-    : summary
-      ? publicPhotos(summary)
-      : [];
+  const accountGallery =
+    guidePhotos.length > 0 ||
+    Boolean(summaryQuery.memberMedia && summary && !summary.vip_content);
+  const gallery =
+    guidePhotos.length > 0 ? guidePhotos : summary ? publicPhotos(summary) : [];
   const photos = display?.gallery === false ? gallery.slice(0, 1) : gallery;
   const signInAction = !identity && !restoring && (
     <Action
@@ -81,9 +81,11 @@ export function PlaceScreen() {
   );
   const restricted =
     detail.error instanceof ApiError && detail.error.status === 403;
-  const missing =
-    !id || (detail.error instanceof ApiError && detail.error.status === 404);
-  const unavailable = restricted || missing;
+  const publicMissing =
+    summaryQuery.error instanceof ApiError && summaryQuery.error.status === 404;
+  const guideMissing =
+    detail.error instanceof ApiError && detail.error.status === 404;
+  const unavailable = restricted || guideMissing;
   const areaName = (summary ?? place)?.place_areas
     .map((row) => row.areas.name)
     .join(" · ");
@@ -94,6 +96,11 @@ export function PlaceScreen() {
   const latitude = guide?.place_details?.latitude;
   const longitude = guide?.place_details?.longitude;
   if (!place) {
+    const loading =
+      Boolean(id) &&
+      (restoring || checking || summaryQuery.isFetching || detail.isFetching);
+    const missing = !id || (!loading && (publicMissing || guideMissing));
+    const offline = summaryQuery.isPaused || detail.isPaused;
     return (
       <ScrollView
         contentInsetAdjustmentBehavior="automatic"
@@ -116,30 +123,29 @@ export function PlaceScreen() {
           title={
             missing
               ? "Destination not found"
-              : !identity && !restoring
-                ? "Sign in to view this destination"
-                : unavailable
-                  ? "Destination guide unavailable"
-                  : detail.isError
-                    ? "Destination couldn’t load"
-                    : "Loading destination…"
+              : loading
+                ? "Loading destination…"
+                : offline
+                  ? "Destination unavailable offline"
+                  : "Destination couldn’t load"
           }
           message={
             missing
               ? "This destination link is no longer available."
-              : unavailable
-                ? "This guide may require an account or Explorer+ access."
-                : undefined
+              : undefined
           }
-          loading={restoring || checking || detail.isFetching}
+          loading={loading}
           skeleton="guide"
           onRetry={
-            detail.isError && !unavailable
-              ? () => void detail.refetch()
+            !loading && !missing
+              ? () => {
+                  void summaryQuery.refetch();
+                  if (verifiedOwner && detail.isError && !unavailable)
+                    void detail.refetch();
+                }
               : undefined
           }
         />
-        {!missing && signInAction}
       </ScrollView>
     );
   }
@@ -150,7 +156,7 @@ export function PlaceScreen() {
     <View style={{ gap: spacing.md }}>
       {restoring || (!verifiedOwner && identity && checking) ? (
         <StatusPanel
-          title="Checking account"
+          title="Loading guide"
           loading
           skeleton="details"
           inset={false}
@@ -164,7 +170,7 @@ export function PlaceScreen() {
           onRetry={detail.isFetching ? undefined : () => void detail.refetch()}
         />
       ) : identity && !verifiedOwner ? (
-        <Action label="Check account access" onPress={() => void retry()} />
+        <Action label="Retry" onPress={() => void retry()} />
       ) : (
         <>
           <Text style={supportingStyle}>
@@ -409,7 +415,7 @@ export function PlaceScreen() {
           display?.gallery === false ? null : guide?.display?.gallery
         }
         accountMedia={accountGallery}
-        fromNonPremiumGuide={guide?.vip_content === false}
+        fromNonPremiumGuide={place.vip_content === false}
         locked={locked}
         overview={overview}
         directions={directions}
