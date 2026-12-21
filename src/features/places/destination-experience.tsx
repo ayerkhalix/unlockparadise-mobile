@@ -414,7 +414,7 @@ export function DestinationExperience({
               directionalLockEnabled
               initialNumToRender={1}
               maxToRenderPerBatch={2}
-              windowSize={Platform.OS === "ios" ? 5 : 3}
+              windowSize={5}
               removeClippedSubviews={false}
               initialScrollIndex={visiblePhoto || undefined}
               getItemLayout={(_, index) => ({
@@ -439,7 +439,7 @@ export function DestinationExperience({
                   style={{ width, height: heroHeight }}
                 >
                   {(Math.abs(index - visiblePhoto) <= 1 ||
-                    (Platform.OS === "ios" && index === visiblePhoto + 2)) && (
+                    index === visiblePhoto + 2) && (
                     <Photo
                       {...item}
                       fromNonPremiumGuide={fromNonPremiumGuide}

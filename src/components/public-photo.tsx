@@ -342,11 +342,8 @@ function PhotoFrame({
       focused();
     };
   }, [failure, uri]);
-  const heroPending =
-    placeholder === "hero" &&
-    priority === "high" &&
-    !lastPhoto &&
-    (loading || retrying || (uri && !failed));
+  const pending = !lastPhoto && (loading || retrying || (uri && !failed));
+  const heroPending = placeholder === "hero" && priority === "high" && pending;
   return (
     <View
       style={[
@@ -373,7 +370,7 @@ function PhotoFrame({
           <ParadiseCompass size="medium" color={brand.photoPanel} />
         </View>
       )}
-      {heroPending && fullDetail && frameKey && (
+      {pending && fullDetail && frameKey && (
         <CardPreview key={frameKey} frame={frameKey} fit={fit} x={x} y={y} />
       )}
       {!activeUri && (loading || retrying) ? (

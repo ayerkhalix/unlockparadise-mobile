@@ -7,8 +7,9 @@ import {
   galleryWindow,
 } from "../src/lib/media/photo-queue";
 
-test("the detail preview only uses the exact account and photo while a source card is mounted", () => {
-  const previews = createCardPreviews();
+test("the detail preview bridges unmounted slides for the exact account and photo", () => {
+  let now = 0;
+  const previews = createCardPreviews(() => now);
   const releaseFeed = previews.show("owner:one", "same-cover");
   const releaseMap = previews.show("owner:one", "same-cover");
   assert.equal(previews.key("owner:one"), "same-cover");
@@ -16,9 +17,23 @@ test("the detail preview only uses the exact account and photo while a source ca
   assert.equal(previews.key("owner:two"), undefined);
   assert.equal(previews.key("one"), undefined);
   releaseFeed();
+  now += 35_000;
   assert.equal(previews.key("owner:one"), "same-cover");
   releaseMap();
+  now += 1_000;
+  assert.equal(previews.key("owner:one"), "same-cover");
+  assert.equal(previews.key("other:one"), undefined);
+  now += 29_000;
   assert.equal(previews.key("owner:one"), undefined);
+});
+
+test("recent preview keys are bounded and a new rendition replaces its predecessor", () => {
+  const previews = createCardPreviews();
+  for (let i = 0; i < 17; i++) previews.show(String(i), String(i))();
+  assert.equal(previews.key("0"), undefined);
+  assert.equal(previews.key("1"), "1");
+  previews.show("1", "new")();
+  assert.equal(previews.key("1"), "new");
 });
 
 test("scroll warm-up bounds concurrency, skips abandoned cards, and shares active work", async () => {
