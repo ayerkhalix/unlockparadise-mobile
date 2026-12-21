@@ -1,4 +1,9 @@
-import { useState, type ReactElement, type ReactNode } from "react";
+import {
+  useCallback,
+  useState,
+  type ReactElement,
+  type ReactNode,
+} from "react";
 import {
   Text,
   View,
@@ -23,6 +28,12 @@ import { PlaceCard } from "./place-card";
 import { memberCovers } from "./gallery-media";
 import { rememberPlaceSummary, useTravelTimePlaces } from "./queries";
 import { Action } from "@/components/action";
+
+// Ignore cards that only flash by during a fling.
+const galleryVisibility = {
+  viewAreaCoveragePercentThreshold: 32,
+  minimumViewTime: 120,
+};
 
 export function DestinationFeed({
   area = "",
@@ -53,7 +64,20 @@ export function DestinationFeed({
   const { width, height, fontScale } = useWindowDimensions();
   const { colors, typography } = useAppTheme();
   const focused = useIsFocused();
-  const [activeGallery, setActiveGallery] = useState<string>();
+  const [visibleGalleries, setVisibleGalleries] = useState<string[]>([]);
+  const onVisible = useCallback<
+    NonNullable<FlatListProps<PlaceSummary>["onViewableItemsChanged"]>
+  >(({ viewableItems }) => {
+    const ids = viewableItems
+      .filter(({ item }) => item.place_media.length > 0 || item.preview_id)
+      .slice(0, 2)
+      .map(({ item }) => item.id);
+    setVisibleGalleries((previous) =>
+      previous.length === ids.length && previous.every((id, i) => id === ids[i])
+        ? previous
+        : ids,
+    );
+  }, []);
   const client = useQueryClient();
   const { verifiedOwner, premium } = useAccount();
   const owner = premium ? verifiedOwner : undefined;
@@ -99,6 +123,8 @@ export function DestinationFeed({
     keyboardShouldPersistTaps: "handled",
     keyboardDismissMode: "on-drag",
     initialNumToRender: 3,
+    viewabilityConfig: galleryVisibility,
+    onViewableItemsChanged: onVisible,
     maxToRenderPerBatch: 3,
     windowSize: 5,
     ItemSeparatorComponent: () => (
@@ -140,6 +166,7 @@ export function DestinationFeed({
     ),
     renderItem: ({ item, index }) => {
       const isSaved = saved.has(item.id);
+      const visible = focused && visibleGalleries.includes(item.id);
       return (
         <View style={{ paddingHorizontal: spacing.page }}>
           <PlaceCard
@@ -149,9 +176,11 @@ export function DestinationFeed({
             accountMedia={!!owner}
             coverBatch={owner ? memberCovers(rows, index) : undefined}
             compact={compact}
-            prioritizeCover={index === 0}
-            preloadGallery={focused && activeGallery === item.id}
-            onGalleryIntent={() => setActiveGallery(item.id)}
+            prioritizeCover={index === 0 || visible}
+            preloadGallery={visible}
+            onGalleryIntent={() => {
+              if (!visible) setVisibleGalleries([item.id]);
+            }}
             aspectRatio={cardWidth / photoHeight}
             onPress={() => open(item, false)}
             restricted={item.vip_content && !owner}

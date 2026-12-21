@@ -37,7 +37,6 @@ import { sheetStops } from "@/components/sheet-geometry";
 import { EditorialTitle } from "@/components/editorial-title";
 import { RoundAction } from "@/components/round-action";
 import { PhotoShade } from "@/components/photo-shade";
-import { Icon } from "@/components/icon";
 import {
   brand,
   guideSurface,
@@ -175,10 +174,9 @@ export function DestinationExperience({
   const bottomClearance = actions ? footerHeight : insets.bottom;
   const available = Math.max(0, height - bottomClearance);
   const sheetTop = insets.top + spacing.sm;
-  const preferredPreviewHeight = Math.max(
-    height * 0.3,
-    Math.min(height * 0.35, width * 0.75),
-  );
+  const preferredPreviewHeight = !photos.length
+    ? 0
+    : Math.max(height * 0.3, Math.min(height * 0.35, width * 0.75));
   const compactPreview = preferredPreviewHeight < 270 || fontScale >= 1.4;
   const previewHeight = Math.max(
     preferredPreviewHeight,
@@ -206,11 +204,16 @@ export function DestinationExperience({
     accountMedia && !locked,
     width * 1.5,
     fullscreen ? galleryIndex : visiblePhoto,
+    focused,
   );
   usePublicGalleryPreload(
     photos,
     previewImageWidth,
-    focused && paintedHero && canOpenGallery && !accountMedia,
+    focused &&
+      paintedHero &&
+      canOpenGallery &&
+      !accountMedia &&
+      Platform.OS !== "ios",
     true,
     fullscreen ? galleryIndex : visiblePhoto,
   );
@@ -317,10 +320,12 @@ export function DestinationExperience({
     </View>
   );
   if (locked) {
-    const coverHeight = Math.min(
-      460,
-      height * (fontScale >= 1.3 || height < 640 ? 0.37 : 0.54),
-    );
+    const coverHeight = !photos.length
+      ? sheetTop + 80
+      : Math.min(
+          460,
+          height * (fontScale >= 1.3 || height < 640 ? 0.37 : 0.54),
+        );
     return (
       <View style={{ flex: 1, backgroundColor: surface.paper }}>
         {focused && <StatusBar style="light" />}
@@ -400,7 +405,7 @@ export function DestinationExperience({
         }
       >
         <View style={{ height: heroHeight, backgroundColor: brand.mapWater }}>
-          {photos.length ? (
+          {photos.length > 0 && (
             <FlatList
               key={width}
               data={photos}
@@ -409,7 +414,7 @@ export function DestinationExperience({
               directionalLockEnabled
               initialNumToRender={1}
               maxToRenderPerBatch={2}
-              windowSize={3}
+              windowSize={Platform.OS === "ios" ? 5 : 3}
               removeClippedSubviews={false}
               initialScrollIndex={visiblePhoto || undefined}
               getItemLayout={(_, index) => ({
@@ -433,7 +438,8 @@ export function DestinationExperience({
                   }
                   style={{ width, height: heroHeight }}
                 >
-                  {Math.abs(index - visiblePhoto) <= 1 && (
+                  {(Math.abs(index - visiblePhoto) <= 1 ||
+                    (Platform.OS === "ios" && index === visiblePhoto + 2)) && (
                     <Photo
                       {...item}
                       fromNonPremiumGuide={fromNonPremiumGuide}
@@ -457,18 +463,6 @@ export function DestinationExperience({
                 </Pressable>
               )}
             />
-          ) : (
-            <View
-              accessible
-              accessibilityLabel="No cover photo"
-              style={{
-                flex: 1,
-                alignItems: "center",
-                justifyContent: "center",
-              }}
-            >
-              <Icon name="photos" color={brand.photoPanel} size={40} />
-            </View>
           )}
           <PhotoShade />
           {heroActions}

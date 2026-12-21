@@ -18,7 +18,7 @@
     },
     "android": {
       "package": "ph.unlockparadise.mobile",
-      "versionCode": 16,
+      "versionCode": 17,
       "adaptiveIcon": {
         "foregroundImage": "./assets/brand/app-icon-foreground.png",
         "backgroundImage": "./assets/brand/app-icon-background.png",

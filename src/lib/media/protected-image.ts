@@ -40,6 +40,18 @@ export function isPublicDestinationFile(
   return !!trusted && new URL(trusted).pathname.startsWith(publicBucket);
 }
 
+// A refreshed signature authorizes the same object. Reuse only its decoded
+// in-memory rendition for this account. Never share a key with public files.
+export function signedPhotoCacheKey(
+  uri: string,
+  frameKey: string,
+  supabaseUrl?: string,
+) {
+  const checked = protectedImageLocation(uri, supabaseUrl);
+  if (!checked || !new URL(checked).searchParams.has("token")) return undefined;
+  return `member:${frameKey}:${checked.split("?")[0]}`;
+}
+
 // Signed links last 60 seconds. Count from the start of the request, leaving
 // time for the next slide to queue, download and follow any redirects.
 export function galleryFreshTime(

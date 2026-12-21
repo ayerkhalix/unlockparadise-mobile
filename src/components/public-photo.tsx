@@ -19,6 +19,7 @@ import {
 import {
   isPublicDestinationFile,
   protectedImageLocation,
+  signedPhotoCacheKey,
 } from "@/lib/media/protected-image";
 import { api, useAccount } from "@/lib/query/provider";
 import { focusManager, onlineManager, useQuery } from "@tanstack/react-query";
@@ -246,10 +247,14 @@ function PhotoFrame({
       : (loading || uri || onRetry) && lastPhoto !== uri
         ? lastPhoto
         : undefined;
-  const imageSource = useMemo(
-    () => (activeUri ? { uri: activeUri } : undefined),
-    [activeUri],
-  );
+  const imageSource = useMemo(() => {
+    if (!activeUri) return undefined;
+    const cacheKey =
+      cachePolicy === "memory" && frameKey
+        ? signedPhotoCacheKey(activeUri, frameKey, config.supabaseUrl)
+        : undefined;
+    return { uri: activeUri, cacheKey };
+  }, [activeUri, cachePolicy, frameKey]);
   useEffect(() => {
     if (!failure?.hidden || failure.uri !== uri) return;
     const { count } = failure;
@@ -362,7 +367,11 @@ function PhotoFrame({
           recyclingKey={frameKey ?? undefined}
           priority={priority}
           allowDownscaling={!fullDetail}
-          transition={reduced ? 0 : loadingMotion.contentFade}
+          transition={
+            reduced || priority === "low" || lastPhoto
+              ? 0
+              : loadingMotion.contentFade
+          }
           cachePolicy={cachePolicy}
           onError={() => {
             if (!uri || uri !== activeUri || failed) return;

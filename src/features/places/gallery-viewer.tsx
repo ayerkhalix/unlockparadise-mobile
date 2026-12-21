@@ -77,6 +77,7 @@ export function GalleryViewer({
     protectedMedia && !prepared,
     undefined,
     index,
+    focused,
   );
   const delivery = prepared ?? galleryMedia;
   const loaded = useRef(new Set<string>());
@@ -437,6 +438,7 @@ export function GalleryViewer({
                     width={width * 1.5}
                     fullDetail
                     priority={page === index ? "high" : "normal"}
+                    placeholder={page === index ? "hero" : undefined}
                     preparing={delivery.pending}
                     preparedLocation={
                       delivery.locations?.[galleryPhotoId(source) ?? ""]

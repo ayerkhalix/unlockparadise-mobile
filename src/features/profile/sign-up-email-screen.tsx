@@ -9,6 +9,7 @@ import { router, useLocalSearchParams, useNavigation } from "expo-router";
 import {
   Keyboard,
   Pressable,
+  StyleSheet,
   Text,
   TextInput,
   View,
@@ -22,6 +23,7 @@ import { RoundAction } from "@/components/round-action";
 import { ApiError } from "@/lib/api/client";
 import { config } from "@/lib/api/config";
 import { nativeGoogleEnabled } from "@/lib/auth/actions";
+import { emailCodeDigits, emailCodeLength } from "@/lib/auth/email-code";
 import {
   authStorage,
   setSessionPersistence,
@@ -124,6 +126,97 @@ function RegistrationField({
           {hint}
         </Text>
       )}
+    </View>
+  );
+}
+
+function EmailCodeField({
+  code,
+  onChange,
+  disabled,
+  onSubmit,
+}: {
+  code: string;
+  onChange: (value: string) => void;
+  disabled: boolean;
+  onSubmit: () => void;
+}) {
+  const { typography } = useAppTheme();
+  const input = useRef<ComponentRef<typeof TextInput>>(null);
+  const width = useRef(0);
+  const [focused, setFocused] = useState(false);
+  const [cursor, setCursor] = useState(0);
+  return (
+    <View style={{ gap: spacing.sm }}>
+      <Text style={{ ...typography.label, color: colors.text }}>
+        Verification code
+      </Text>
+      <View style={{ flexDirection: "row", gap: spacing.xs }}>
+        {Array.from({ length: emailCodeLength }, (_, i) => {
+          const active = focused && cursor === i;
+          return (
+            <View
+              key={i}
+              accessible={false}
+              importantForAccessibility="no-hide-descendants"
+              accessibilityElementsHidden
+              style={{
+                flex: 1,
+                minHeight: 50,
+                alignItems: "center",
+                justifyContent: "center",
+                borderRadius: 10,
+                backgroundColor: active ? colors.raised : colors.surface,
+                borderWidth: active ? 2 : 1,
+                borderColor: active ? colors.accent : colors.line,
+              }}
+            >
+              <Text
+                maxFontSizeMultiplier={1.5}
+                style={{ ...typography.section, color: colors.text }}
+              >
+                {code[i]}
+              </Text>
+            </View>
+          );
+        })}
+        {/* A single native target keeps paste, AutoFill and Backspace intact. */}
+        <TextInput
+          ref={input}
+          accessibilityLabel={`Verification code, ${emailCodeLength} digits`}
+          autoComplete="one-time-code"
+          importantForAutofill="yes"
+          autoFocus
+          autoCorrect={false}
+          keyboardType="number-pad"
+          returnKeyType="done"
+          editable={!disabled}
+          caretHidden
+          underlineColorAndroid="transparent"
+          selectionColor="transparent"
+          style={[StyleSheet.absoluteFill, { color: "transparent" }]}
+          value={code}
+          onFocus={() => setFocused(true)}
+          onBlur={() => setFocused(false)}
+          onLayout={(event) => (width.current = event.nativeEvent.layout.width)}
+          onSelectionChange={(event) =>
+            setCursor(event.nativeEvent.selection.start)
+          }
+          onPress={({ nativeEvent }) => {
+            if (!width.current || disabled) return;
+            const index = Math.floor(
+              (nativeEvent.locationX / width.current) * emailCodeLength,
+            );
+            const start = Math.max(0, Math.min(index, code.length));
+            input.current?.setSelection(
+              start,
+              Math.min(start + 1, code.length),
+            );
+          }}
+          onChangeText={(raw) => onChange(emailCodeDigits(raw, code, cursor))}
+          onSubmitEditing={onSubmit}
+        />
+      </View>
     </View>
   );
 }
@@ -272,7 +365,7 @@ export function SignUpEmailScreen() {
   async function confirmEmail(action: "verify" | "resend") {
     if (!challenge || !supabase || pending.current || restoring || identity)
       return;
-    if (action === "verify" && !/^\d{6,10}$/.test(code)) return;
+    if (action === "verify" && code.length !== emailCodeLength) return;
     if (action === "resend" && !resendReady) return;
     const request = new AbortController();
     pending.current = request;
@@ -348,24 +441,20 @@ export function SignUpEmailScreen() {
       ) : challenge ? (
         <>
           <Text selectable style={{ ...typography.body, color: colors.muted }}>
-            Enter the code sent to{" "}
+            Enter the {emailCodeLength}-digit code sent to{" "}
             <Text style={{ ...typography.bodyStrong, color: colors.text }}>
               {challenge.email}
             </Text>
             .
           </Text>
-          <RegistrationField
-            label="Verification code"
-            value={code}
-            onChangeText={(value) => {
-              setCode(value.replace(/\D/g, "").slice(0, 10));
+          <EmailCodeField
+            code={code}
+            onChange={(value) => {
+              setCode(value);
               setMessage("");
             }}
-            autoComplete="one-time-code"
-            keyboardType="number-pad"
-            returnKeyType="done"
-            editable={!busy}
-            onSubmitEditing={() => void confirmEmail("verify")}
+            disabled={!!busy}
+            onSubmit={() => void confirmEmail("verify")}
           />
           {!!notice && (
             <Text
@@ -378,7 +467,9 @@ export function SignUpEmailScreen() {
           <Action
             label="Verify email"
             tone="photo"
-            disabled={restoring || code.length < 6 || busy === "resend"}
+            disabled={
+              restoring || code.length !== emailCodeLength || busy === "resend"
+            }
             busy={busy === "verify"}
             onPress={() => void confirmEmail("verify")}
           />

@@ -134,6 +134,7 @@ export function useGalleryMedia(
   enabled: boolean,
   fullscreenWidth?: number,
   current = 0,
+  visible = true,
 ) {
   const { verifiedOwner: owner } = useAccount();
   const ids =
@@ -173,12 +174,13 @@ export function useGalleryMedia(
   useEffect(() => {
     if (
       eligible &&
+      visible &&
       !isError &&
       signedAt !== undefined &&
       galleryFreshTime(signedAt, Date.now()) === 0
     )
       void refetch({ cancelRefetch: false });
-  }, [eligible, isError, signedAt, refetch, current]);
+  }, [eligible, visible, isError, signedAt, refetch, current]);
   const locations = eligible && !expired ? query.data?.locations : undefined;
   return {
     pending:

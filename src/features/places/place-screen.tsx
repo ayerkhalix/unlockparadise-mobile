@@ -63,14 +63,25 @@ export function PlaceScreen() {
     verifiedOwner && !terminalGuideError ? detail.data?.data : undefined;
   const category = useGuideCategory(guide, summary);
   const place = guide || summary;
-  const locked = Boolean(place?.vip_content && !guide);
   const display = guide?.display?.visible;
-  const guidePhotos = guide ? mediaPhotos(guide) : [];
-  const accountGallery =
-    guidePhotos.length > 0 ||
-    Boolean(summaryQuery.memberMedia && summary && !summary.vip_content);
-  const gallery =
-    guidePhotos.length > 0 ? guidePhotos : summary ? publicPhotos(summary) : [];
+  // The Explorer+ feed already contains the authorized cover. Don't switch
+  // to the guest teaser (or an empty hero) while fetching the full guide.
+  const memberSummary =
+    summaryQuery.memberMedia && verifiedOwner && premium && !terminalGuideError
+      ? summary
+      : undefined;
+  const locked = Boolean(place?.vip_content && !guide && !memberSummary);
+  const memberPhotos = guide
+    ? mediaPhotos(guide)
+    : memberSummary
+      ? mediaPhotos(memberSummary)
+      : [];
+  const accountGallery = memberPhotos.length > 0;
+  const gallery = accountGallery
+    ? memberPhotos
+    : summary
+      ? publicPhotos(summary)
+      : [];
   const photos = display?.gallery === false ? gallery.slice(0, 1) : gallery;
   const signInAction = !identity && !restoring && (
     <Action

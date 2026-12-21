@@ -13,6 +13,7 @@ import {
   isPublicDestinationFile,
   galleryFreshTime,
   protectedImageLocation,
+  signedPhotoCacheKey,
 } from "../src/lib/media/protected-image";
 
 test("only verified public destination files may persist across restarts", () => {
@@ -31,6 +32,36 @@ test("only verified public destination files may persist across restarts", () =>
   ]) {
     assert.equal(isPublicDestinationFile(other, origin), false);
   }
+});
+
+test("private photos reuse memory only for the same owner, media and rendition", () => {
+  const origin = "https://project.supabase.co";
+  const url =
+    origin +
+    "/storage/v1/object/sign/destination-private/1080/photo.webp?token=first";
+  const key = signedPhotoCacheKey(url, "owner:photo", origin);
+  assert.ok(key && !key.includes("token"));
+  assert.equal(
+    signedPhotoCacheKey(url.replace("first", "second"), "owner:photo", origin),
+    key,
+  );
+  assert.notEqual(signedPhotoCacheKey(url, "other:photo", origin), key);
+  assert.notEqual(
+    signedPhotoCacheKey(url.replace("1080", "1920"), "owner:photo", origin),
+    key,
+  );
+  assert.equal(
+    signedPhotoCacheKey(url, "owner:photo", "https://other.supabase.co"),
+    undefined,
+  );
+  assert.equal(
+    signedPhotoCacheKey(
+      origin + "/storage/v1/object/public/destination-public/photo.webp",
+      "owner:photo",
+      origin,
+    ),
+    undefined,
+  );
 });
 
 test("an open carousel refreshes private links before the 60-second deadline", () => {

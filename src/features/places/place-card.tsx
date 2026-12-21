@@ -70,24 +70,36 @@ export function PlaceCard({
   }, [accountMedia, place]);
   const Photo = protectedMedia ? ProtectedPhoto : PublicPhoto;
   const photoIndex = Math.min(page, Math.max(0, photos.length - 1));
-  const useCovers = !preloadGallery && photoIndex === 0 && !!coverBatch;
+  const firstSource = photos[0]?.source;
+  const hasDisplayed = firstSource != null && displayedCover === firstSource;
+  // Keep the shared cover request alive while the visible card prepares its
+  // next slides. Otherwise a drag can cancel the cover mid-download.
+  const cover = useGalleryMedia(
+    coverBatch ?? [],
+    width,
+    false,
+    protectedMedia && !!coverBatch && photoIndex <= 1,
+    undefined,
+    photoIndex,
+    preloadGallery || prioritizeCover,
+  );
+  const prepareSlides = (preloadGallery && photos.length > 1) || photoIndex > 0;
   usePublicGalleryPreload(
     photos,
     width,
-    preloadGallery && !restricted && !protectedMedia,
+    preloadGallery && !restricted && !protectedMedia && Platform.OS !== "ios",
     false,
     photoIndex,
   );
   const prepared = useGalleryMedia(
-    useCovers ? coverBatch : photos,
+    photos,
     width,
     false,
-    protectedMedia && (useCovers || preloadGallery || photoIndex > 0),
+    protectedMedia && prepareSlides,
     undefined,
     photoIndex,
+    preloadGallery || !onGalleryIntent,
   );
-  const firstSource = photos[0]?.source;
-  const hasDisplayed = firstSource != null && displayedCover === firstSource;
   const gallery = useRef<FlatList<(typeof photos)[number]>>(null);
   const onViewableItemsChanged = useCallback<
     NonNullable<
@@ -106,10 +118,7 @@ export function PlaceCard({
     });
   }
 
-  const renderPhoto = (
-    photo: (typeof photos)[number] | undefined,
-    index: number,
-  ) => (
+  const renderPhoto = (photo: (typeof photos)[number], index: number) => (
     <Pressable
       accessibilityRole="button"
       accessibilityLabel={`Open ${title}`}
@@ -124,48 +133,37 @@ export function PlaceCard({
         backgroundColor: colors.raised,
       })}
     >
-      {!photo ? (
-        <View
-          accessible
-          accessibilityLabel="No photos added"
-          style={{
-            flex: 1,
-            alignItems: "center",
-            justifyContent: "center",
-            backgroundColor: brand.mapWater,
-          }}
-        >
-          <Icon name="photos" color={brand.photoPanel} size={40} />
-        </View>
-      ) : (
-        (index === photoIndex ||
-          ((preloadGallery ||
-            ((prioritizeCover || !onGalleryIntent) && hasDisplayed)) &&
-            Math.abs(index - photoIndex) === 1)) && (
-          <Photo
-            {...photo}
-            fromNonPremiumGuide={protectedMedia && !place.vip_content}
-            label={title}
-            width={width}
-            preparing={prepared.pending && (!useCovers || index === 0)}
-            preparedLocation={
-              prepared.locations?.[galleryPhotoId(photo?.source) ?? ""]
-            }
-            aspectRatio={aspectRatio}
-            priority={
-              index === photoIndex
-                ? prioritizeCover
-                  ? "high"
-                  : "normal"
-                : "low"
-            }
-            onDisplay={
-              index === photoIndex && !hasDisplayed
-                ? () => setDisplayedCover(firstSource)
-                : undefined
-            }
-          />
-        )
+      {(index === photoIndex ||
+        (Platform.OS === "ios" && preloadGallery && index === photoIndex + 2) ||
+        ((preloadGallery || (!onGalleryIntent && hasDisplayed)) &&
+          Math.abs(index - photoIndex) === 1)) && (
+        <Photo
+          {...photo}
+          fromNonPremiumGuide={protectedMedia && !place.vip_content}
+          label={title}
+          width={width}
+          placeholder={
+            index === photoIndex && (preloadGallery || prioritizeCover)
+              ? "hero"
+              : undefined
+          }
+          preparing={prepared.pending || (index === 0 && cover.pending)}
+          preparedLocation={
+            (index === 0
+              ? cover.locations?.[galleryPhotoId(photo.source) ?? ""]
+              : undefined) ??
+            prepared.locations?.[galleryPhotoId(photo.source) ?? ""]
+          }
+          aspectRatio={aspectRatio}
+          priority={
+            index === photoIndex ? (prioritizeCover ? "high" : "normal") : "low"
+          }
+          onDisplay={
+            index === photoIndex && !hasDisplayed
+              ? () => setDisplayedCover(firstSource)
+              : undefined
+          }
+        />
       )}
     </Pressable>
   );
@@ -194,74 +192,76 @@ export function PlaceCard({
         backgroundColor: colors.surface,
       }}
     >
-      <View style={{ height: width / aspectRatio }}>
-        {photos.length > 1 ? (
-          <FlatList
-            key={width}
-            ref={gallery}
-            data={photos}
-            renderItem={({ item, index }) => renderPhoto(item, index)}
-            keyExtractor={(_, index) => String(index)}
-            getItemLayout={(_, index) => ({
-              length: width,
-              offset: width * index,
-              index,
-            })}
-            initialScrollIndex={photoIndex}
-            initialNumToRender={1}
-            windowSize={3}
-            maxToRenderPerBatch={2}
-            onScrollBeginDrag={onGalleryIntent}
-            horizontal
-            pagingEnabled
-            directionalLockEnabled
-            nestedScrollEnabled
-            showsHorizontalScrollIndicator={false}
-            onViewableItemsChanged={onViewableItemsChanged}
-            viewabilityConfig={viewabilityConfig}
-          />
-        ) : (
-          renderPhoto(photos[0], 0)
-        )}
-        {photos.length > 1 && (
-          <Pressable
-            accessibilityRole="button"
-            accessibilityLabel={`Change photo, ${photoIndex + 1} of ${photos.length}`}
-            accessibilityActions={[
-              { name: "increment", label: "Next photo" },
-              { name: "decrement", label: "Previous photo" },
-            ]}
-            onAccessibilityAction={({ nativeEvent }) =>
-              changePhoto(nativeEvent.actionName === "decrement" ? -1 : 1)
-            }
-            onPress={() => changePhoto(1)}
-            style={({ pressed }) => ({
-              position: "absolute",
-              right: spacing.sm,
-              bottom: spacing.sm,
-              minHeight: 44,
-              flexDirection: "row",
-              alignItems: "center",
-              gap: spacing.xs,
-              paddingHorizontal: spacing.md,
-              borderRadius: radius.pill,
-              backgroundColor: `${brand.photoInk}DD`,
-              opacity: pressed ? 0.78 : 1,
-            })}
-          >
-            <Icon name="photos" size={16} color={brand.photoPanel} />
-            <Text
-              style={{
-                ...typography.captionStrong,
-                color: brand.photoPanel,
-                fontVariant: ["tabular-nums"],
-              }}
+      {photos.length > 0 && (
+        <View style={{ height: width / aspectRatio }}>
+          {photos.length > 1 ? (
+            <FlatList
+              key={width}
+              ref={gallery}
+              data={photos}
+              renderItem={({ item, index }) => renderPhoto(item, index)}
+              keyExtractor={(_, index) => String(index)}
+              getItemLayout={(_, index) => ({
+                length: width,
+                offset: width * index,
+                index,
+              })}
+              initialScrollIndex={photoIndex}
+              initialNumToRender={1}
+              windowSize={Platform.OS === "ios" && preloadGallery ? 5 : 3}
+              maxToRenderPerBatch={2}
+              onScrollBeginDrag={onGalleryIntent}
+              horizontal
+              pagingEnabled
+              directionalLockEnabled
+              nestedScrollEnabled
+              showsHorizontalScrollIndicator={false}
+              onViewableItemsChanged={onViewableItemsChanged}
+              viewabilityConfig={viewabilityConfig}
+            />
+          ) : (
+            renderPhoto(photos[0], 0)
+          )}
+          {photos.length > 1 && (
+            <Pressable
+              accessibilityRole="button"
+              accessibilityLabel={`Change photo, ${photoIndex + 1} of ${photos.length}`}
+              accessibilityActions={[
+                { name: "increment", label: "Next photo" },
+                { name: "decrement", label: "Previous photo" },
+              ]}
+              onAccessibilityAction={({ nativeEvent }) =>
+                changePhoto(nativeEvent.actionName === "decrement" ? -1 : 1)
+              }
+              onPress={() => changePhoto(1)}
+              style={({ pressed }) => ({
+                position: "absolute",
+                right: spacing.sm,
+                bottom: spacing.sm,
+                minHeight: 44,
+                flexDirection: "row",
+                alignItems: "center",
+                gap: spacing.xs,
+                paddingHorizontal: spacing.md,
+                borderRadius: radius.pill,
+                backgroundColor: `${brand.photoInk}DD`,
+                opacity: pressed ? 0.78 : 1,
+              })}
             >
-              {photoIndex + 1} / {photos.length}
-            </Text>
-          </Pressable>
-        )}
-      </View>
+              <Icon name="photos" size={16} color={brand.photoPanel} />
+              <Text
+                style={{
+                  ...typography.captionStrong,
+                  color: brand.photoPanel,
+                  fontVariant: ["tabular-nums"],
+                }}
+              >
+                {photoIndex + 1} / {photos.length}
+              </Text>
+            </Pressable>
+          )}
+        </View>
+      )}
       <View
         style={{
           padding: compact ? spacing.sm : spacing.md,
@@ -284,6 +284,17 @@ export function PlaceCard({
             opacity: pressed ? 0.72 : 1,
           })}
         >
+          {!photos.length && (
+            <View
+              style={{
+                borderRadius: radius.control,
+                padding: spacing.sm,
+                backgroundColor: colors.raised,
+              }}
+            >
+              <Icon name="pin" size={22} color={colors.accent} />
+            </View>
+          )}
           <View style={{ flex: 1, gap: spacing.xs }}>
             {!!context && (
               <Text style={{ ...typography.caption, color: colors.muted }}>
