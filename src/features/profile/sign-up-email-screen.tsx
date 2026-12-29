@@ -635,6 +635,12 @@ export function SignUpEmailScreen() {
           <SignInProviders
             overPhoto
             disabled={!!busy || !terms || !hydrated || restoring}
+            onApple={() =>
+              router.replace({
+                pathname: "/sign-in-email",
+                params: { provider: "apple", plan },
+              })
+            }
             onGoogle={
               nativeGoogleEnabled
                 ? () =>

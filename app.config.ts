@@ -14,8 +14,7 @@ export default ({ config }: ConfigContext): ExpoConfig => {
       "TestFlight requires the existing Unlock Paradise Expo project.",
     );
   const site = new URL(
-    process.env.EXPO_PUBLIC_API_BASE_URL ||
-      "https://unlockparadise-staging.vercel.app",
+    process.env.EXPO_PUBLIC_API_BASE_URL || "https://www.unlockparadise.ph",
   );
   const linkHost =
     site.protocol === "https:" && !site.port ? site.hostname : undefined;
@@ -44,8 +43,14 @@ export default ({ config }: ConfigContext): ExpoConfig => {
           runtimeVersion: { policy: "fingerprint" },
         }
       : { updates: { ...config.updates, enabled: false } }),
+    plugins: [
+      ...(config.plugins ?? []),
+      "expo-apple-authentication",
+      "expo-iap",
+    ],
     ios: {
       ...config.ios,
+      usesAppleSignIn: true,
       ...(testflightUpdates
         ? {
             entitlements: {
@@ -61,6 +66,12 @@ export default ({ config }: ConfigContext): ExpoConfig => {
               ...new Set([
                 ...(config.ios?.associatedDomains ?? []),
                 `applinks:${linkHost}`,
+                ...(linkHost === "www.unlockparadise.ph"
+                  ? [
+                      "applinks:unlockparadise.ph",
+                      "applinks:unlockparadise-staging.vercel.app",
+                    ]
+                  : []),
               ]),
             ],
           }
@@ -76,7 +87,21 @@ export default ({ config }: ConfigContext): ExpoConfig => {
                 action: "VIEW",
                 autoVerify: true,
                 data: [
-                  { scheme: "https", host: linkHost, pathPrefix: "/place/" },
+                  ...[
+                    ...new Set([
+                      linkHost,
+                      ...(linkHost === "www.unlockparadise.ph"
+                        ? [
+                            "unlockparadise.ph",
+                            "unlockparadise-staging.vercel.app",
+                          ]
+                        : []),
+                    ]),
+                  ].map((host) => ({
+                    scheme: "https",
+                    host,
+                    pathPrefix: "/place/",
+                  })),
                 ],
                 category: ["BROWSABLE", "DEFAULT"],
               },

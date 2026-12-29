@@ -85,6 +85,33 @@ export function completeGoogleCallback(callback: AuthCallback | null) {
   return promise;
 }
 
+export async function signInWithApple(remember: boolean) {
+  if (Platform.OS !== "ios" || !supabase)
+    throw new Error("Apple sign-in unavailable");
+  const apple = await import("expo-apple-authentication");
+  const crypto = await import("expo-crypto");
+  const nonce = crypto.randomUUID();
+  const credential = await apple.signInAsync({
+    nonce: await crypto.digestStringAsync(
+      crypto.CryptoDigestAlgorithm.SHA256,
+      nonce,
+    ),
+    requestedScopes: [
+      apple.AppleAuthenticationScope.EMAIL,
+      apple.AppleAuthenticationScope.FULL_NAME,
+    ],
+  });
+  if (!credential.identityToken)
+    throw new Error("Missing Apple identity token");
+  await setSessionPersistence(remember);
+  const { data, error } = await supabase.auth.signInWithIdToken({
+    provider: "apple",
+    token: credential.identityToken,
+    nonce,
+  });
+  if (error || !data.session) throw new Error("Apple sign-in unavailable");
+}
+
 export async function signInWithGoogle(remember: boolean) {
   if (
     !nativeGoogleEnabled ||

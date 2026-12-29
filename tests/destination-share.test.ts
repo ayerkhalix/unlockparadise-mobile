@@ -6,7 +6,7 @@ import { readPublicPlaceSummary } from "../src/lib/api/places";
 import { classifyLink } from "../src/lib/startup/intent";
 
 const id = "299aa6ce-6db7-473d-8742-0c672f37d353";
-const origin = "https://unlockparadise-staging.vercel.app";
+const origin = "https://www.unlockparadise.ph";
 const url = `${origin}/place/${id}/`;
 
 test("native sharing emits only the opaque link and keeps the existing destination intent", () => {
@@ -14,7 +14,11 @@ test("native sharing emits only the opaque link and keeps the existing destinati
   assert.deepEqual(destinationSharePayload(origin, id, "android"), {
     message: url,
   });
-  for (const host of [origin, "https://unlockparadise.ph"]) {
+  for (const host of [
+    origin,
+    "https://unlockparadise.ph",
+    "https://unlockparadise-staging.vercel.app",
+  ]) {
     assert.deepEqual(classifyLink(`${host}/place/${id}/`), {
       kind: "destination",
       route: `/place/${id}`,

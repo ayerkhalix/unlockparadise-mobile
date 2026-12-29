@@ -3,7 +3,7 @@ const { getDefaultConfig } = require("expo/metro-config");
 const config = getDefaultConfig(__dirname);
 const catalogOrigin = new URL(
   process.env.EXPO_PUBLIC_API_BASE_URL ||
-    "https://unlockparadise-staging.vercel.app",
+    "https://www.unlockparadise.ph",
 ).origin;
 
 config.server.enhanceMiddleware =

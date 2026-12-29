@@ -1,4 +1,5 @@
-const staging = "https://unlockparadise-staging.vercel.app";
+import { Buffer } from "node:buffer";
+const productionOrigin = "https://www.unlockparadise.ph";
 const stagingSupabase = "https://namkxlsdjnopixhzrvyl.supabase.co";
 const profile = process.env.EAS_BUILD_PROFILE;
 
@@ -40,7 +41,7 @@ if (profile === "production" || profile === "testflight") {
   const mapToken = process.env.EXPO_PUBLIC_MAPBOX_ACCESS_TOKEN ?? "";
   const missing = [];
   if (profile === "production") {
-    if (!api || api === staging)
+    if (api !== productionOrigin)
       missing.push(
         "EXPO_PUBLIC_API_BASE_URL needs the production HTTPS origin",
       );
@@ -49,9 +50,9 @@ if (profile === "production" || profile === "testflight") {
   } else {
     if (process.env.EAS_BUILD_PLATFORM === "android")
       missing.push("The testflight profile builds iOS only");
-    if (api !== staging)
+    if (api !== productionOrigin)
       missing.push(
-        "EXPO_PUBLIC_API_BASE_URL needs the Unlock Paradise staging origin",
+        "EXPO_PUBLIC_API_BASE_URL needs the Unlock Paradise production origin",
       );
     if (supabase !== stagingSupabase)
       missing.push(

@@ -21,6 +21,7 @@ import {
   nativeGoogleEnabled,
   openAccountWebsite,
   signInWithGoogle,
+  signInWithApple,
 } from "@/lib/auth/actions";
 import { setSessionPersistence, supabase } from "@/lib/auth/supabase";
 import { SignInProviders } from "./sign-in-providers";
@@ -43,7 +44,7 @@ export function SignInScreen() {
   const providerStarted = useRef(false);
   const passwordInput = useRef<ComponentRef<typeof TextInput>>(null);
   const pending = useRef(false);
-  const [busy, setBusy] = useState<"email" | "google" | null>(null);
+  const [busy, setBusy] = useState<"email" | "google" | "apple" | null>(null);
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -61,7 +62,7 @@ export function SignInScreen() {
       else router.replace("/profile");
     }
   };
-  async function signIn(method: "email" | "google") {
+  async function signIn(method: "email" | "google" | "apple") {
     if (pending.current || restoring || identity || !supabase) return;
     const address = email.trim();
     if (
@@ -76,6 +77,18 @@ export function SignInScreen() {
     setBusy(method);
     setMessage("");
     try {
+      if (method === "apple") {
+        try {
+          await signInWithApple(remember);
+          finish(true);
+        } catch (error) {
+          if ((error as { code?: string })?.code !== "ERR_REQUEST_CANCELED")
+            setMessage(
+              "Apple sign-in couldn’t finish. Try again or sign in with email.",
+            );
+        }
+        return;
+      }
       if (method === "google") {
         const result = await signInWithGoogle(remember);
         if (result === "signed-in") finish(true);
@@ -113,16 +126,19 @@ export function SignInScreen() {
   }
   useEffect(() => {
     if (
-      provider !== "google" ||
+      (provider !== "google" && provider !== "apple") ||
       providerStarted.current ||
       !focused ||
       restoring ||
       identity ||
-      !nativeGoogleEnabled
+      (provider === "google"
+        ? !nativeGoogleEnabled
+        : Platform.OS !== "ios" ||
+          process.env.EXPO_PUBLIC_APPLE_SIGN_IN !== "true")
     )
       return;
     providerStarted.current = true;
-    void signIn("google");
+    void signIn(provider);
   });
   function website(path: "/forgot-password/" | "/login/") {
     void openAccountWebsite(path).catch(() =>
@@ -295,6 +311,7 @@ export function SignInScreen() {
                 ? () => void signIn("google")
                 : undefined
             }
+            onApple={supabase ? () => void signIn("apple") : undefined}
             googleBusy={busy === "google"}
             disabled={restoring || busy !== null}
           />

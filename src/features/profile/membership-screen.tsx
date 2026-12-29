@@ -1,4 +1,10 @@
-import { StyleSheet, Text, View, useWindowDimensions } from "react-native";
+import {
+  Platform,
+  StyleSheet,
+  Text,
+  View,
+  useWindowDimensions,
+} from "react-native";
 import { useRouter } from "expo-router";
 import { Image } from "expo-image";
 import Animated, { FadeIn, ReduceMotion } from "react-native-reanimated";
@@ -119,7 +125,9 @@ export function MembershipScreen() {
       {(!!identity || restoring) && <AccountPanel membershipOnly />}
       {starting && (
         <Text style={{ ...typography.labelStrong, color: colors.gold }}>
-          From {passPrice(starting)}
+          {Platform.OS === "ios"
+            ? "View pass options"
+            : "From " + passPrice(starting)}
         </Text>
       )}
       <View style={{ gap: spacing.sm }}>

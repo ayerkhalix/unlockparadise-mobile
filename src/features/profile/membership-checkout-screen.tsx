@@ -1,3 +1,4 @@
+import { ApplePasses } from "./apple-passes";
 import { useState } from "react";
 import {
   Platform,
@@ -133,7 +134,7 @@ function PlanCard({
                 color: colors.text,
               }}
             >
-              {passPrice(plan)}
+              {Platform.OS === "ios" ? "Explorer+" : passPrice(plan)}
             </Text>
           </View>
           {(savings > 0 || best) && (
@@ -190,6 +191,8 @@ export function MembershipCheckoutScreen() {
   const browser = Platform.OS === "web";
   const guest = !identity && !restoring;
 
+  const appleEnabled =
+    Platform.OS === "ios" && process.env.EXPO_PUBLIC_APPLE_IAP === "true";
   const action =
     selected &&
     (browser ? (
@@ -209,6 +212,8 @@ export function MembershipCheckoutScreen() {
           })
         }
       />
+    ) : appleEnabled && identity && verifiedOwner ? (
+      <ApplePasses key={identity.id} owner={identity.id} plan={selected.id} />
     ) : undefined);
 
   return (
@@ -231,8 +236,8 @@ export function MembershipCheckoutScreen() {
                 key={plan.id}
                 plan={plan}
                 checked={plan.id === selected.id}
-                savings={passSavings(plan, monthly)}
-                best={plan.id === best?.id}
+                savings={Platform.OS === "ios" ? 0 : passSavings(plan, monthly)}
+                best={Platform.OS !== "ios" && plan.id === best?.id}
                 columns={columns}
                 motionEnabled={reduceMotion === false}
                 onSelect={() => {
@@ -272,10 +277,12 @@ export function MembershipCheckoutScreen() {
                   fontVariant: ["tabular-nums"],
                 }}
               >
-                {passPrice(selected)}
+                {appleEnabled
+                  ? "See App Store price below"
+                  : passPrice(selected)}
               </Text>
             </View>
-            {!browser && (
+            {!browser && !appleEnabled && (
               <Text style={{ ...typography.caption, color: colors.muted }}>
                 In-app purchases are unavailable.
               </Text>

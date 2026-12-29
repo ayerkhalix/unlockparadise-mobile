@@ -1,17 +1,21 @@
+import * as Apple from "expo-apple-authentication";
 import { Image } from "expo-image";
-import { Pressable, StyleSheet, Text, View } from "react-native";
+import { Platform, Pressable, StyleSheet, Text, View } from "react-native";
 import { ParadiseCompass } from "@/components/paradise-compass";
 import { palette, radius, spacing, useAppTheme } from "@/theme";
 
 const google = require("../../../assets/brand/sign-in/google.svg");
-const apple = require("../../../assets/brand/sign-in/apple.png");
+const appleEnabled =
+  Platform.OS === "ios" && process.env.EXPO_PUBLIC_APPLE_SIGN_IN === "true";
 
 export function SignInProviders({
   onGoogle,
+  onApple,
   googleBusy = false,
   disabled = false,
   overPhoto = false,
 }: {
+  onApple?: () => void;
   onGoogle?: () => void;
   googleBusy?: boolean;
   disabled?: boolean;
@@ -55,21 +59,18 @@ export function SignInProviders({
             <Image source={google} accessible={false} style={styles.logo} />
           )}
         </Pressable>
-        <Pressable
-          accessibilityRole="button"
-          accessibilityLabel="Continue with Apple"
-          accessibilityState={{ disabled: true }}
-          disabled
-          style={styles.button}
-        >
-          <Image source={apple} accessible={false} style={styles.logo} />
-        </Pressable>
+        {appleEnabled && onApple && (
+          <Apple.AppleAuthenticationButton
+            buttonType={Apple.AppleAuthenticationButtonType.CONTINUE}
+            buttonStyle={Apple.AppleAuthenticationButtonStyle.WHITE}
+            cornerRadius={24}
+            style={{ width: 48, height: 48 }}
+            onPress={() => {
+              if (!disabled && !googleBusy) onApple();
+            }}
+          />
+        )}
       </View>
-      <Text
-        style={{ ...typography.caption, color: muted, textAlign: "center" }}
-      >
-        Apple sign in is coming soon.
-      </Text>
     </View>
   );
 }

@@ -25,7 +25,7 @@ export function validateApiOrigin(value: string) {
 export const config: PublicConfig = {
   apiBaseUrl: validateApiOrigin(
     process.env.EXPO_PUBLIC_API_BASE_URL ||
-      "https://unlockparadise-staging.vercel.app",
+      "https://www.unlockparadise.ph",
   ),
   supabaseUrl: process.env.EXPO_PUBLIC_SUPABASE_URL,
   publishableKey: process.env.EXPO_PUBLIC_SUPABASE_PUBLISHABLE_KEY,

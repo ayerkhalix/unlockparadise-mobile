@@ -92,6 +92,12 @@ export function SignInEntry({
             />
             <SignInProviders
               overPhoto
+              onApple={() =>
+                router.push({
+                  pathname: "/sign-in-email",
+                  params: { provider: "apple" },
+                })
+              }
               onGoogle={
                 nativeGoogleEnabled
                   ? () =>
