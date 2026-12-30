@@ -126,7 +126,7 @@ export function MembershipScreen() {
       {starting && (
         <Text style={{ ...typography.labelStrong, color: colors.gold }}>
           {Platform.OS === "ios"
-            ? "View pass options"
+            ? "View subscription options"
             : "From " + passPrice(starting)}
         </Text>
       )}

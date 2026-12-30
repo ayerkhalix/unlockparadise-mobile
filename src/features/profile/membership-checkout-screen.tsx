@@ -268,7 +268,8 @@ export function MembershipCheckoutScreen() {
               }}
             >
               <Text style={{ ...typography.label, color: colors.muted }}>
-                {passDuration(selected.months)} pass total
+                {passDuration(selected.months)}{" "}
+                {appleEnabled ? "subscription" : "pass total"}
               </Text>
               <Text
                 style={{

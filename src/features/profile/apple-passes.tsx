@@ -7,14 +7,29 @@ import { Action } from "@/components/action";
 import { api } from "@/lib/query/provider";
 import { useAppTheme } from "@/theme";
 
-const passes: Record<string, string> = {
+const legacyPasses: Record<string, string> = {
   monthly: "ph.unlockparadise.ios.explorerplus.monthly",
   quarterly: "ph.unlockparadise.ios.explorerplus.quarterly",
   yearly: "ph.unlockparadise.ios.explorerplus.yearly",
 };
+const subscriptions = Object.fromEntries(
+  Object.entries(legacyPasses).map(([plan, id]) => [
+    plan,
+    id.replace(".explorerplus.", ".explorerplus.auto."),
+  ]),
+);
+const supported = new Set([
+  ...Object.values(subscriptions),
+  ...Object.values(legacyPasses),
+]);
+const periods: Record<string, string> = {
+  monthly: "month",
+  quarterly: "3 months",
+  yearly: "year",
+};
 const receiptSchema = z.object({ expiresAt: z.string().nullable() });
 export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
-  const productId = passes[plan];
+  const productId = subscriptions[plan];
   const query = useQueryClient();
   const { colors, typography } = useAppTheme();
   const [offer, setOffer] = useState({ id: "", price: "" });
@@ -47,7 +62,7 @@ export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
       async function deliver(p: Purchase, finish: boolean) {
         if (
           !active ||
-          !Object.values(passes).includes(p.productId) ||
+          !supported.has(p.productId) ||
           p.purchaseState !== "purchased"
         )
           return false;
@@ -108,7 +123,18 @@ export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
       };
       restore.current = async () => {
         await iap.syncIOS();
-        const purchases = await iap.getAllTransactionsIOS();
+        const current = await iap.getAvailablePurchases({
+          onlyIncludeActiveItemsIOS: true,
+        });
+        const previous = await iap.getAllTransactionsIOS();
+        const purchases = [
+          ...current.filter((item) =>
+            Object.values(subscriptions).includes(item.productId),
+          ),
+          ...previous.filter((item) =>
+            Object.values(legacyPasses).includes(item.productId),
+          ),
+        ];
         let restored = false;
         for (const item of purchases)
           if (await deliver(item, false)) restored = true;
@@ -116,7 +142,7 @@ export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
           setMessage(
             restored
               ? "Explorer+ restored."
-              : "No active verified passes found for this account.",
+              : "No active verified purchases found for this account.",
           );
       };
       setStore(iap);
@@ -135,7 +161,7 @@ export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
     let live = true;
     if (!store || !productId) return;
     void store
-      .fetchProducts({ skus: [productId], type: "in-app" })
+      .fetchProducts({ skus: [productId], type: "subs" })
       .then((items) => {
         if (live)
           setOffer({
@@ -156,7 +182,7 @@ export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
     setMessage("");
     try {
       await store.requestPurchase({
-        type: "in-app",
+        type: "subs",
         request: { apple: { sku: productId, appAccountToken: owner } },
       });
     } catch {
@@ -167,12 +193,14 @@ export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
   return (
     <View style={{ gap: 10 }}>
       <Text style={{ ...typography.caption, color: colors.muted }}>
-        This pass starts on the purchase date and does not renew automatically.
+        Explorer+ renews automatically every {periods[plan]}
+        {price ? " at " + price : ""} until cancelled. Manage or cancel in your
+        Apple Account settings.
       </Text>
       <Action
         label={
           price
-            ? "Buy pass for " + price
+            ? "Subscribe for " + price + " / " + periods[plan]
             : loadingOffer && !message
               ? "Checking App Store price…"
               : "App Store price unavailable"
@@ -190,6 +218,21 @@ export function ApplePasses({ owner, plan }: { owner: string; plan: string }) {
           void restore
             .current()
             .catch(() => setMessage("Restore couldn't finish. Try again."))
+            .finally(() => setBusy(false));
+        }}
+      />
+      <Action
+        variant="quiet"
+        label="Manage Apple subscriptions"
+        disabled={busy || !store}
+        onPress={() => {
+          if (!store || busy) return;
+          setBusy(true);
+          void store
+            .showManageSubscriptionsIOS()
+            .catch(() =>
+              setMessage("Open Subscriptions in your Apple Account settings."),
+            )
             .finally(() => setBusy(false));
         }}
       />

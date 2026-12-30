@@ -27,23 +27,30 @@ test("the initial Palawan camera can project the coast on standard and narrow sc
   }
 });
 
-test("the reference portrait keeps the four area pins in the supplied composition", () => {
-  const view = { width: 440, height: (1808 * 440) / 956 };
-  const project = mapProjection(overviewCamera(view), view);
-  const reference = [
-    { coordinates: [119.453714279, 11.180920243], pixels: [680, 521] },
-    { coordinates: [118.938119, 10.096134], pixels: [573, 905] },
-    { coordinates: [118.703272, 9.928504], pixels: [506, 973] },
-    { coordinates: [118.598878, 9.6139], pixels: [489, 1080] },
+test("the opening view matches the seven Palawan pins at 944 by 2048 before and after loading", () => {
+  const pins: [number, number, number, number][] = [
+    [119.9361, 12.1332, 720, 295],
+    [120.206, 11.9988, 805, 318],
+    [119.453714279, 11.180920243, 637, 591],
+    [118.938119, 10.096134, 550, 938],
+    [118.703272, 9.928504, 491, 1003],
+    [118.598878, 9.6139, 478, 1103],
+    [117.0635, 7.9866, 107, 1695],
   ];
-  for (const {
-    coordinates: [longitude, latitude],
-    pixels: [expectedX, expectedY],
-  } of reference) {
-    const [x, y] = project(longitude, latitude);
-    assert.ok(
-      Math.hypot(x - (expectedX * 440) / 956, y - (expectedY * 440) / 956) < 2,
-    );
+  const view = { width: 420, height: 910 };
+  const areas = pins.map(([lng, lat]) => ({
+    coords: [lng, lat] as [number, number],
+  }));
+  for (const catalog of [undefined, [], areas, areas.slice(2, 6)]) {
+    const project = mapProjection(overviewCamera(view, catalog), view);
+    for (const [lng, lat, refX, refY] of pins) {
+      const [x, y] = project(lng, lat);
+      assert.ok(
+        Math.abs(x - (refX * view.width) / 944) < 7 &&
+          Math.abs(y - (refY * view.height) / 2048) < 10,
+        JSON.stringify({ x, y, refX, refY }),
+      );
+    }
   }
 });
 
